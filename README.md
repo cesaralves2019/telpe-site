@@ -31,6 +31,7 @@ the search links to gov.ie's own listing instead.
 | --- | --- | --- |
 | `company.html`, `studio.html`, `game.html` | The original Telpe AI page (headline and the isometric massing model) and its two companions. | `/company.html` |
 | `projects/apuracao-2026/` | 2026 Brazilian runoff results tracker on official TSE data (race card, state map, march-of-the-count chart, projection + Monte Carlo, chatbot, PT/EN/ES). `standalone.html` is the single-file copy; `tools/mock/` is the fake TSE mirror used to test it. | `/projects/apuracao-2026/` |
+| `sparkport/` | SparkPort: Athena / Presto / Trino SQL to Spark SQL with a risk report per view and an AWS Glue job. Runs in the browser (Pyodide + the vendored sqlglot wheel in `sparkport/engine/`); optional AI review with the visitor's own Anthropic key. Free plan converts 3 views per run; Pro (coming soon) waitlist is [issue #1](https://github.com/cesaralves2019/telpe-site/issues/1). Tests: `python3 -m pytest sparkport/tests` (needs `sqlglot==30.40.0`). | `/sparkport/` |
 | `projects/tenders/` | Telpe Tenders: landing, `how.html`, `try.html`, `pricing.html`, and the Python service in `backend/`. | `/projects/tenders/` |
 
 Data and automation for the tracker stay at the root so the GitHub Actions keep working: `data/r1-march.json`,
