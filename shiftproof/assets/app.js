@@ -1,7 +1,7 @@
 // Shiftproof converter page.
-import * as ws from "./workspace-ui.js?b=20261210g";
+import * as ws from "./workspace-ui.js?b=20261210h";
 const FREE_LIMIT = 3;
-const BUILD = "20261210g";
+const BUILD = "20261210h";
 const $ = (s) => document.querySelector(s);
 const t = (k, v) => window.SP.t(k, v);
 

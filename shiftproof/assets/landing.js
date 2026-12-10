@@ -1,71 +1,105 @@
-// Página inicial: o painel de partidas (letras que giram até parar) e a "viagem" de uma consulta,
-// em que o SQL de origem vira o de destino caractere por caractere. As conversões são saídas reais
-// do motor; só as notas foram encurtadas. Sem movimento quando o aparelho pede menos movimento.
+// Página inicial: a escultura de partículas (um nome de banco vira "=" e depois o outro banco) e o
+// antes e depois de consultas reais. As conversões são saídas do motor; só as notas foram encurtadas.
+// Com "reduzir movimento" ligado, tudo aparece parado.
 (function () {
   const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const $ = (id) => document.getElementById(id);
   const esc = (s) => s.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
-  const CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
-  const rnd = (s) => s[Math.floor(Math.random() * s.length)];
+  const pt = () => SP.lang === "pt";
 
-  // ------------------------------------------------------------ painel de partidas
-  const CELLS = 30; // 10 origem, espaço, 10 destino, espaço, 8 situação
-  const ST = { landed: ["LANDED", "CHEGOU", "green"], check: ["CHECK", "CONFIRA", "amber"], boarding: ["BOARDING", "EMBARQUE", ""] };
-  const SETS = [
-    [["athena", "spark", "ATHENA", "SPARK", "check"], ["snowflake", "databricks", "SNOWFLAKE", "DATABRICKS", "landed"], ["teradata", "bigquery", "TERADATA", "BIGQUERY", "check"],
-     ["oracle", "postgres", "ORACLE", "POSTGRES", "landed"], ["cobol", "oracle", "COBOL+DB2", "ORACLE", "boarding"], ["redshift", "snowflake", "REDSHIFT", "SNOWFLAKE", "landed"]],
-    [["tsql", "databricks", "SQL SERVER", "DATABRICKS", "landed"], ["bigquery", "snowflake", "BIGQUERY", "SNOWFLAKE", "check"], ["pyspark", "athena", "GLUE JOB", "ATHENA", "landed"],
-     ["db2", "postgres", "DB2", "POSTGRES", "check"], ["mysql", "postgres", "MYSQL", "POSTGRES", "landed"], ["teradata", "snowflake", "TERADATA", "SNOWFLAKE", "boarding"]]
+  // ------------------------------------------------------------ rotas da escultura
+  // f = corrigidos, c = para conferir, n = notas
+  const ROUTES = [
+    { a: "Athena", b: "Spark", from: "athena", to: "spark", f: 4, c: 1, n: 0 },
+    { a: "Snowflake", b: "Databricks", from: "snowflake", to: "databricks", f: 2, c: 0, n: 1 },
+    { a: "Teradata", b: "BigQuery", from: "teradata", to: "bigquery", f: 1, c: 1, n: 0 },
+    { a: "Oracle", b: "Postgres", from: "oracle", to: "postgres", f: 3, c: 0, n: 0 },
+    { a: "COBOL", b: "Oracle", from: "cobol", to: "oracle", f: 5, c: 1, n: 0 }
   ];
-  let set = 0, rowsEl = null, cells = [], spinning = new Set(), ticking = null;
-
-  function pad(s, n) { return (s + " ".repeat(n)).slice(0, n); }
-  function rowText(r) { const st = ST[r[4]]; return pad(r[2], 10) + pad(r[3], 10) + pad(SP.lang === "pt" ? st[1] : st[0], 8); }
-
-  function buildBoard() {
-    rowsEl = $("rows");
-    const cell = (j) => j === 10 || j === 21 ? '<span class="flap gap"></span>' : '<span class="flap blank"> </span>';
-    rowsEl.innerHTML = SETS[0].map(() => `<a class="board-row">${Array.from({ length: CELLS }, (_, j) => cell(j)).join("")}</a>`).join("");
-    cells = [...rowsEl.querySelectorAll(".board-row")].map((a) => [...a.querySelectorAll(".flap:not(.gap)")]);
+  function resText(R) {
+    const p = pt(), parts = [];
+    if (R.f) parts.push(`${R.f} ${p ? (R.f > 1 ? "corrigidos" : "corrigido") : "fixed"}`);
+    if (R.c) parts.push(`<span class="red">${R.c} ${p ? "para conferir" : "to check"}</span>`);
+    if (R.n) parts.push(`${R.n} ${p ? (R.n > 1 ? "notas" : "nota") : (R.n > 1 ? "notes" : "note")}`);
+    return parts.join(" · ");
   }
-  function showSet(k, animate) {
-    set = k;
-    SETS[k].forEach((r, i) => {
-      const a = rowsEl.children[i], txt = rowText(r), colour = ST[r[4]][2];
-      a.href = `app.html?from=${r[0]}&to=${r[1]}`;
-      a.setAttribute("aria-label", `${r[2]} → ${r[3]}`);
-      cells[i].forEach((c, j) => {
-        const ch = txt[j];
-        c.classList.toggle("amber", j >= 20 && colour === "amber");
-        c.classList.toggle("green", j >= 20 && colour === "green");
-        if (!animate) { spinning.delete(c); c.textContent = ch; c.classList.toggle("blank", ch === " "); return; }
-        // Cada letra gira algumas vezes, da esquerda para a direita, até parar no destino.
-        c.dataset.to = ch;
-        c.dataset.n = String(3 + Math.floor(j * 0.35) + i + Math.floor(Math.random() * 5));
-        spinning.add(c);
-      });
+
+  const box = $("sculpt"), cv = $("cv"), ctx = cv.getContext("2d");
+  let W = 0, H = 0, dpr = 1, P = [], r = 0, stage = 0, timer = 0, px = -1e4, py = -1e4, running = false;
+  let seed = 3; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+
+  // Lê os pixels de um texto desenhado fora da tela e devolve pontos onde há tinta
+  function sample(txt) {
+    const c = document.createElement("canvas"), g = c.getContext("2d"); c.width = W; c.height = H;
+    let fs = Math.min(H * 0.66, 320); g.font = `700 ${fs}px Geist, sans-serif`;
+    while (g.measureText(txt).width > W * 0.9 && fs > 20) { fs -= 4; g.font = `700 ${fs}px Geist, sans-serif`; }
+    g.textAlign = "center"; g.textBaseline = "middle"; g.fillStyle = "#000"; g.fillText(txt, W / 2, H / 2);
+    const d = g.getImageData(0, 0, W, H).data, step = Math.max(4, Math.round(Math.sqrt(W * H / 11000))), out = [];
+    for (let y = 0; y < H; y += step) for (let x = 0; x < W; x += step) if (d[(y * W + x) * 4 + 3] > 128) out.push([x, y]);
+    return out;
+  }
+  function aim(txt) {
+    const pts = sample(txt);
+    for (let i = pts.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [pts[i], pts[j]] = [pts[j], pts[i]]; }
+    P.forEach((p, i) => {
+      if (i < pts.length) { p.tx = pts[i][0]; p.ty = pts[i][1]; p.dust = false; }
+      else { p.tx = rnd() * W; p.ty = rnd() * H; p.dust = true; } // o que sobra vira poeira em volta
     });
-    if (animate && !ticking) ticking = setInterval(tick, 55);
+  }
+  function size() {
+    dpr = Math.min(2, devicePixelRatio || 1); W = box.clientWidth; H = box.clientHeight;
+    cv.width = W * dpr; cv.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    seed = 3;
+    P = Array.from({ length: Math.round(Math.min(9000, W * H / 55)) }, () => ({ x: rnd() * W, y: rnd() * H, vx: 0, vy: 0, tx: 0, ty: 0, heat: 0, dust: true }));
+    show(stage, true);
+  }
+  function words() { const R = ROUTES[r]; return [R.a, "=", R.b]; }
+  function caption() {
+    const R = ROUTES[r];
+    $("route").innerHTML = `<b>${R.a}</b> → <b>${R.b}</b>`;
+    $("res").innerHTML = resText(R);
+    $("open1").href = `app.html?from=${R.from}&to=${R.to}`;
+  }
+  function show(s, jump) {
+    stage = s; aim(words()[s]);
+    if (jump || still) P.forEach((p) => { p.x = p.tx; p.y = p.ty; p.heat = 0; });
+    if (s === 0) caption();
+    if (still) draw();
+  }
+  function advance() {
+    if (stage < 2) show(stage + 1); else { r = (r + 1) % ROUTES.length; show(0); }
+    clearTimeout(timer); if (!still) timer = setTimeout(advance, stage === 1 ? 1100 : 2800);
+  }
+  function draw() {
+    ctx.clearRect(0, 0, W, H);
+    ctx.fillStyle = "rgba(18,18,18,0.07)";
+    for (const p of P) if (p.dust) ctx.fillRect(p.x - 0.6, p.y - 0.6, 1.2, 1.2);
+    for (const p of P) {
+      if (p.dust) continue;
+      ctx.fillStyle = p.heat > 0.15 ? "#ff3d1f" : "#121212";
+      ctx.fillRect(p.x - 1.3, p.y - 1.3, 2.6, 2.6);
+    }
   }
   function tick() {
-    for (const c of spinning) {
-      let n = +c.dataset.n - 1;
-      c.dataset.n = String(n);
-      c.classList.remove("spin"); void c.offsetWidth; c.classList.add("spin");
-      if (n <= 0) { c.textContent = c.dataset.to; c.classList.toggle("blank", c.dataset.to === " "); spinning.delete(c); }
-      else { c.textContent = rnd(CHARS); c.classList.remove("blank"); }
+    if (!running) return;
+    for (const p of P) {
+      // mola até o alvo, atrito, e o cursor (ou o dedo) empurra os pontos para longe
+      let ax = (p.tx - p.x) * 0.045, ay = (p.ty - p.y) * 0.045;
+      const dx = p.x - px, dy = p.y - py, d2 = dx * dx + dy * dy;
+      if (d2 < 6400) { const f = (6400 - d2) / 6400 * 2.2, d = Math.sqrt(d2) || 1; ax += dx / d * f; ay += dy / d * f; }
+      p.vx = (p.vx + ax) * 0.82; p.vy = (p.vy + ay) * 0.82; p.x += p.vx; p.y += p.vy;
+      p.heat = Math.min(1, Math.abs(p.vx) + Math.abs(p.vy)) * 0.9 + p.heat * 0.1;
     }
-    if (!spinning.size) { clearInterval(ticking); ticking = null; }
+    draw(); requestAnimationFrame(tick);
   }
-  function clock() { const d = new Date(); $("clock").textContent = d.toTimeString().slice(0, 5); }
 
-  // ------------------------------------------------------------ a viagem de uma consulta
+  // ------------------------------------------------------------ antes e depois
   const FULL = { athena: "Amazon Athena", spark: "Spark SQL", snowflake: "Snowflake", databricks: "Databricks", teradata: "Teradata", bigquery: "BigQuery" };
-  const R = [
+  const EX = [
     { from: "athena", to: "spark",
       src: "SELECT order_date,\n  sum(qty) / count(*) AS avg_qty,\n  array_agg(sku ORDER BY ts) AS skus,\n  url_extract_host(ref) AS host,\n  tags[1] AS first_tag\nFROM sales.orders\nGROUP BY order_date",
       dst: "SELECT\n  order_date,\n  SUM(qty) / COUNT(*) AS avg_qty,\n  TRANSFORM(ARRAY_SORT(COLLECT_LIST(\n    STRUCT(ts AS k, sku AS v))), s -> s.v) AS skus,\n  PARSE_URL(ref, 'HOST') AS host,\n  tags[0] AS first_tag\nFROM sales.orders\nGROUP BY\n  order_date",
-      hl: [3, 4, 5, 6],
+      hl: [2, 3, 4, 5, 6],
       n: [["warning", "Integer division: Athena gives 7/2 = 3, Spark gives 3.5. Decide which one you want.", "Divisão inteira: o Athena dá 7/2 = 3, o Spark dá 3,5. Decida qual você quer."],
           ["fixed", "Ordered array_agg rewritten so Spark keeps the order.", "array_agg ordenado reescrito para o Spark manter a ordem."],
           ["fixed", "Arrays start at 1 in Athena and at 0 in Spark: index shifted.", "Arrays começam em 1 no Athena e em 0 no Spark: índice ajustado."],
@@ -84,56 +118,37 @@
       n: [["fixed", "SEL and ZEROIFNULL are Teradata only: now SELECT and COALESCE.", "SEL e ZEROIFNULL só existem no Teradata: agora SELECT e COALESCE."],
           ["warning", "Date minus a number: Teradata subtracts days. Check that BigQuery does the same.", "Data menos um número: o Teradata subtrai dias. Confira se o BigQuery faz o mesmo."]] }
   ];
-  let cur = 0, run = 0, seen = false;
-
-  function finalDst(r) { return r.dst.split("\n").map((l, j) => r.hl.includes(j) ? `<span class="hl">${esc(l)}</span>` : esc(l)).join("\n"); }
-  function notes(r, animate) {
-    const pt = SP.lang === "pt";
-    $("notes").innerHTML = r.n.map((x) => `<li${animate ? "" : ' class="in"'}><span class="lv ${x[0]}">${esc(SP.t("lv." + x[0]))}</span><span>${esc(pt ? x[2] : x[1])}</span></li>`).join("");
-    if (animate) [...$("notes").children].forEach((li, i) => setTimeout(() => li.classList.add("in"), 150 + i * 260));
-  }
-  function show(i, animate) {
-    cur = i;
-    const r = R[i], me = ++run;
-    $("src-name").textContent = FULL[r.from];
-    $("dst-name").textContent = FULL[r.to];
-    $("src").textContent = r.src;
-    $("open-route").href = `app.html?from=${r.from}&to=${r.to}`;
-    document.querySelectorAll(".route-pick").forEach((p) => p.setAttribute("aria-pressed", String(+p.dataset.i === i)));
-    if (!animate || still) { $("dst").innerHTML = finalDst(r); notes(r, false); return; }
-    $("notes").innerHTML = "";
-    // Cada caractere do destino tem a sua hora de parar; até lá mostra uma letra qualquer.
-    const T = r.dst, stop = [...T].map((_, k) => (k / T.length) * 1100 + Math.random() * 350), t0 = performance.now();
-    (function frame(now) {
-      if (me !== run) return;
-      const el = now - t0;
-      if (el >= 1500) { $("dst").innerHTML = finalDst(r); notes(r, true); return; }
-      let out = "";
-      for (let k = 0; k < T.length; k++) {
-        const ch = T[k];
-        out += ch === "\n" || ch === " " || el >= stop[k] ? esc(ch) : `<span class="sc">${rnd(CHARS)}</span>`;
-      }
-      $("dst").innerHTML = out;
-      requestAnimationFrame(frame);
-    })(t0);
+  let ex = 0;
+  function showEx(i) {
+    ex = i; const e = EX[i];
+    $("src-name").textContent = FULL[e.from];
+    $("dst-name").textContent = FULL[e.to];
+    $("src").textContent = e.src;
+    $("dst").innerHTML = e.dst.split("\n").map((l, j) => e.hl.includes(j) ? `<em>${esc(l)}</em>` : esc(l)).join("\n");
+    $("notes").innerHTML = e.n.map((x) => `<li><span class="lv ${x[0]}">${esc(SP.t("lv." + x[0]))}</span><span>${esc(pt() ? x[2] : x[1])}</span></li>`).join("");
+    document.querySelectorAll(".route-pick").forEach((b) => b.setAttribute("aria-pressed", String(+b.dataset.i === i)));
   }
 
   document.addEventListener("DOMContentLoaded", () => {
-    // entrada: título, texto e painel aparecem em sequência
-    document.querySelectorAll(".reveal").forEach((el, i) => setTimeout(() => el.classList.add("in"), still ? 0 : 120 + i * 140));
-    buildBoard();
-    clock(); setInterval(clock, 30000);
-    if (still) showSet(0, false);
-    else { setTimeout(() => showSet(0, true), 500); setInterval(() => { if (!document.hidden) showSet((set + 1) % SETS.length, true); }, 9000); }
+    $("picks").innerHTML = EX.map((e, i) => `<button class="route-pick" data-i="${i}" aria-pressed="false">${FULL[e.from]} → ${FULL[e.to]}</button>`).join("");
+    $("picks").addEventListener("click", (e) => { const b = e.target.closest(".route-pick"); if (b) showEx(+b.dataset.i); });
+    showEx(0);
 
-    $("picks").insertAdjacentHTML("afterbegin", R.map((r, i) => `<button class="route-pick" data-i="${i}" aria-pressed="false">${FULL[r.from]} → ${FULL[r.to]}</button>`).join(""));
-    $("picks").addEventListener("click", (e) => { const b = e.target.closest(".route-pick"); if (b) show(+b.dataset.i, true); });
-    show(0, false);
-    $("dst").textContent = ""; $("notes").innerHTML = "";
-    // A viagem só começa quando a seção aparece na tela.
-    const io = new IntersectionObserver((es) => { if (es.some((x) => x.isIntersecting) && !seen) { seen = true; show(cur, true); io.disconnect(); } }, { threshold: 0.3 });
-    if (still) show(0, false); else io.observe($("trip"));
-
-    SP.onLang(() => { showSet(set, false); if (seen || still) show(cur, false); });
+    box.addEventListener("pointermove", (e) => { const b = box.getBoundingClientRect(); px = e.clientX - b.left; py = e.clientY - b.top; });
+    box.addEventListener("pointerleave", () => { px = py = -1e4; });
+    box.addEventListener("click", () => advance());
+    $("nextb").addEventListener("click", () => { r = (r + 1) % ROUTES.length; show(0, still); clearTimeout(timer); if (!still) timer = setTimeout(advance, 2800); });
+    const ro = new ResizeObserver(() => { if (Math.abs(box.clientWidth - W) > 2 || Math.abs(box.clientHeight - H) > 2) size(); });
+    // Só anima com a escultura visível; fora da tela o laço para, para poupar bateria.
+    const io = new IntersectionObserver((es) => { const v = es.some((x) => x.isIntersecting); if (v && !running && !still) { running = true; requestAnimationFrame(tick); } else if (!v) running = false; });
+    document.fonts.ready.then(() => {
+      ro.observe(box); size();
+      if (!still) {
+        // entrada: os pontos começam espalhados e se juntam no primeiro nome
+        P.forEach((p) => { p.x = rnd() * W; p.y = rnd() * H; p.heat = 1; });
+        io.observe(box); timer = setTimeout(advance, 3000);
+      }
+    });
+    SP.onLang(() => { caption(); showEx(ex); });
   });
 })();

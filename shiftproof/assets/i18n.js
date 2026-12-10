@@ -288,7 +288,16 @@
       "b.tripS": "The same query on two engines. The lines that changed light up, and every change comes with its reason.",
       "b.howT": "Three steps. No install, no sign-up.",
       "b.engSub": "Pick any source and any target.",
-      "b.closeT": "Your next migration, <em>without surprises.</em>"
+      "b.closeT": "Your next migration, <em>without surprises.</em>",
+      "c.navChange": "What changes",
+      "c.h1": "Change the engine. Keep the answer.",
+      "c.lead": "Shiftproof rebuilds your SQL for any of 17 engines, shows every line whose result could change, and proves that nothing was lost on the way.",
+      "c.cta2": "See a real query",
+      "c.next": "Next route",
+      "c.chT": "Same mass. New shape.",
+      "c.chS": "Real conversions, straight from the engine. The parts in red are what had to change for the answer to stay the same.",
+      "c.by": "By Shiftproof",
+      "b.closeT2": "Your next migration, without surprises."
     },
     pt: {
       "nav.engines": "Bancos",
@@ -578,6 +587,16 @@
       "b.howT": "Três passos. Sem instalar, sem cadastro.",
       "b.engSub": "Escolha qualquer origem e qualquer destino.",
       "b.closeT": "Sua próxima migração, <em>sem surpresas.</em>"
+ ,
+      "c.navChange": "O que muda",
+      "c.h1": "Troque o banco. Mantenha a resposta.",
+      "c.lead": "O Shiftproof reconstrói seu SQL para qualquer um de 17 bancos, mostra cada linha em que o resultado pode mudar e prova que nada se perdeu no caminho.",
+      "c.cta2": "Ver uma consulta real",
+      "c.next": "Próxima rota",
+      "c.chT": "Mesma massa. Nova forma.",
+      "c.chS": "Conversões reais, saídas do próprio motor. O que está em vermelho é o que precisou mudar para a resposta continuar a mesma.",
+      "c.by": "Pelo Shiftproof",
+      "b.closeT2": "Sua próxima migração, sem surpresas."
     }
   };
 
