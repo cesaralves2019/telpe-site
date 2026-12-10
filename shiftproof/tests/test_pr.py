@@ -14,7 +14,7 @@ import shiftproof as S  # noqa: E402
 import verify as V  # noqa: E402
 from test_verify import _keys, db  # noqa: E402
 
-A = "CREATE VIEW daily AS SELECT customer_id, SUM(amount) / COUNT(*) AS avg_amt FROM orders GROUP BY customer_id"
+A = "CREATE VIEW daily AS SELECT customer_id, COUNT(*) AS n FROM orders GROUP BY customer_id"
 B = "CREATE VIEW names AS SELECT customer_id, UPPER(name) AS nm FROM customers"
 
 

@@ -32,10 +32,41 @@ def test_text_equality_from_mysql_is_flagged():
     assert "collation_eq" in codes
 
 
-def test_round_of_computed_value_across_spark():
-    _, codes = one("SELECT ROUND(AVG(x) / 100.0, 2) FROM o", "duckdb", "spark")
-    assert "round_float" in codes
+def test_round_of_computed_value_between_double_and_decimal_engines():
+    for dst in ("spark", "postgres", "trino"):
+        _, codes = one("SELECT ROUND(AVG(x) / 100.0, 2) FROM o", "duckdb", dst)
+        assert "round_float" in codes, dst
     _, codes = one("SELECT ROUND(CAST(AVG(x) / 100.0 AS DECIMAL(18, 4)), 2) FROM o", "duckdb", "spark")
     assert "round_float" not in codes
-    _, codes = one("SELECT ROUND(AVG(x) / 100.0, 2) FROM o", "duckdb", "postgres")
+    _, codes = one("SELECT ROUND(AVG(x) / 100.0, 2) FROM o", "duckdb", "sqlite")
     assert "round_float" not in codes
+
+
+def test_bare_decimal_gets_the_source_precision():
+    sql, codes = one("SELECT CAST(x AS NUMERIC) FROM o", "postgres", "mysql")
+    assert "DECIMAL(38, 10)" in sql and "decimal_unbounded" in codes
+    sql, codes = one("SELECT CAST(x AS DECIMAL) FROM o", "mysql", "duckdb")
+    assert "DECIMAL(10, 0)" in sql and "decimal_default" in codes
+    sql, codes = one("SELECT CAST(x AS DECIMAL) FROM o", "spark", "mysql")
+    assert "decimal_default" not in codes
+
+
+def test_division_rules_from_real_engines():
+    _, codes = one("SELECT SUM(a) / COUNT(*) FROM o", "trino", "postgres")
+    assert "sum_div" in codes
+    _, codes = one("SELECT a / b FROM o", "duckdb", "mysql")
+    assert "mysql_div_scale" in codes
+    _, codes = one("SELECT a / b FROM o", "duckdb", "spark")
+    assert not codes & {"sum_div", "mysql_div_scale"}
+
+
+def test_grouping_text_across_mysql_is_flagged():
+    _, codes = one("SELECT status, COUNT(*) FROM o GROUP BY status", "postgres", "mysql")
+    assert "collation_eq" in codes
+    _, codes = one("SELECT status, COUNT(*) FROM o GROUP BY status", "postgres", "duckdb")
+    assert "collation_eq" not in codes
+
+
+def test_mysql_parity_counts_distinct_exactly():
+    q, _ = S.fingerprint("v", "SELECT a FROM t", "view", "mysql", "mysql")
+    assert "COUNT(DISTINCT CAST(`a` AS BINARY))" in q

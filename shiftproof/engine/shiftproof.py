@@ -72,6 +72,16 @@ def outputs_for(target, source=None):
 
 # engines whose default LIKE ignores case
 CASE_INSENSITIVE = {"sqlite", "mysql", "tsql"}
+# engines whose default text collation ignores case in =, GROUP BY and DISTINCT too
+CI_COLLATION = {"mysql", "tsql"}
+BINARY_DISTINCT = {"mysql": "BINARY", "tsql": "VARBINARY(8000)"}
+# engines that ROUND a computed value as a binary double (5.295 -> 5.29); the rest round the decimal (5.30)
+ROUND_BINARY = {"duckdb", "sqlite"}
+# what DECIMAL / NUMERIC with no precision means in each engine (None = no limit)
+DECIMAL_DEFAULT = {"mysql": (10, 0), "spark": (10, 0), "databricks": (10, 0), "hive": (10, 0), "clickhouse": (10, 0),
+                   "trino": (38, 0), "presto": (38, 0), "athena": (38, 0), "snowflake": (38, 0), "bigquery": (38, 9),
+                   "tsql": (18, 0), "redshift": (18, 0), "duckdb": (18, 3), "teradata": (5, 0),
+                   "postgres": None, "oracle": None}
 
 
 def fam(d):
@@ -182,12 +192,22 @@ T = {
     "cobol_none": ("error", "No EXEC SQL ... END-EXEC blocks found in this program.", "Nenhum bloco EXEC SQL ... END-EXEC encontrado neste programa."),
     "parse_error": ("error", "Could not read this statement as {src} SQL: {detail}",
                     "Não foi possível ler este comando como SQL de {src}: {detail}"),
+    "decimal_default": ("fixed", "{expr}: DECIMAL with no precision is DECIMAL{a} in {src} and DECIMAL{b} in {dst}. Written as DECIMAL{a} to keep the digits.",
+                        "{expr}: DECIMAL sem precisão é DECIMAL{a} em {src} e DECIMAL{b} em {dst}. Escrito como DECIMAL{a} para manter os dígitos."),
+    "decimal_unbounded": ("warning", "{expr}: DECIMAL with no precision has no digit limit in {src}, but means DECIMAL{b} in {dst} (it would round to {s} decimals). "
+                          "Written as DECIMAL(38, 10): adjust if your values need more.",
+                          "{expr}: DECIMAL sem precisão não tem limite em {src}, mas em {dst} vira DECIMAL{b} (arredondaria para {s} casas). "
+                          "Escrito como DECIMAL(38, 10): ajuste se seus valores precisarem de mais."),
+    "mysql_div_scale": ("warning", "Division {expr}: MySQL keeps only 4 extra decimals in a division (div_precision_increment), the other engine keeps all of them. Results differ after the 4th decimal; ROUND both sides if that matters.",
+                        "Divisão {expr}: o MySQL guarda só 4 casas a mais numa divisão (div_precision_increment), o outro banco guarda todas. O resultado muda depois da 4ª casa; use ROUND se isso importar."),
+    "sum_div": ("warning", "Division {expr}: in PostgreSQL, SUM of a BIGINT column is NUMERIC (keeps decimals when divided); in {other} it stays an integer and the division truncates. CAST one side to DECIMAL if you want decimals.",
+                "Divisão {expr}: no PostgreSQL, SUM de coluna BIGINT é NUMERIC (a divisão mantém decimais); em {other} continua inteiro e a divisão trunca. Faça CAST de um lado para DECIMAL se quiser decimais."),
     "like_case": ("fixed", "LIKE {expr}: {src} ignores upper/lower case here, {dst} does not. Both sides were wrapped in LOWER() to keep {src}'s result.",
                   "LIKE {expr}: {src} ignora maiúsculas e minúsculas, {dst} não. Os dois lados ganharam LOWER() para manter o resultado de {src}."),
     "like_case_warn": ("warning", "LIKE {expr}: {src} tells upper from lower case, {dst} usually does not (it depends on the collation). Check matches that differ only in case.",
                        "LIKE {expr}: {src} diferencia maiúsculas de minúsculas, {dst} em geral não (depende da collation). Confira textos que só mudam na caixa."),
-    "collation_eq": ("warning", "Text comparison: {src}'s default collation ignores case ('A' = 'a'), {dst} does not. Equality, IN and GROUP BY on text can give different results.",
-                     "Comparação de texto: a collation padrão de {src} ignora maiúsculas ('A' = 'a'), {dst} não. Igualdade, IN e GROUP BY em texto podem dar resultados diferentes."),
+    "collation_eq": ("warning", "Text comparison: {ci}'s default collation ignores case ('Active' = 'active'), {cs} does not. Equality, IN, GROUP BY, DISTINCT and PARTITION BY on text can give different rows.",
+                     "Comparação de texto: a collation padrão de {ci} ignora maiúsculas ('Active' = 'active'), {cs} não. Igualdade, IN, GROUP BY, DISTINCT e PARTITION BY em texto podem dar linhas diferentes."),
     "round_float": ("warning", "ROUND({expr}): {src} and {dst} round a computed decimal value differently at the last digit (5.295 can become 5.29 or 5.30). "
                     "CAST the value to DECIMAL before ROUND if the digits must match.",
                     "ROUND({expr}): {src} e {dst} arredondam um valor decimal calculado de forma diferente no último dígito (5,295 pode virar 5,29 ou 5,30). "
@@ -771,16 +791,43 @@ def _rewrite(tree, c, findings, flags):
                 lk.set("expression", exp.Lower(this=lk.expression.copy()))
             else:
                 findings.append(c.f("like_case_warn", expr=_short(lk, c.src)))
-        if c.src in ("mysql", "tsql") and any(isinstance(x, exp.Literal) and x.is_string
-                                             for n in tree.find_all(exp.EQ, exp.NEQ, exp.In) for x in n.iter_expressions()):
-            flags.add("collation_eq")
 
-    # 2c. ROUND of a computed decimal: Spark rounds the decimal text half-up, the others round the binary double
-    if (fam(c.src) == "spark") != (fam(c.dst) == "spark"):
+    if (c.src in CI_COLLATION) != (c.dst in CI_COLLATION) and (
+            tree.find(exp.Group, exp.Distinct) or any(w.args.get("partition_by") for w in tree.find_all(exp.Window))
+            or any(isinstance(x, exp.Literal) and x.is_string for n in tree.find_all(exp.EQ, exp.NEQ, exp.In) for x in n.iter_expressions())):
+        flags.add("collation_eq")
+
+    # 2c. ROUND of a computed value: DuckDB and SQLite round the binary double, the others the decimal
+    if (c.src in ROUND_BINARY) != (c.dst in ROUND_BINARY):
         for r in tree.find_all(exp.Round):
             arg = r.this
             if arg is not None and arg.find(exp.Div, exp.Avg, exp.Mul) and not (isinstance(arg, exp.Cast) and arg.to.is_type(exp.DataType.Type.DECIMAL, exp.DataType.Type.BIGDECIMAL)):
                 findings.append(c.f("round_float", expr=_short(arg, c.src)))
+
+    # 2d. DECIMAL with no precision means something different in each engine (Postgres: no limit; MySQL: no decimals)
+    if c.src in DECIMAL_DEFAULT and c.dst in DECIMAL_DEFAULT and DECIMAL_DEFAULT[c.src] != DECIMAL_DEFAULT[c.dst]:
+        a, b = DECIMAL_DEFAULT[c.src], DECIMAL_DEFAULT[c.dst]
+        for dt in list(tree.find_all(exp.DataType)):
+            if dt.this == exp.DataType.Type.DECIMAL and not dt.expressions:
+                p, sc = a or (38, 10)
+                where = _short(dt.parent if dt.parent is not None else dt, c.src)
+                if a is None:
+                    findings.append(c.f("decimal_unbounded", expr=where, b=f"({b[0]}, {b[1]})", s=b[1]))
+                else:
+                    findings.append(c.f("decimal_default", expr=where, a=f"({a[0]}, {a[1]})", b=f"({b[0]}, {b[1]})" if b else ""))
+                dt.replace(exp.DataType.build(f"DECIMAL({p}, {sc})"))
+
+    # 2e. division details found on real engines
+    divs = [d for d in tree.find_all(exp.Div)
+            if not any(isinstance(x, exp.Cast) and x.to.is_type(exp.DataType.Type.DOUBLE, exp.DataType.Type.FLOAT) for x in (d.this, d.expression))]
+    if divs and (c.src == "mysql") != (c.dst == "mysql"):
+        findings.append(c.f("mysql_div_scale", expr=_short(divs[0], c.src)))
+    pg = {"postgres"}
+    if (c.src in pg) != (c.dst in pg) and S.TYPED_DIVISION and D.TYPED_DIVISION:
+        for d in divs:
+            if d.this.find(exp.Sum):
+                findings.append(c.f("sum_div", expr=_short(d, c.src), other=DIALECTS[c.dst if c.src in pg else c.src]))
+                break
 
     # 3. ordered array aggregation on Spark-family targets (collect_list has no order)
     if fam(c.dst) == "spark":
@@ -957,9 +1004,12 @@ def convert_statement(text, index, c, name_hint=None):
 
     for u in unsupported:
         findings.append(c.f("unsupported", detail=u))
-    for code in ("array_index", "map_subscript", "regexp_group", "cast_strict_to_lenient", "cast_lenient_to_strict", "div_to_typed", "collation_eq"):
+    for code in ("array_index", "map_subscript", "regexp_group", "cast_strict_to_lenient", "cast_lenient_to_strict", "div_to_typed"):
         if code in flags:
             findings.append(c.f(code, a=c.S.INDEX_OFFSET, b=c.D.INDEX_OFFSET))
+    if "collation_eq" in flags:
+        ci, cs = (c.sname, c.dname) if c.src in CI_COLLATION else (c.dname, c.sname)
+        findings.append(c.f("collation_eq", ci=ci, cs=cs))
     if "datediff" in flags and c.dst in ("spark", "hive"):
         findings.append(c.f("datediff_version"))
     if re.search(r"\bNULLS\s+(LAST|FIRST)\b", select_sql, re.I) and not re.search(r"\bNULLS\s+(LAST|FIRST)\b", text, re.I):
@@ -1314,7 +1364,10 @@ def fingerprint(name, select_sql, kind, dialect, out_dialect, max_cols=20):
         ident = exp.column(col, quoted=True)
         safe = re.sub(r"\W+", "_", col).strip("_").lower() or "col"
         proj.append(exp.alias_(exp.Count(this=ident.copy()), f"{safe}__non_null"))
-        proj.append(exp.alias_(exp.Count(this=exp.Distinct(expressions=[ident.copy()])), f"{safe}__distinct"))
+        val = ident.copy()
+        if out_dialect in BINARY_DISTINCT:  # case-insensitive collation: count 'A' and 'a' apart, like the other engine
+            val = exp.Cast(this=val, to=exp.DataType.build(BINARY_DISTINCT[out_dialect], dialect=out_dialect))
+        proj.append(exp.alias_(exp.Count(this=exp.Distinct(expressions=[val])), f"{safe}__distinct"))
     if kind == "query":
         src = exp.Subquery(this=sqlglot.parse_one(select_sql, read=dialect), alias=exp.TableAlias(this=exp.to_identifier("q")))
     else:
