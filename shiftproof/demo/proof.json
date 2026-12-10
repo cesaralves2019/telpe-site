@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-10T22:33:31+00:00",
+ "generated": "2026-12-10T22:35:15+00:00",
  "engine": "1.0.0",
  "sqlglot": "30.40.0",
  "source": {
@@ -207,12 +207,6 @@
    "name": "daily_revenue",
    "findings": [
     {
-     "code": "int_div",
-     "level": "warning",
-     "en": "Division AVG(amount_cents) / 100: if both sides are integers, PostgreSQL truncates (7/2 = 3) but Databricks returns 3.5. Use integer division on purpose, or CAST one side if you want decimals.",
-     "pt": "Divisão AVG(amount_cents) / 100: se os dois lados forem inteiros, PostgreSQL trunca (7/2 = 3) e Databricks devolve 3,5. Use divisão inteira de propósito, ou CAST num dos lados se quiser decimais."
-    },
-    {
      "code": "decimal_unbounded",
      "level": "warning",
      "en": "CAST((AVG(amount_cents) / 100) AS DECIMAL): DECIMAL with no precision has no digit limit in PostgreSQL, but means DECIMAL(10, 0) in Databricks (it would round to 0 decimals). Written as DECIMAL(38, 10): adjust if your values need more.",
@@ -405,14 +399,7 @@
     "differ": []
    },
    "name": "segment_mix",
-   "findings": [
-    {
-     "code": "int_div",
-     "level": "warning",
-     "en": "Division 100.0 * COUNT(*) FILTER(WHERE o.status = 'paid') / COUNT(*): if both sides are integers, PostgreSQL truncates (7/2 = 3) but Databricks returns 3.5. Use integer division on purpose, or CAST one side if you want decimals.",
-     "pt": "Divisão 100.0 * COUNT(*) FILTER(WHERE o.status = 'paid') / COUNT(*): se os dois lados forem inteiros, PostgreSQL trunca (7/2 = 3) e Databricks devolve 3,5. Use divisão inteira de propósito, ou CAST num dos lados se quiser decimais."
-    }
-   ]
+   "findings": []
   },
   {
    "file": "procedures/refresh_snapshot.sql",
@@ -431,5 +418,5 @@
    ]
   }
  ],
- "run": "https://github.com/cesaralves2019/telpe-site/actions/runs/48663418281"
+ "run": "https://github.com/cesaralves2019/telpe-site/actions/runs/48663712507"
 }
