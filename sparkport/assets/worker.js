@@ -1,4 +1,5 @@
 // Runs the SparkPort engine (Python, via Pyodide) off the main thread.
+// Loaded as a module worker by app.js.
 const PYODIDE = "https://cdn.jsdelivr.net/npm/pyodide@314.0.8/";
 const ENGINE = new URL("../engine/", self.location.href).href;
 const WHEEL = "sqlglot-30.40.0-py3-none-any.whl";
