@@ -1525,6 +1525,82 @@ def convert(text, options_json="{}"):
     return json.dumps(result)
 
 
+
+# ---------------------------------------------------------------- whole projects
+
+def _numbers(items):
+    """Readiness and effort for a list of items, the same rules as the assessment."""
+    n = len(items) or 1
+    st = [_status(it) for it in items]
+    auto = sum(1 for x in st if x in ("clean", "fixed"))
+    review = sum(1 for x in st if x in ("warning", "command"))
+    manual = sum(1 for x in st if x in ("error", "procedure"))
+    hours = 0.0
+    for it, x in zip(items, st):
+        loc = it.get("loc") or (it["source"].count("\n") + 1)
+        hours += EFFORT[x] + (0.5 * (loc // 20) if x == "procedure" else 0)
+    return {"statements": len(items), "auto": auto, "review": review, "manual": manual,
+            "readiness": round(100 * (auto + 0.5 * review) / n) if items else 100, "hours": round(hours, 1)}
+
+
+def _join_sources(files, src):
+    if src in (PYSPARK, "cobol"):
+        return "\n\n".join(f["text"] for f in files)
+    return "\n\n".join(f["text"].strip().rstrip(";") + ";" for f in files if f["text"].strip())
+
+
+def convert_project(files_json, options_json="{}"):
+    """A whole codebase at once. files_json: [{"path", "text"}]. Every file is converted on its own and keeps
+    its place in the folder tree; the chosen output, the parity checks, the report and the assessment are built
+    over all files together, so dependencies between files are respected."""
+    files = [f for f in json.loads(files_json or "[]") if isinstance(f, dict) and f.get("text") is not None]
+    opts = json.loads(options_json or "{}")
+    opts.pop("limit", None)
+    lang = opts.get("lang") or "en"
+    src = opts.get("source") or "athena"
+    per_fmt = "cobol" if src == "cobol" else "sql"
+    out, per_file = [], []
+    for f in files:
+        path = str(f.get("path") or "file.sql").lstrip("/").replace("\\", "/")
+        r = json.loads(convert(f["text"], json.dumps(dict(opts, output=per_fmt, filename=path.split("/")[-1]))))
+        nums = _numbers(r["items"])
+        worst = "clean"
+        for lv in ("error", "warning", "fixed"):
+            if r["counts"].get(lv):
+                worst = lv
+                break
+        if any(it["kind"] == "procedure" for it in r["items"]):
+            worst = "procedure" if worst != "error" else worst
+        # what needs a person, per file, for the report (the PDF lists it under each file)
+        todo = [{"name": it["name"], "line": it.get("line"), "level": f["level"], "en": f["en"], "pt": f["pt"]}
+                for it in r["items"] for f in it["findings"] if f["level"] in ("error", "warning")]
+        per_file.append({"path": path, "counts": r["counts"], "status": worst, "findings": todo, **nums})
+        if r["files"]:
+            body = r["files"][0]["content"]
+            name = path if src == "cobol" else re.sub(r"\.(py|bteq|btq|ddl|prc|pks|pkb|txt)$", "", path, flags=re.I)
+            if src != "cobol" and not name.lower().endswith(".sql"):
+                name += ".sql"
+            out.append({"path": "converted/" + name, "content": body})
+    whole = _join_sources(files, src)
+    chosen = json.loads(convert(whole, json.dumps(dict(opts, filename="project"))))
+    for f in chosen["files"]:
+        if chosen["output"] not in ("cobol",):
+            out.append({"path": "output/" + f["path"], "content": f["content"]})
+    if "parity" in chosen["outputs"] and chosen["output"] != "parity":
+        par = json.loads(convert(whole, json.dumps(dict(opts, output="parity"))))
+        out += par["files"]
+    md, csv = assessment(chosen, lang)
+    out.append({"path": "shiftproof_assessment.md", "content": md})
+    out.append({"path": "shiftproof_assessment.csv", "content": csv})
+    out.append({"path": "shiftproof_report.md", "content": report_markdown(chosen, lang)})
+    summary = dict(_numbers(chosen["items"]), files=len(files), counts=chosen["counts"])
+    order = {"error": 0, "procedure": 1, "warning": 2, "fixed": 3, "clean": 4}
+    per_file.sort(key=lambda x: (order.get(x["status"], 5), -x["hours"], x["path"]))
+    return json.dumps({"engine": ENGINE_VERSION, "source": chosen["source"], "target": chosen["target"],
+                       "output": chosen["output"], "outputs": chosen["outputs"], "summary": summary,
+                       "per_file": per_file, "files": out, "items": chosen["items"],
+                       "batch_findings": chosen["batch_findings"], "counts": chosen["counts"]})
+
 def meta():
     return json.dumps({"dialects": DIALECTS, "legacy": LEGACY, "outputs": OUTPUTS,
                        "outputs_for": {d: outputs_for(d) for d in DIALECTS}, "engine": ENGINE_VERSION})

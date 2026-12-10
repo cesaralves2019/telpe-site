@@ -12,6 +12,15 @@ Outputs: SQL script in dependency order, dbt models (`ref()` / `source()`), AWS 
 Databricks notebook, Athena deploy script (boto3), parity checks, migration assessment (Markdown + CSV, no
 statement limit), COBOL program.
 
+## Whole project (Pro)
+
+`/shiftproof/project.html`: drop a folder or a `.zip` (stored or deflate; up to 5,000 files and 64 MB of code).
+Every SQL, PySpark, BTEQ, PL/SQL and COBOL file is converted on its own and keeps its path under `converted/`;
+the chosen output, `shiftproof_checks.sql`, the assessment and the report cover all files together, so
+dependencies across files are respected. Free shows the readiness dashboard and the assessment; Pro downloads
+the converted project as a `.zip` and prints a PDF report (the browser's own Save as PDF). Engine:
+`convert_project(files_json, options_json)`; zip reader/writer: `assets/zip.js`.
+
 ## Command line
 
 ```bash

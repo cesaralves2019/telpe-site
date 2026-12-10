@@ -362,3 +362,82 @@ body.tool .bar { background: #fff; }
 .panel { border-color: var(--rule); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05), 0 8px 30px rgba(0, 0, 0, 0.04); border-radius: 16px; }
 .tabs { border-radius: 999px; }
 .tabs button { border-radius: 999px; }
+
+/* ---------------------------------------------------------------- whole project */
+.route.pj { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) auto; }
+.route.pj #convert { min-width: 160px; min-height: 44px; }
+.pj-main { display: grid; grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr); gap: 16px; padding-block: 16px 40px; align-items: start; }
+.mark.big { display: inline-grid; grid-template-columns: repeat(3, 10px); gap: 6px; }
+.mark.big b { width: 10px; height: 10px; border-radius: 50%; background: var(--ink); }
+.mark.big b:nth-child(5) { background: var(--signal); }
+.drop { margin: 14px; border: 1.5px dashed var(--rule-2); border-radius: 14px; min-height: 320px; display: grid; place-items: center; text-align: center; cursor: pointer; transition: border-color .15s, background .15s; padding: 24px; }
+.drop:hover, .drop.over { border-color: var(--signal); background: var(--signal-bg); }
+.drop.over .mark.big b { background: var(--signal); }
+.drop-t { font-size: 22px; font-weight: 600; letter-spacing: -0.02em; margin: 18px 0 8px; color: var(--ink); }
+.drop-s { color: var(--ink-2); font-size: 15px; max-width: 30em; margin: 0 auto 12px; }
+.drop-p { color: var(--ink-3); font-size: 13.5px; margin: 0; }
+.drop.small { min-height: 0; padding: 14px; }
+.drop.small .drop-s, .drop.small .drop-p, .drop.small .mark { display: none; }
+.drop.small .drop-t { font-size: 15px; margin: 0; font-weight: 500; color: var(--ink-2); }
+.pj-files { padding: 0 14px 14px; }
+.pj-name { margin: 0 0 8px; font-size: 14.5px; color: var(--ink-2); }
+.pj-files ul { list-style: none; margin: 0; padding: 0; max-height: 420px; overflow: auto; border-top: 1px solid var(--rule); }
+.pj-files li { font: 12.5px/1.5 var(--mono); padding: 5px 0; border-bottom: 1px solid var(--rule); color: var(--ink-2); overflow-wrap: anywhere; }
+.pj-files li.more { color: var(--ink-3); }
+.pj-figs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px; }
+.pj-figs div { border-top: 1px solid var(--ink); padding-top: 10px; }
+.pj-figs b { display: block; font-size: clamp(28px, 3.2vw, 44px); font-weight: 600; letter-spacing: -0.04em; line-height: 1; }
+.pj-figs div:first-child b { color: var(--signal); }
+.pj-figs span { display: block; font-size: 13px; color: var(--ink-3); margin-top: 6px; }
+.pj-bar { display: flex; height: 10px; border-radius: 999px; overflow: hidden; background: var(--rule); gap: 2px; }
+.pj-bar i.a { background: var(--ok); } .pj-bar i.r { background: #f0a030; } .pj-bar i.m { background: var(--err); }
+.pj-legend { display: flex; gap: 16px; flex-wrap: wrap; font-size: 13px; color: var(--ink-3); margin: 8px 0 18px; }
+.pj-legend span::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; }
+.pj-legend .a::before { background: var(--ok); } .pj-legend .r::before { background: #f0a030; } .pj-legend .m::before { background: var(--err); }
+.pj-acts { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+.pj-acts .tag { font-size: 11px; font-weight: 600; background: var(--signal); color: #fff; border-radius: 999px; padding: 1px 7px; margin-left: 6px; vertical-align: 1px; }
+.pj-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.pj-table th { text-align: left; font-weight: 500; color: var(--ink-3); font-size: 12.5px; border-bottom: 1px solid var(--ink); padding: 8px 8px 8px 0; }
+.pj-table td { border-bottom: 1px solid var(--rule); padding: 9px 8px 9px 0; vertical-align: top; }
+.pj-table .n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pj-table td.p { font: 13px/1.5 var(--mono); overflow-wrap: anywhere; }
+.pj-table summary { cursor: pointer; }
+.pj-table details[open] summary { margin-bottom: 6px; }
+.pj-table .finding { font: 13.5px/1.5 var(--sans); }
+.st { font-size: 12.5px; font-weight: 600; white-space: nowrap; }
+.st.ready, .st.fixed { color: var(--ok); } .st.check { color: var(--warn); } .st.manual { color: var(--err); }
+.pj-how { color: var(--ink-3); font-size: 13px; margin: 14px 0 0; }
+.print-report { display: none; }
+@media (max-width: 860px) {
+  .pj-main { grid-template-columns: minmax(0, 1fr); }
+  .route.pj { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .route.pj label:nth-of-type(3) { grid-column: 1 / -1; }
+  .drop { min-height: 220px; }
+  .pj-figs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media screen and (max-width: 560px) { .pj-table .cs { display: none; } }
+
+/* The PDF report: the browser's own "Save as PDF" prints only this. */
+@media print {
+  @page { size: A4; margin: 16mm 14mm; }
+  body { background: #fff !important; }
+  .screen, .toast, dialog { display: none !important; }
+  .print-report { display: block; color: #121212; font-size: 11pt; }
+  .pr-head { display: flex; align-items: center; gap: 8px; font-weight: 600; border-bottom: 1px solid #121212; padding-bottom: 8px; }
+  .pr-head .mark { display: inline-grid; grid-template-columns: repeat(3, 4px); gap: 2px; }
+  .pr-head .mark b { width: 4px; height: 4px; border-radius: 50%; background: #121212; }
+  .pr-head .mark b:nth-child(5) { background: #ff3d1f; }
+  .pr-date { margin-left: auto; font-weight: 400; color: #555; font-size: 10pt; }
+  .print-report h1 { font-size: 26pt; letter-spacing: -0.03em; margin: 22px 0 4px; }
+  .print-report h2 { font-size: 14pt; margin: 22px 0 8px; break-after: avoid; }
+  .print-report h3 { font: 600 10.5pt var(--mono); margin: 14px 0 4px; break-after: avoid; }
+  .pr-sub { color: #444; margin: 0 0 18px; }
+  .print-report .pj-figs { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .print-report .pj-figs b { font-size: 26pt; }
+  .print-report .pj-bar, .print-report .pj-legend span::before { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .print-report .pj-table { font-size: 9.5pt; }
+  .print-report .pj-table tr, .print-report .finding { break-inside: avoid; }
+  .print-report .finding { font-size: 10pt; grid-template-columns: 4.6em 1fr; }
+  .pr-next { padding-left: 18px; }
+  .pr-foot { margin-top: 24px; color: #666; font-size: 9pt; border-top: 1px solid #ccc; padding-top: 8px; }
+}

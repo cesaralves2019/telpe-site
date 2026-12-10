@@ -16,16 +16,21 @@ async function boot() {
   py.FS.writeFile("/home/pyodide/shiftproof.py", src);
   py.runPython("import sys; sys.path.insert(0, '/home/pyodide')");
   const mod = py.pyimport("shiftproof");
-  return { convert: mod.convert, report: mod.report_markdown };
+  return { convert: mod.convert, report: mod.report_markdown, project: mod.convert_project };
 }
 
 self.onmessage = async (e) => {
-  const { id, type, sql, options } = e.data;
+  const { id, type, sql, options, files } = e.data;
   try {
     if (!ready) ready = boot();
     const eng = await ready;
     if (type === "boot") return self.postMessage({ id, ok: true });
     const t0 = performance.now();
+    if (type === "project") {
+      // a whole folder or .zip: every file converted, deliverables over all of them
+      const res = eng.project(JSON.stringify(files || []), JSON.stringify(options || {}));
+      return self.postMessage({ id, ok: true, result: JSON.parse(res), ms: Math.round(performance.now() - t0) });
+    }
     const out = eng.convert(sql, JSON.stringify(options || {}));
     const ms = Math.round(performance.now() - t0);
     // The Markdown report in both languages, for "Copy as Markdown" (pull requests, tickets).

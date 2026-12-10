@@ -1,0 +1,16 @@
+// Engines and outputs, shared by the converter and the project page.
+export const DIALECTS = {
+  athena: "Amazon Athena", presto: "Presto", trino: "Trino", spark: "Spark SQL", databricks: "Databricks",
+  hive: "Hive", bigquery: "BigQuery", snowflake: "Snowflake", redshift: "Amazon Redshift", postgres: "PostgreSQL",
+  mysql: "MySQL", tsql: "SQL Server", oracle: "Oracle", duckdb: "DuckDB", clickhouse: "ClickHouse", sqlite: "SQLite",
+  teradata: "Teradata",
+};
+export const SOURCES = { pyspark: "PySpark / AWS Glue job (.py)", ...DIALECTS, db2: "IBM Db2", cobol: "COBOL + embedded SQL (Db2)" };
+export const SPARKISH = new Set(["spark", "databricks", "hive"]);
+export function outputsFor(target, source) {
+  if (source === "cobol") return ["cobol", "sql", "assessment", "parity"];
+  let out = ["sql", "dbt"];
+  if (SPARKISH.has(target)) out = (target === "hive" ? ["glue", "pyspark"] : ["glue", "pyspark", "databricks"]).concat(out);
+  if (target === "athena") out = ["athena_deploy"].concat(out);
+  return out.concat(["parity", "assessment"]);
+}

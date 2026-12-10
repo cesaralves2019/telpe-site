@@ -1,25 +1,12 @@
 // Shiftproof converter page.
-import * as ws from "./workspace-ui.js?b=20261210k";
+import * as ws from "./workspace-ui.js?b=20261210l";
+import { writeZip } from "./zip.js?b=20261210l";
+import { DIALECTS, SOURCES, outputsFor } from "./routes.js?b=20261210l";
 const FREE_LIMIT = 3;
-const BUILD = "20261210k";
+const BUILD = "20261210l";
 const $ = (s) => document.querySelector(s);
 const t = (k, v) => window.SP.t(k, v);
 
-const DIALECTS = {
-  athena: "Amazon Athena", presto: "Presto", trino: "Trino", spark: "Spark SQL", databricks: "Databricks",
-  hive: "Hive", bigquery: "BigQuery", snowflake: "Snowflake", redshift: "Amazon Redshift", postgres: "PostgreSQL",
-  mysql: "MySQL", tsql: "SQL Server", oracle: "Oracle", duckdb: "DuckDB", clickhouse: "ClickHouse", sqlite: "SQLite",
-  teradata: "Teradata",
-};
-const SOURCES = { pyspark: "PySpark / AWS Glue job (.py)", ...DIALECTS, db2: "IBM Db2", cobol: "COBOL + embedded SQL (Db2)" };
-const SPARKISH = new Set(["spark", "databricks", "hive"]);
-function outputsFor(target, source) {
-  if (source === "cobol") return ["cobol", "sql", "assessment", "parity"];
-  let out = ["sql", "dbt"];
-  if (SPARKISH.has(target)) out = (target === "hive" ? ["glue", "pyspark"] : ["glue", "pyspark", "databricks"]).concat(out);
-  if (target === "athena") out = ["athena_deploy"].concat(out);
-  return out.concat(["parity", "assessment"]);
-}
 const PRESETS = [
   ["athena", "spark", "glue"], ["snowflake", "databricks", "databricks"], ["pyspark", "athena", "sql"],
   ["teradata", "snowflake", "assessment"], ["cobol", "oracle", "cobol"], ["oracle", "postgres", "assessment"],
@@ -350,28 +337,10 @@ function saveBlob(name, blob) {
   a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1500);
 }
 
-// Minimal ZIP writer (stored, no compression): enough for a handful of text files.
-const CRC = (() => { const tb = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; tb[n] = c >>> 0; } return tb; })();
-function crc32(b) { let c = 0xffffffff; for (let i = 0; i < b.length; i++) c = CRC[(c ^ b[i]) & 0xff] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; }
-export function zip(files) {
-  const enc = new TextEncoder(), parts = [], central = [];
-  let offset = 0;
-  const u16 = (v) => [v & 255, (v >>> 8) & 255], u32 = (v) => [v & 255, (v >>> 8) & 255, (v >>> 16) & 255, (v >>> 24) & 255];
-  for (const f of files) {
-    const name = enc.encode(f.path), data = enc.encode(f.content), crc = crc32(data);
-    const local = new Uint8Array([...u32(0x04034b50), ...u16(20), ...u16(0x0800), ...u16(0), ...u16(0), ...u16(0x21), ...u32(crc), ...u32(data.length), ...u32(data.length), ...u16(name.length), ...u16(0)]);
-    parts.push(local, name, data);
-    central.push(new Uint8Array([...u32(0x02014b50), ...u16(20), ...u16(20), ...u16(0x0800), ...u16(0), ...u16(0), ...u16(0x21), ...u32(crc), ...u32(data.length), ...u32(data.length), ...u16(name.length), ...u16(0), ...u16(0), ...u16(0), ...u16(0), ...u32(0), ...u32(offset)]), name);
-    offset += local.length + name.length + data.length;
-  }
-  const size = central.reduce((s, p) => s + p.length, 0);
-  const end = new Uint8Array([...u32(0x06054b50), ...u16(0), ...u16(0), ...u16(files.length), ...u16(files.length), ...u32(size), ...u32(offset), ...u16(0)]);
-  return new Blob([...parts, ...central, end], { type: "application/zip" });
-}
 function downloadFiles() {
   const files = last.files || [];
   if (files.length === 1) saveBlob(files[0].path.split("/").pop(), new Blob([files[0].content], { type: "text/plain" }));
-  else if (files.length > 1) saveBlob(`shiftproof_${last.output}.zip`, zip(files));
+  else if (files.length > 1) saveBlob(`shiftproof_${last.output}.zip`, writeZip(files));
 }
 
 // ------------------------------------------------------------------ AI review

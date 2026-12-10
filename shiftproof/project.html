@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shiftproof · Convert a whole project</title>
+<meta name="description" content="Drop a folder or a .zip with your SQL, PySpark or COBOL project. Shiftproof converts every file, keeps the folder tree, and gives you a readiness score and a PDF migration report. Runs in your browser.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23121212'/%3E%3Cg fill='%23fff'%3E%3Ccircle cx='9' cy='9' r='2.6'/%3E%3Ccircle cx='16' cy='9' r='2.6'/%3E%3Ccircle cx='23' cy='9' r='2.6'/%3E%3Ccircle cx='9' cy='16' r='2.6'/%3E%3Ccircle cx='23' cy='16' r='2.6'/%3E%3Ccircle cx='9' cy='23' r='2.6'/%3E%3Ccircle cx='16' cy='23' r='2.6'/%3E%3Ccircle cx='23' cy='23' r='2.6'/%3E%3C/g%3E%3Ccircle cx='16' cy='16' r='2.6' fill='%23ff3d1f'/%3E%3C/svg%3E">
+<meta name="theme-color" content="#ffffff">
+<link rel="stylesheet" href="assets/sp.css?b=20261210l">
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<script src="assets/i18n.js?b=20261210l"></script>
+<script type="module" src="assets/project.js?b=20261210l"></script>
+</head>
+<body class="tool">
+<div class="screen">
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="./"><span class="mark" aria-hidden="true"><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b></span>Shiftproof <small>by Telpe AI</small></a>
+    <nav>
+      <a class="hide-sm" href="app.html" data-i18n="pj.navConv">Converter</a>
+      <a class="hide-sm" href="./#pricing" data-i18n="nav.pricing">Pricing</a>
+      <button class="btn ghost small" id="ws-btn" type="button">Workspace</button>
+      <span class="lang" role="group" aria-label="Language"><button data-lang="en" aria-pressed="true">EN</button><button data-lang="pt" aria-pressed="false">PT</button></span>
+    </nav>
+  </div>
+</header>
+
+<div class="bar">
+  <div class="wrap">
+    <div class="route pj">
+      <label><span data-i18n="app.from">From</span><select id="from"></select></label>
+      <label><span data-i18n="app.to">To</span><select id="to"></select></label>
+      <label><span data-i18n="app.output">Output</span><select id="output"></select></label>
+      <button class="btn signal" id="convert" data-i18n="pj.convert" disabled>Convert project</button>
+    </div>
+    <div class="presets-row"><span class="status" id="status" role="status" aria-live="polite"></span></div>
+  </div>
+</div>
+
+<main class="wrap pj-main">
+  <section class="panel" aria-labelledby="in-h">
+    <div class="panel-head">
+      <h2 id="in-h" data-i18n="pj.input">Project</h2>
+      <label class="btn ghost small" for="pick-dir"><span data-i18n="pj.pickDir">Choose folder</span></label>
+      <input id="pick-dir" type="file" webkitdirectory multiple hidden>
+      <label class="btn ghost small" for="pick-files"><span data-i18n="pj.pickFiles">Choose .zip or files</span></label>
+      <input id="pick-files" type="file" accept=".zip,.sql,.hql,.py,.txt,.cbl,.cob,.cpy,.pco,.sqb,.bteq,.btq,.ddl,.prc,.pks,.pkb,application/zip,text/plain" multiple hidden>
+      <button class="btn ghost small" id="clear" data-i18n="app.clear" hidden>Clear</button>
+    </div>
+    <div class="drop" id="drop" tabindex="0">
+      <div class="drop-in">
+        <span class="mark big" aria-hidden="true"><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b></span>
+        <p class="drop-t" data-i18n="pj.dropT">Drop a folder or a .zip here</p>
+        <p class="drop-s" data-i18n="pj.dropS">SQL, Athena/Spark views, PySpark and Glue jobs, BTEQ, PL/SQL, COBOL. Every file is converted and keeps its place in the folder tree.</p>
+        <p class="drop-p" data-i18n="pj.private">Opened and converted inside this browser tab. Nothing is uploaded.</p>
+      </div>
+    </div>
+    <div class="pj-files" id="filelist" hidden></div>
+  </section>
+
+  <section class="panel" aria-labelledby="out-h">
+    <div class="panel-head">
+      <h2 id="out-h" data-i18n="pj.results">Migration readiness</h2>
+    </div>
+    <div class="panel-body" id="out"></div>
+  </section>
+</main>
+
+<footer class="foot">
+  <div class="wrap"><span data-i18n="foot.made">Shiftproof is made by Telpe AI.</span> <a href="privacy.html" data-i18n="foot.privacy">Privacy</a> · <span data-i18n="foot.tm"></span></div>
+</footer>
+</div>
+<article id="print" class="print-report" aria-hidden="true"></article>
+<div class="toast" id="toast" role="status"></div>
+<dialog id="ws" aria-label="Workspace"><div id="ws-body"></div></dialog>
+</body>
+</html>
