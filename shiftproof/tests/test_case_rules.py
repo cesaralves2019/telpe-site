@@ -70,3 +70,9 @@ def test_grouping_text_across_mysql_is_flagged():
 def test_mysql_parity_counts_distinct_exactly():
     q, _ = S.fingerprint("v", "SELECT a FROM t", "view", "mysql", "mysql")
     assert "COUNT(DISTINCT CAST(`a` AS BINARY))" in q
+
+
+def test_round_of_decimal_cast_into_sqlite_is_flagged():
+    # SQLite has no DECIMAL: the cast becomes REAL and the rounding is binary again
+    _, codes = one("SELECT ROUND(CAST(AVG(x) / 100.0 AS NUMERIC), 2) FROM o", "postgres", "sqlite")
+    assert "round_float" in codes

@@ -801,7 +801,7 @@ def _rewrite(tree, c, findings, flags):
     if (c.src in ROUND_BINARY) != (c.dst in ROUND_BINARY):
         for r in tree.find_all(exp.Round):
             arg = r.this
-            if arg is not None and arg.find(exp.Div, exp.Avg, exp.Mul) and not (isinstance(arg, exp.Cast) and arg.to.is_type(exp.DataType.Type.DECIMAL, exp.DataType.Type.BIGDECIMAL)):
+            if arg is not None and arg.find(exp.Div, exp.Avg, exp.Mul) and not (c.dst != "sqlite" and isinstance(arg, exp.Cast) and arg.to.is_type(exp.DataType.Type.DECIMAL, exp.DataType.Type.BIGDECIMAL)):
                 findings.append(c.f("round_float", expr=_short(arg, c.src)))
 
     # 2d. DECIMAL with no precision means something different in each engine (Postgres: no limit; MySQL: no decimals)
