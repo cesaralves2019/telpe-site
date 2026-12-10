@@ -13,8 +13,8 @@
 <link rel="canonical" href="https://telpe.ai/shiftproof/">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23121212'/%3E%3Cg fill='%23fff'%3E%3Ccircle cx='9' cy='9' r='2.6'/%3E%3Ccircle cx='16' cy='9' r='2.6'/%3E%3Ccircle cx='23' cy='9' r='2.6'/%3E%3Ccircle cx='9' cy='16' r='2.6'/%3E%3Ccircle cx='23' cy='16' r='2.6'/%3E%3Ccircle cx='9' cy='23' r='2.6'/%3E%3Ccircle cx='16' cy='23' r='2.6'/%3E%3Ccircle cx='23' cy='23' r='2.6'/%3E%3C/g%3E%3Ccircle cx='16' cy='16' r='2.6' fill='%23ff3d1f'/%3E%3C/svg%3E">
 <link rel="preload" href="assets/fonts/geist-sans-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="assets/sp.css?b=20261210l">
-<script src="assets/i18n.js?b=20261210l"></script>
+<link rel="stylesheet" href="assets/sp.css?b=20261210m">
+<script src="assets/i18n.js?b=20261210m"></script>
 <script type="application/ld+json">
 {"@context":"https://schema.org","@type":"SoftwareApplication","name":"Shiftproof","applicationCategory":"DeveloperApplication","operatingSystem":"Web browser, Linux, macOS, Windows","url":"https://telpe.ai/shiftproof/","description":"Converts SQL between Athena, Presto, Trino, Spark, Databricks, Hive, BigQuery, Snowflake, Redshift, PostgreSQL, MySQL, SQL Server, Oracle, DuckDB, ClickHouse, SQLite and Teradata, with a migration risk report, parity checks, dbt models, AWS Glue jobs, PySpark scripts and Databricks notebooks. Browser, CLI and GitHub Action.","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"publisher":{"@type":"Organization","name":"Telpe AI","url":"https://telpe.ai/"}}
 </script>
@@ -107,6 +107,11 @@
           <li class="x" data-i18n="par.p2"></li>
           <li data-i18n="par.p3"></li>
         </ul>
+        <p class="run-t" data-i18n="par.runT">Or let Shiftproof run both sides for you, from your machine:</p>
+<pre class="run-cmd"><span class="k">python</span> cli.py verify --from athena --to databricks views/ \
+  --source-url "athena://eu-west-1/?s3_staging_dir=s3://bucket/tmp/" \
+  --target-url '<span class="d">databricks://${DATABRICKS_TOKEN}@host/sql/1.0/warehouses/ID</span>'</pre>
+        <p class="run-s" data-i18n="par.runS">It compares every count, plus the sum, minimum and maximum of each numeric column, prints what matched and what did not, and keeps the list of verified objects. Your credentials and data stay on your machine.</p>
       </div>
       <div class="sheet">
         <table>
@@ -157,8 +162,7 @@
 app.html?from=snowflake&amp;to=databricks</pre></div>
         <div><h3 data-i18n="int.cli">Command line</h3><p data-i18n="int.clip"></p>
 <pre><span class="k">pip install</span> sqlglot==30.40.0
-<span class="k">curl</span> -sO https://telpe.ai/shiftproof/engine/shiftproof.py
-<span class="k">curl</span> -sO https://telpe.ai/shiftproof/engine/cli.py
+<span class="k">curl</span> -sO "https://telpe.ai/shiftproof/engine/{shiftproof,cli,verify,license}.py"
 <span class="k">python</span> cli.py convert --from bigquery \
   --to snowflake --output dbt models/</pre></div>
         <div><h3 data-i18n="int.ci">GitHub Actions</h3><p data-i18n="int.cip"></p>
@@ -218,7 +222,7 @@ app.html?from=snowflake&amp;to=databricks</pre></div>
           <h3><span data-i18n="price.pro">Pro</span><span class="badge" data-i18n="price.proBadge">Launching soon</span></h3>
           <div class="price"><span data-i18n="price.proPrice">$29</span><small data-i18n="price.per">/month</small></div>
           <p class="note" data-i18n="price.proNote"></p>
-          <ul><li data-i18n="price.p1"></li><li data-i18n="price.p5"></li><li data-i18n="price.p2"></li><li data-i18n="price.p3"></li><li data-i18n="price.p4"></li></ul>
+          <ul><li data-i18n="price.p1"></li><li data-i18n="price.p5"></li><li data-i18n="price.p6"></li><li data-i18n="price.p2"></li><li data-i18n="price.p3"></li><li data-i18n="price.p4"></li></ul>
           <a class="btn signal" href="https://github.com/cesaralves2019/telpe-site/issues/1" target="_blank" rel="noopener" data-i18n="price.proCta">Get notified at launch</a>
           <p class="note" style="margin:10px 0 0" data-i18n="price.proHow"></p>
         </div>
@@ -249,6 +253,6 @@ app.html?from=snowflake&amp;to=databricks</pre></div>
   <div class="wrap"><span data-i18n="foot.made">Shiftproof is made by Telpe AI.</span> <span data-i18n="foot.tm"></span> · <a href="privacy.html" data-i18n="foot.privacy">Privacy</a> · <a href="https://github.com/cesaralves2019/telpe-site/tree/main/shiftproof" target="_blank" rel="noopener">GitHub</a></div>
 </footer>
 
-<script src="assets/landing.js?b=20261210l"></script>
+<script src="assets/landing.js?b=20261210m"></script>
 </body>
 </html>

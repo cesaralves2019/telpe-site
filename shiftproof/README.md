@@ -25,8 +25,7 @@ the converted project as a `.zip` and prints a PDF report (the browser's own Sav
 
 ```bash
 pip install sqlglot==30.40.0
-curl -sO https://telpe.ai/shiftproof/engine/shiftproof.py
-curl -sO https://telpe.ai/shiftproof/engine/cli.py
+curl -sO "https://telpe.ai/shiftproof/engine/{shiftproof,cli,verify,license}.py"
 
 python cli.py engines
 python cli.py check   --from athena --to spark views/ --fail-on warning   # exit 1 when something needs a look
@@ -35,6 +34,24 @@ python cli.py report  --from snowflake --to databricks models/ --lang pt > repor
 python cli.py assess  --from teradata --to snowflake bteq/ --csv inventory.csv
 python cli.py convert --from cobol --to oracle src/*.cbl --out migrated/
 ```
+
+## Parity run on both databases (`verify`)
+
+```bash
+pip install pyathena databricks-sql-connector      # only the drivers for your two engines
+export DATABRICKS_TOKEN=...  SHIFTPROOF_LICENSE=... # Pro key: all objects (free: 3 per run)
+python cli.py verify --from athena --to databricks views/ \
+  --source-url "athena://eu-west-1/?s3_staging_dir=s3://bucket/tmp/" \
+  --target-url 'databricks://${DATABRICKS_TOKEN}@host/sql/1.0/warehouses/ID'
+```
+
+Runs the parity fingerprints on both engines (row count, non-NULL and distinct counts per column) plus SUM,
+MIN and MAX of numeric columns, prints a Markdown table (also to the GitHub step summary), exits 1 when
+anything differs or could not run, and keeps `shiftproof_verified.json`: objects verified, when, and a hash
+of their numbers. Accepts SQL files (the checks are built) or a `shiftproof_checks.sql`. Connection URLs:
+sqlite, duckdb, postgres, redshift, mysql, mssql, oracle, snowflake, databricks, athena, trino, presto,
+bigquery, clickhouse, spark (see `engine/verify.py`); `${NAME}` is read from the environment. Read only;
+nothing leaves the machine. The Pro key is checked offline (`engine/license.py`, Ed25519).
 
 Exit codes: 0 ok, 1 findings at or above `--fail-on`, 2 usage or input error.
 

@@ -6,8 +6,11 @@
     python shiftproof/engine/cli.py report  --from snowflake --to databricks models/ > report.md
     python shiftproof/engine/cli.py assess  --from teradata --to snowflake bteq/ --csv inventory.csv
     python shiftproof/engine/cli.py convert --from cobol --to oracle src/*.cbl --out migrated/
+    python shiftproof/engine/cli.py verify  --from athena --to databricks views/ \
+        --source-url "athena://eu-west-1/?s3_staging_dir=s3://bucket/tmp/" \
+        --target-url 'databricks://${DATABRICKS_TOKEN}@host/sql/1.0/warehouses/ID'
 
-Exit codes: 0 ok, 1 findings at or above --fail-on, 2 usage or input error.
+Exit codes: 0 ok, 1 findings at or above --fail-on (verify: something differs or could not run), 2 usage or input error.
 No limits here: the free 3-statement limit only applies to the web page.
 """
 from __future__ import annotations
@@ -22,6 +25,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import shiftproof  # noqa: E402
 
 LEVELS = ["info", "fixed", "warning", "error"]
+FREE_VERIFY = 3  # objects compared without a Pro key
 
 
 EXT = {shiftproof.PYSPARK: (".py",), "cobol": (".cbl", ".cob", ".cpy", ".pco", ".sqb", ".CBL", ".COB")}
@@ -68,6 +72,67 @@ def _worst(result):
     return max((LEVELS.index(lv) for lv in levels), default=-1)
 
 
+def _verify(args):
+    import verify as V
+    # a shiftproof_checks.sql is used as written; anything else is SQL to build the checks from
+    pairs = []
+    rest = []
+    for p in args.paths:
+        if os.path.isfile(p) and "-- ==== " in open(p, encoding="utf-8").read():
+            pairs += V.parse_checks(open(p, encoding="utf-8").read())
+        else:
+            rest.append(p)
+    if rest:
+        r = _run(_collect(rest, args.source), args, output="parity")
+        pairs += V.parse_checks(r["files"][0]["content"] if r["files"] else "")
+    if not pairs:
+        print("shiftproof: no queries to compare (views and SELECTs are compared; INSERT/UPDATE are not)", file=sys.stderr)
+        return 2
+    import license as LIC
+    lic = LIC.current(args.license)
+    skipped = []
+    if not lic["ok"]:
+        if lic["reason"] != "none":
+            print(f"shiftproof: the license key is not valid ({lic['reason']}); running the free version", file=sys.stderr)
+        pairs, skipped = pairs[:FREE_VERIFY], pairs[FREE_VERIFY:]
+    sname = shiftproof.LEGACY.get(args.source) or shiftproof.DIALECTS.get(args.source, "PySpark")
+    tname = shiftproof.DIALECTS[args.target]
+    try:
+        print(f"shiftproof: {sname} at {V.redact(args.source_url)}", file=sys.stderr)
+        src = V.connect(args.source_url)
+        print(f"shiftproof: {tname} at {V.redact(args.target_url)}", file=sys.stderr)
+        dst = V.connect(args.target_url)
+    except V.VerifyError as e:
+        print(f"shiftproof: {e}", file=sys.stderr)
+        return 2
+    except Exception as e:
+        print(f"shiftproof: could not connect: {str(e).splitlines()[0][:300]}", file=sys.stderr)
+        return 2
+    mark = {"matched": "ok  ", "mismatched": "DIFF", "failed": "FAIL"}
+    results = V.verify(pairs, src, dst, V.dialect_of(args.source), V.dialect_of(args.target), values=not args.no_values,
+                       progress=lambda r: print(f"  {mark[r['status']]}  {r['name']}", file=sys.stderr))
+    md = V.markdown(results, sname, tname, args.lang)
+    if skipped:
+        md += "\n" + V.WORDS["pt" if args.lang == "pt" else "en"]["free"].format(n=len(skipped), names=", ".join(p["name"] for p in skipped[:10])) + "\n"
+    print(md)
+    summary = os.environ.get("GITHUB_STEP_SUMMARY")
+    if summary:
+        with open(summary, "a", encoding="utf-8") as fh:
+            fh.write(md + "\n")
+    if args.json:
+        with open(args.json, "w", encoding="utf-8") as fh:
+            json.dump(results, fh, indent=2, ensure_ascii=False, default=str)
+    if args.baseline:
+        prev = None
+        if os.path.exists(args.baseline):
+            with open(args.baseline, encoding="utf-8") as fh:
+                prev = json.load(fh)
+        with open(args.baseline, "w", encoding="utf-8") as fh:
+            json.dump(V.baseline(results, prev, args.source, args.target), fh, indent=2, ensure_ascii=False)
+            fh.write("\n")
+    return 0 if all(r["status"] == "matched" for r in results) else 1
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(prog="shiftproof", description="Move SQL between data engines and prove it returns the same answer.")
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -100,6 +165,15 @@ def main(argv=None):
     common(p)
     p.add_argument("--csv", default=None, help="also write the per-statement inventory as CSV")
 
+    p = sub.add_parser("verify", help="run the parity checks on both databases and report what matched")
+    common(p)
+    p.add_argument("--source-url", required=True, help="connection to the old engine, e.g. postgres://user:${PGPASSWORD}@host/db")
+    p.add_argument("--target-url", required=True, help="connection to the new engine")
+    p.add_argument("--baseline", default="shiftproof_verified.json", help="file that keeps the list of objects already verified ('' to skip)")
+    p.add_argument("--json", default=None, help="also write every number as JSON")
+    p.add_argument("--no-values", action="store_true", help="only the fingerprint counts, no SUM/MIN/MAX of numeric columns")
+    p.add_argument("--license", default=None, help="Shiftproof Pro key (or set SHIFTPROOF_LICENSE); without one, the first 3 objects are compared")
+
     p = sub.add_parser("engines", help="list engines and outputs")
 
     args = ap.parse_args(argv)
@@ -110,6 +184,9 @@ def main(argv=None):
         for k, v in shiftproof.LEGACY.items():
             print(f"{k:<11} {v:<17} (source only)")
         return 0
+
+    if args.cmd == "verify":
+        return _verify(args)
 
     files = _collect(args.paths, args.source)
 

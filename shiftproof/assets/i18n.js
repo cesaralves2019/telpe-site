@@ -347,10 +347,13 @@
       "pr.nothing": "Nothing. Every statement converted automatically.",
       "pr.next": "Next steps",
       "pr.n1": "Review the items above, starting with the files marked Manual.",
-      "pr.n2": "Run shiftproof_checks.sql on both engines and compare the fingerprints: matching numbers prove the same answer.",
+      "pr.n2": "Prove it: run cli.py verify with shiftproof_checks.sql against both engines. Matching numbers mean the same answer.",
       "pr.n3": "Deploy the converted project from the .zip, folder by folder.",
       "pr.foot": "Made by Shiftproof {v}, in the browser. The code never left this device.",
-      "price.p5": "Whole projects: drop a folder or .zip, download the converted project and a PDF report"
+      "price.p5": "Whole projects: drop a folder or .zip, download the converted project and a PDF report",
+      "par.runT": "Or let Shiftproof run both sides for you, from your machine:",
+      "par.runS": "It compares every count, plus the sum, minimum and maximum of each numeric column, prints what matched and what did not, and keeps the list of verified objects. Your credentials and data stay on your machine.",
+      "price.p6": "Parity run on both databases for every object (free: 3 per run)"
     },
     pt: {
       "nav.engines": "Bancos",
@@ -699,10 +702,13 @@
       "pr.nothing": "Nada. Todos os comandos foram convertidos automaticamente.",
       "pr.next": "Próximos passos",
       "pr.n1": "Revise os itens acima, começando pelos arquivos marcados como Manual.",
-      "pr.n2": "Rode o shiftproof_checks.sql nos dois bancos e compare as impressões digitais: números iguais provam a mesma resposta.",
+      "pr.n2": "Prove: rode o cli.py verify com o shiftproof_checks.sql nos dois bancos. Números iguais significam a mesma resposta.",
       "pr.n3": "Publique o projeto convertido a partir do .zip, pasta por pasta.",
       "pr.foot": "Feito pelo Shiftproof {v}, no navegador. O código nunca saiu deste aparelho.",
-      "price.p5": "Projetos inteiros: solte uma pasta ou .zip, baixe o projeto convertido e um relatório em PDF"
+      "price.p5": "Projetos inteiros: solte uma pasta ou .zip, baixe o projeto convertido e um relatório em PDF",
+      "par.runT": "Ou deixe o Shiftproof rodar os dois lados por você, da sua máquina:",
+      "par.runS": "Ele compara cada contagem, mais a soma, o mínimo e o máximo de cada coluna numérica, mostra o que bateu e o que não bateu, e guarda a lista dos objetos já conferidos. Suas credenciais e seus dados ficam na sua máquina.",
+      "price.p6": "Prova de paridade nos dois bancos para todos os objetos (grátis: 3 por vez)"
     }
   };
 

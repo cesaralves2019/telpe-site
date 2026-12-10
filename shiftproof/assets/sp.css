@@ -158,6 +158,7 @@ h3 { font-size: 20px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.
 .sheet th { font: 600 13px var(--sans); text-align: right; padding: 0 0 10px 12px; border-bottom: 1px solid var(--ink); }
 .sheet th:first-child, .sheet td:first-child { text-align: left; padding-left: 0; }
 .sheet td { text-align: right; padding: 10px 0 10px 12px; border-bottom: 1px solid var(--rule); }
+.sheet tr.diff { display: table-row; }   /* .diff is also the landing's side-by-side block */
 .sheet tr.diff td { color: var(--signal); font-weight: 500; }
 .sheet tr.diff td:last-child::after { content: " ≠"; }
 .sheet .cap { font-size: 13.5px; color: var(--ink-3); margin: 12px 0 0; }
@@ -441,3 +442,9 @@ body.tool .bar { background: #fff; }
   .pr-next { padding-left: 18px; }
   .pr-foot { margin-top: 24px; color: #666; font-size: 9pt; border-top: 1px solid #ccc; padding-top: 8px; }
 }
+/* the verify command under the parity list */
+.run-t { margin: 26px 0 10px; font-weight: 600; color: var(--ink); }
+.run-cmd { margin: 0; background: var(--ink); color: #f2f2f2; font-size: 12.5px; line-height: 1.6; border-radius: 12px; padding: 16px 18px; overflow-x: auto; }
+.run-cmd .k { color: #ff7a63; }
+.run-cmd .d { color: #a8a8a8; }
+.run-s { color: var(--ink-2); font-size: 15px; margin: 12px 0 0; }
