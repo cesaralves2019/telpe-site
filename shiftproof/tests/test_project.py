@@ -65,3 +65,19 @@ def test_findings_that_need_a_person_are_listed_per_file():
     by = {f["path"]: f for f in r["per_file"]}
     assert by["b.sql"]["findings"] == []
     assert by["a.sql"]["findings"] and all(f["level"] in ("error", "warning") and f["en"] and f["pt"] for f in by["a.sql"]["findings"])
+
+
+def test_executive_summary_for_decision_makers():
+    import json as _j
+    import shiftproof as _S
+    files = [{"path": "a.sql", "text": "CREATE VIEW a AS SELECT x / y AS r, status FROM t WHERE status LIKE 'A%'"},
+             {"path": "b.sql", "text": "CREATE PROCEDURE p AS BEGIN UPDATE t SET x = 1; END"},
+             {"path": "c.sql", "text": "CREATE VIEW c AS SELECT id FROM t"}]
+    for lang, word in (("en", "working days"), ("pt", "dias úteis")):
+        r = _j.loads(_S.convert_project(_j.dumps(files), _j.dumps({"source": "tsql", "target": "databricks", "lang": lang})))
+        ex = r["executive"]
+        assert ex["risk"] in ("low", "medium", "high") and word in ex["headline"]
+        assert ex["phases"][0]["hours"] is not None and len(ex["phases"]) >= 4
+        assert {t["key"] for t in ex["themes"]} & {"numbers", "text", "procedural"}
+        md = [f for f in r["files"] if f["path"] == "shiftproof_assessment.md"][0]["content"]
+        assert ("Executive summary" if lang == "en" else "Resumo executivo") in md

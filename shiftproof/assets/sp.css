@@ -418,6 +418,14 @@ body.tool .bar { background: #fff; }
 }
 @media screen and (max-width: 560px) { .pj-table .cs { display: none; } }
 
+/* the verdict above the figures (screen and report) */
+.pj-verdict { border-left: 4px solid var(--ok); background: var(--plate-2); border-radius: 0 12px 12px 0; padding: 12px 16px; margin: 0 0 18px; }
+.pj-verdict.risk-medium { border-left-color: #f0a030; }
+.pj-verdict.risk-high { border-left-color: var(--err); }
+.pj-verdict .v-head { font-size: 17px; font-weight: 600; letter-spacing: -0.01em; margin: 0 0 6px; line-height: 1.4; }
+.pj-verdict .v-why { font-size: 14px; color: var(--ink-2); margin: 0; }
+.pj-verdict .risk { font-weight: 600; color: var(--ink); margin-right: 4px; }
+
 /* The PDF report: the browser's own "Save as PDF" prints only this. */
 @media print {
   @page { size: A4; margin: 16mm 14mm; }
@@ -429,7 +437,8 @@ body.tool .bar { background: #fff; }
   .pr-head .mark b { width: 4px; height: 4px; border-radius: 50%; background: #121212; }
   .pr-head .mark b:nth-child(5) { background: #ff3d1f; }
   .pr-date { margin-left: auto; font-weight: 400; color: #555; font-size: 10pt; }
-  .print-report h1 { font-size: 26pt; letter-spacing: -0.03em; margin: 22px 0 4px; }
+  .print-report h1 { font-size: 26pt; letter-spacing: -0.03em; margin: 22px 0 4px; max-width: none; }
+  .print-report h2 { max-width: none; }
   .print-report h2 { font-size: 14pt; margin: 22px 0 8px; break-after: avoid; }
   .print-report h3 { font: 600 10.5pt var(--mono); margin: 14px 0 4px; break-after: avoid; }
   .pr-sub { color: #444; margin: 0 0 18px; }
@@ -441,6 +450,24 @@ body.tool .bar { background: #fff; }
   .print-report .finding { font-size: 10pt; grid-template-columns: 4.6em 1fr; }
   .pr-next { padding-left: 18px; }
   .pr-foot { margin-top: 24px; color: #666; font-size: 9pt; border-top: 1px solid #ccc; padding-top: 8px; }
+  .pr-page + .pr-page { break-before: page; }
+  .pr-kicker { margin: 26px 0 0; font-size: 9.5pt; letter-spacing: 0.08em; text-transform: uppercase; color: #ff3d1f; font-weight: 600; }
+  .print-report h1.pr-h1s { font-size: 18pt; margin-top: 16px; }
+  .print-report .pj-verdict { -webkit-print-color-adjust: exact; print-color-adjust: exact; background: #f4f4f2; }
+  .print-report .pj-verdict .v-head { font-size: 14pt; }
+  .print-report .pj-verdict .v-why { font-size: 10.5pt; }
+  .print-report .pr-figs b { font-size: 22pt; }
+  .pr-themes { width: 100%; border-collapse: collapse; font-size: 9.5pt; }
+  .pr-themes th { text-align: left; font-weight: 600; border-bottom: 1px solid #121212; padding: 4px 6px; }
+  .pr-themes td { border-bottom: 1px solid #ddd; padding: 5px 6px; vertical-align: top; }
+  .pr-themes .n { text-align: right; white-space: nowrap; width: 5.5em; }
+  .pr-themes tr { break-inside: avoid; }
+  .pr-plan { padding-left: 18px; font-size: 10.5pt; }
+  .pr-plan li { margin: 0 0 6px; break-inside: avoid; }
+  .pr-plan .h { font-weight: 600; color: #ff3d1f; }
+  .pr-plan li span:not(.h) { color: #444; }
+  .pr-proof { margin-top: 16px; font-size: 10pt; color: #333; border-top: 1px solid #ccc; padding-top: 8px; }
+  .pr-method { font-size: 9.5pt; color: #444; }
 }
 /* the verify command under the parity list */
 .run-t { margin: 26px 0 10px; font-weight: 600; color: var(--ink); }

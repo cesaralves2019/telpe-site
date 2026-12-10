@@ -190,7 +190,7 @@ function render() {
   const out = $("#out");
   if (!last) { out.innerHTML = `<div class="empty">${esc(t(project ? "pj.waiting" : "pj.empty"))}</div>`; return; }
   const s = last.summary, lang = window.SP.lang;
-  let h = figures(s);
+  let h = verdict(last.executive) + figures(s);
   if (last.dbt) h += `<p class="pj-dbt">${esc(t("pj.dbtLine", { p: last.dbt.project, m: s.models, k: s.macros, a: last.dbt.adapter }))}</p>`;
   const lock = pro() ? "" : ` <span class="tag">Pro</span>`;
   h += `<div class="pj-acts">
@@ -246,18 +246,52 @@ function downloadMd() {
   if (md) saveBlob(slug(project.name) + "_assessment.md", new Blob([md.content], { type: "text/markdown" }));
 }
 // The PDF is the browser's own "Save as PDF": a print-only report, no library and nothing uploaded.
+// Page 1 is for whoever decides (verdict, risk, effort, plan); the pages after it are for the engineers.
+const fmt = (x) => (window.SP.lang === "pt" ? String(x).replace(".", ",") : String(x));
+function verdict(ex) {
+  if (!ex) return "";
+  return `<div class="pj-verdict risk-${ex.risk}"><p class="v-head">${esc(ex.headline)}</p>
+    <p class="v-why"><span class="risk">${esc(t("pr.risk"))}: ${esc(ex.risk_label)}</span> ${esc(ex.why)}</p></div>`;
+}
+function fileRows(list) {
+  return list.map((f) => { const st = ST[f.status] || "ready"; return `<tr><td class="p">${esc(f.path)}</td><td><span class="st ${st}">${esc(t("pj.st." + st))}</span></td><td class="n cs">${f.statements}</td><td class="n">${f.readiness}%</td><td class="n">${fmt(f.hours)}</td></tr>`; }).join("");
+}
 function printReport() {
   if (needPro()) return;
-  const s = last.summary, lang = window.SP.lang;
+  const s = last.summary, lang = window.SP.lang, ex = last.executive || null;
   const date = last.when.toLocaleString(lang === "pt" ? "pt-BR" : "en-GB", { dateStyle: "long", timeStyle: "short" });
-  let h = `<header class="pr-head"><span class="mark" aria-hidden="true"><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b></span><span>Shiftproof</span><span class="pr-date">${esc(date)}</span></header>
+  const head = `<header class="pr-head"><span class="mark" aria-hidden="true"><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b></span><span>Shiftproof</span><span class="pr-date">${esc(date)}</span></header>`;
+  const thead = `<thead><tr><th>${esc(t("pj.tFile"))}</th><th>${esc(t("pj.tStatus"))}</th><th class="n cs">${esc(t("pj.tStmts"))}</th><th class="n">${esc(t("pj.tReady"))}</th><th class="n">${esc(t("pj.tHours"))}</th></tr></thead>`;
+  const ins = last.inputs || [];
+
+  // ---- page 1: the decision
+  let h = `<section class="pr-page">${head}
+  <p class="pr-kicker">${esc(t("pr.kicker"))}</p>
   <h1>${esc(t("pr.title"))}</h1>
   <p class="pr-sub"><b>${esc(project.name)}</b> · ${esc(last.route.from)} → ${esc(last.route.to)} · ${esc(t("out." + last.output))}</p>
-  ${figures(s)}
-  <h2>${esc(t("pr.files"))}</h2>
-  <table class="pj-table"><thead><tr><th>${esc(t("pj.tFile"))}</th><th>${esc(t("pj.tStatus"))}</th><th class="n cs">${esc(t("pj.tStmts"))}</th><th class="n">${esc(t("pj.tReady"))}</th><th class="n">${esc(t("pj.tHours"))}</th></tr></thead><tbody>
-  ${last.per_file.map((f) => { const st = ST[f.status] || "ready"; return `<tr><td class="p">${esc(f.path)}</td><td><span class="st ${st}">${esc(t("pj.st." + st))}</span></td><td class="n cs">${f.statements}</td><td class="n">${f.readiness}%</td><td class="n">${f.hours}</td></tr>`; }).join("")}
-  </tbody></table>`;
+  ${verdict(ex)}
+  <div class="pj-figs pr-figs">
+    <div><b>${s.readiness}%</b><span>${esc(t("pj.fReady"))}</span></div>
+    <div><b>${fmt(ex ? ex.days : s.hours)}</b><span>${esc(t(ex ? "pr.fDays" : "pj.fHours"))}</span></div>
+    <div><b>${s.files}</b><span>${esc(t("pj.fFiles"))}</span></div>
+    <div><b>${s.statements}</b><span>${esc(t("pj.fStmts"))}</span></div>
+  </div>
+  <div class="pj-bar" role="img"><i class="a" style="flex:${s.auto}"></i><i class="r" style="flex:${s.review}"></i><i class="m" style="flex:${s.manual}"></i></div>
+  <p class="pj-legend"><span class="a">${esc(t("pj.lAuto", { n: s.auto }))}</span><span class="r">${esc(t("pj.lReview", { n: s.review }))}</span><span class="m">${esc(t("pj.lManual", { n: s.manual }))}</span></p>`;
+  if (ex && ex.themes.length) {
+    h += `<h2>${esc(t("pr.where"))}</h2><table class="pr-themes"><thead><tr><th>${esc(t("pr.area"))}</th><th class="n">${esc(t("pr.toCheck"))}</th><th class="n">${esc(t("pr.autoFixed"))}</th><th>${esc(t("pr.means"))}</th></tr></thead><tbody>
+    ${ex.themes.map((x) => `<tr><td><b>${esc(x.label)}</b></td><td class="n">${x.check}</td><td class="n">${x.fixed}</td><td>${esc(x.impact)}</td></tr>`).join("")}</tbody></table>`;
+  }
+  if (ex) {
+    h += `<h2>${esc(t("pr.plan"))}</h2><ol class="pr-plan">${ex.phases.map((p) => `<li><b>${esc(p.name)}</b>${p.hours != null ? ` <span class="h">${esc(fmt(p.hours))} h</span>` : ""}<br><span>${esc(p.detail)}</span></li>`).join("")}</ol>`;
+  }
+  const hard = last.per_file.filter((f) => f.status !== "clean" && f.status !== "fixed").slice().sort((a, b) => b.hours - a.hours).slice(0, 5);
+  if (hard.length) h += `<h2>${esc(t("pr.hardest"))}</h2><table class="pj-table">${thead}<tbody>${fileRows(hard)}</tbody></table>`;
+  h += `<p class="pr-proof">${esc(t("pr.proof"))}</p></section>`;
+
+  // ---- the details, for the engineers
+  h += `<section class="pr-page pr-details">${head}<h1 class="pr-h1s">${esc(t("pr.details"))}</h1>
+  <h2>${esc(t("pr.files"))}</h2><table class="pj-table">${thead}<tbody>${fileRows(last.per_file)}</tbody></table>`;
   const todo = last.per_file.filter((f) => f.findings.length);
   h += `<h2>${esc(t("pr.todo"))}</h2>`;
   if (!todo.length && !last.batch_findings.length) h += `<p>${esc(t("pr.nothing"))}</p>`;
@@ -265,10 +299,10 @@ function printReport() {
   for (const f of todo) {
     h += `<section class="pr-file"><h3>${esc(f.path)}</h3>${f.findings.map((x) => `<div class="finding"><span class="lvl ${x.level}">${esc(t("app.lvl." + x.level))}</span><div>${x.name ? `<b>${esc(x.name)}</b>` : ""}${x.line ? " · " + esc(t("app.line", { n: x.line })) : ""}${x.name || x.line ? "<br>" : ""}${rich(x[lang])}</div></div>`).join("")}</section>`;
   }
-  const ins = last.inputs || [];
   if (ins.length) h += `<h2>${esc(t("pj.copyT"))}</h2><p>${esc(t("pj.copyS", { n: ins.length }))}</p><p class="pr-ins">${ins.map((x) => `<code>${esc(x)}</code>`).join(" ")}</p>`;
   h += `<h2>${esc(t("pr.next"))}</h2><ol class="pr-next"><li>${esc(t("pr.n1"))}</li><li>${esc(t("pr.n3"))}</li><li>${esc(t("pr.n4"))}</li><li>${esc(t("pr.n2"))}</li></ol>
-  <p class="pr-foot">${esc(t("pr.foot", { v: last.engine }))}</p>`;
+  <h2>${esc(t("pr.method"))}</h2><p class="pr-method">${esc(t("pr.methodText"))}</p>
+  <p class="pr-foot">${esc(t("pr.foot", { v: last.engine }))}</p></section>`;
   $("#print").innerHTML = h;
   const title = document.title;
   document.title = `${slug(project.name)}_shiftproof_report`;   // the PDF's default file name
