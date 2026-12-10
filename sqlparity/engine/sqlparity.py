@@ -835,6 +835,10 @@ def _rewrite(tree, c, findings, flags):
                 m = re.findall(r"'([^']*)'", st.sql(c.dst))
                 b = re.findall(r"'([^']*)'", st.sql(c.src))
                 after, before = (m[-1] if m else "?"), (b[-1] if b else fmt.this)
+                # show the pattern as the user wrote it (sqlglot may shorten %H:%i:%s to %T)
+                orig = [x for x in re.findall(r"'([^']*%[^']*)'", _SRC_TEXT.get("t", "")) if x[:6] == before[:6]]
+                if orig:
+                    before = orig[0]
                 if before != after:
                     findings.append(c.f("datetime_pattern", before=before, after=after))
 

@@ -1,6 +1,7 @@
 // SQLParity converter page.
+import * as ws from "./workspace-ui.js?b=20261210e";
 const FREE_LIMIT = 3;
-const BUILD = "20261210d";
+const BUILD = "20261210e";
 const $ = (s) => document.querySelector(s);
 const t = (k, v) => window.SP.t(k, v);
 
@@ -20,10 +21,8 @@ function outputsFor(target, source) {
   return out.concat(["parity", "assessment"]);
 }
 const PRESETS = [
-  ["athena", "spark", "glue"], ["spark", "athena", "athena_deploy"], ["pyspark", "athena", "sql"],
-  ["snowflake", "databricks", "databricks"], ["bigquery", "snowflake", "dbt"], ["redshift", "postgres", "sql"],
-  ["cobol", "oracle", "cobol"], ["teradata", "snowflake", "assessment"], ["db2", "postgres", "sql"],
-  ["oracle", "postgres", "assessment"], ["tsql", "databricks", "sql"], ["mysql", "postgres", "parity"],
+  ["athena", "spark", "glue"], ["snowflake", "databricks", "databricks"], ["pyspark", "athena", "sql"],
+  ["teradata", "snowflake", "assessment"], ["cobol", "oracle", "cobol"], ["oracle", "postgres", "assessment"],
 ];
 
 const SAMPLES = {
@@ -268,7 +267,8 @@ function syncJobOpts() {
 }
 function options() {
   return { source: $("#from").value, target: $("#to").value, output: $("#output").value,
-           mode: $("#mode").value, target_db: $("#db").value, s3_path: $("#s3").value, limit: FREE_LIMIT,
+           mode: $("#mode").value, target_db: $("#db").value, s3_path: $("#s3").value,
+           limit: ws.account.state().pro ? 0 : FREE_LIMIT,
            lang: window.SP.lang, filename: lastFile || "program.cbl" };
 }
 function remember() {
@@ -295,6 +295,9 @@ async function run() {
   booted = true;
   last = r.result;
   lastMd = r.md || null;
+  // history: only when the user created and unlocked a workspace; encrypted, stays in this browser
+  ws.account.addRun({ from: $("#from").value, to: $("#to").value, output: last.output, sql,
+    fromName: SOURCES[$("#from").value], toName: DIALECTS[$("#to").value], n: last.items.length, counts: last.counts }).catch(() => {});
   status(t("app.done", { n: last.items.length, ms: r.ms }));
   render();
 }
@@ -307,7 +310,7 @@ function render() {
   const lang = window.SP.lang;
   const lvl = (f) => `<div class="finding"><span class="lvl ${f.level}">${esc(t("app.lvl." + f.level))}</span><div>${rich(f[lang])}</div></div>`;
   let html = "";
-  if (last.truncated) html += `<div class="limit">${t("app.limit", { n: last.items.length, total: last.total_statements })}</div>`;
+  if (last.truncated) html += `<div class="limit">${t("app.limit", { n: last.items.length, total: last.total_statements })} <button class="linkish" id="open-ws">${esc(t("app.haveLicense"))}</button></div>`;
   const c = last.counts;
   html += `<div class="chips">${["error", "warning", "fixed", "info"].filter((k) => c[k]).map((k) => `<span class="chip ${k}">${esc(t("app.cnt." + k, { n: c[k] }))}</span>`).join("")}${lastMd ? `<button class="btn ghost small" id="copy-md">${esc(t("app.copyMd"))}</button>` : ""}</div>`;
 
@@ -406,6 +409,9 @@ function fillSelects() {
   $("#from").value = SOURCES[from] ? from : "athena";
   $("#to").value = DIALECTS[to] ? to : "spark";
   fillOutputs();
+  renderPresets();
+}
+function renderPresets() {
   const label = (f) => f === "pyspark" ? "Glue / PySpark .py" : f === "cobol" ? "COBOL" : SOURCES[f];
   $("#presets").innerHTML = PRESETS.map(([f, to2, o], i) => `<button class="preset" data-i="${i}">${esc(label(f))} → ${esc(to2 === "spark" && o === "glue" ? "AWS Glue" : DIALECTS[to2])}${o === "assessment" ? " · " + esc(t("out.assessment")) : ""}</button>`).join("");
 }
@@ -459,11 +465,18 @@ document.addEventListener("DOMContentLoaded", () => {
     const c = e.target.closest("[data-copy]");
     if (c) { const [kind, i] = c.dataset.copy.split(":"); copy(kind === "file" ? last.files[+i].content : last.items[+i].target_sql + ";"); }
     if (e.target.closest("#dl")) downloadFiles();
+    if (e.target.closest("#open-ws")) $("#ws-btn").click();
     if (e.target.closest("#copy-md") && lastMd) copy(lastMd[window.SP.lang] || lastMd.en);
   });
   $("#ai-run").addEventListener("click", aiReview);
   ["#mode", "#db", "#s3"].forEach((s) => $(s).addEventListener("change", () => { if (last) run(); }));
-  window.SP.onLang(() => { fillOutputs(); render(); });
+  window.SP.onLang(() => { fillOutputs(); renderPresets(); render(); });
+  ws.init({ restore: (r) => {
+    $("#from").value = r.from; $("#to").value = r.to; fillOutputs();
+    if (outputsFor(r.to, r.from).includes(r.output)) $("#output").value = r.output;
+    syncJobOpts(); $("#sql").value = r.sql; tab = "report"; run();
+  } });
+  ws.account.onChange(() => { if (last && last.truncated && ws.account.state().pro) run(); });
   status(t("app.loading"));
   call({ type: "boot" }).then((r) => { if (r.ok) { booted = true; status(t("app.ready")); run(); } else status(t("app.failed") + r.error, true); });
   render();

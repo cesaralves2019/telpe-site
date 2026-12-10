@@ -7,10 +7,10 @@
 <meta name="description" content="Convert SQL between 17 engines and get a risk report, parity checks, a SQL script, dbt models, an AWS Glue job, a PySpark script or a Databricks notebook. Runs in your browser.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%233ee6a8'/%3E%3Crect x='8' y='11' width='16' height='3.2' rx='1.6' fill='%2306120d'/%3E%3Crect x='8' y='18' width='16' height='3.2' rx='1.6' fill='%2306120d'/%3E%3C/svg%3E">
 <meta name="theme-color" content="#0a0c10">
-<link rel="stylesheet" href="assets/sp.css?b=20261210d">
+<link rel="stylesheet" href="assets/sp.css?b=20261210e">
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
-<script src="assets/i18n.js?b=20261210c"></script>
-<script type="module" src="assets/app.js?b=20261210d"></script>
+<script src="assets/i18n.js?b=20261210e"></script>
+<script type="module" src="assets/app.js?b=20261210e"></script>
 </head>
 <body>
 <header class="top">
@@ -20,6 +20,7 @@
       <a class="hide-sm" href="./#parity" data-i18n="nav.parity">Parity</a>
       <a class="hide-sm" href="./#integrate" data-i18n="nav.integrate">Integrations</a>
       <a class="hide-sm" href="./#pricing" data-i18n="nav.pricing">Pricing</a>
+      <button class="btn ghost small" id="ws-btn" type="button">Workspace</button>
       <span class="lang" role="group" aria-label="Language"><button data-lang="en" aria-pressed="true">EN</button><button data-lang="pt" aria-pressed="false">PT</button></span>
     </nav>
   </div>
@@ -42,6 +43,11 @@
         <label><span data-i18n="app.output">Output</span><select id="output"></select></label>
       </div>
       <div class="presets-row"><span data-i18n="app.presets">Popular:</span><span id="presets"></span></div>
+      <div class="run-row">
+        <button class="btn primary" id="convert" data-i18n="app.convert">Convert</button>
+        <span class="kbd">Ctrl</span><span class="kbd">Enter</span>
+        <span class="status" id="status" role="status" aria-live="polite"></span>
+      </div>
       <textarea id="sql" spellcheck="false" autocomplete="off" autocapitalize="off" data-i18n-ph="app.ph" aria-label="SQL"></textarea>
       <div class="opts">
         <label class="job-opt"><span data-i18n="app.mode">Glue job output</span>
@@ -53,11 +59,7 @@
         <label class="job-opt"><span data-i18n="app.db">Target database</span><input id="db" value="analytics" spellcheck="false"></label>
         <label class="job-opt"><span data-i18n="app.s3">Target S3 path</span><input id="s3" value="s3://your-bucket/warehouse" spellcheck="false"></label>
       </div>
-      <div class="run-row">
-        <button class="btn primary" id="convert" data-i18n="app.convert">Convert</button>
-        <span class="kbd">Ctrl</span><span class="kbd">Enter</span>
-        <span class="status" id="status" role="status" aria-live="polite"></span>
-      </div>
+
     </div>
   </section>
 
@@ -71,8 +73,8 @@
       </div>
     </div>
     <div class="panel-body" id="out"></div>
-    <div class="ai">
-      <h3 data-i18n="ai.h">AI review with Claude</h3>
+    <details class="ai">
+      <summary data-i18n="ai.summary">Optional: AI review with your own Claude key</summary>
       <p class="small" data-i18n="ai.p">Optional.</p>
       <div class="ai-row">
         <input id="ai-key" type="password" autocomplete="off" spellcheck="false" data-i18n-ph="ai.key" aria-label="Anthropic API key">
@@ -80,13 +82,14 @@
       </div>
       <div class="ai-row" style="margin-top:6px"><label><input type="checkbox" id="ai-remember"> <span data-i18n="ai.remember">Remember on this device</span></label></div>
       <div class="ai-out" id="ai-out" aria-live="polite"></div>
-    </div>
+    </details>
   </section>
 </main>
 
 <footer class="foot">
-  <div class="wrap"><span data-i18n="foot.made">SQLParity is made by Telpe AI.</span> <span data-i18n="foot.tm"></span></div>
+  <div class="wrap"><span data-i18n="foot.made">SQLParity is made by Telpe AI.</span> <a href="privacy.html" data-i18n="foot.privacy">Privacy</a> · <span data-i18n="foot.tm"></span></div>
 </footer>
 <div class="toast" id="toast" role="status"></div>
+<dialog id="ws" aria-label="Workspace"><div id="ws-body"></div></dialog>
 </body>
 </html>
