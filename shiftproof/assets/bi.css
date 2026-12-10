@@ -1,0 +1,27 @@
+/* The BI page (Power BI <-> Tableau). Everything else comes from sp.css. */
+.bi-route { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.bi-tool { font-size: 22px; font-weight: 600; letter-spacing: -0.02em; }
+.bi-eq { font-size: 22px; color: var(--signal); font-weight: 600; }
+.bi-hint { font-size: 14px; color: var(--ink-3); margin-left: 8px; }
+.bi-left { display: grid; gap: 16px; align-content: start; min-width: 0; }
+.bi-prove p { font-size: 14.5px; color: var(--ink-2); margin: 0 0 12px; }
+.bi-pick2 { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+.bi-pick2 .btn.has { border-color: var(--ink); color: var(--ink); }
+p.bi-pv { max-width: none; color: var(--ink); border-left: 4px solid var(--ok); background: var(--plate-2); border-radius: 0 12px 12px 0; padding: 10px 14px; font-weight: 600; margin: 0 0 12px; }
+.bi-pv.diff { border-left-color: var(--err); }
+.bi-h { font-size: 16px; letter-spacing: -0.01em; margin: 22px 0 8px; }
+.bi-areas { margin-bottom: 6px; }
+.bi-note { font-size: 13.5px; color: var(--ink-3); margin: 10px 0 0; }
+.bi-free { font-size: 11px; font-weight: 600; border: 1px solid currentColor; border-radius: 999px; padding: 0 7px; margin-left: 6px; vertical-align: 1px; opacity: 0.85; }
+.bi-more { font-size: 13.5px; color: var(--ink-2); background: var(--signal-bg); border-radius: 10px; padding: 8px 12px; margin: 8px 0 0; }
+.bi-f { display: block; font: 12.5px/1.5 var(--mono); color: var(--ink-2); overflow-wrap: anywhere; white-space: pre-wrap; margin: 4px 0; }
+.bi-f b { font: 600 11.5px var(--sans); color: var(--ink-3); display: block; }
+.bi-why { font-size: 13.5px; color: var(--ink-2); margin: 4px 0 0; }
+.pj-table .k { color: var(--ink-3); font-size: 12.5px; }
+.st.auto { color: var(--ok); } .st.review { color: var(--warn); }
+.lvl.review { color: var(--warn); } .lvl.manual { color: var(--err); } .lvl.auto { color: var(--ok); }
+@media print {
+  .print-report .bi-f { font-size: 8.5pt; }
+  .print-report .bi-why { font-size: 9.5pt; }
+  .print-report .pj-table.calc th:last-child { width: 6em; }
+}
