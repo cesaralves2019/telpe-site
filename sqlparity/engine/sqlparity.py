@@ -388,7 +388,7 @@ def _db2_normalize(sql):
 
 
 DB2_CASTS = {"decimal": "DECIMAL", "dec": "DECIMAL", "integer": "INT", "int": "INT", "smallint": "SMALLINT",
-             "bigint": "BIGINT", "double": "DOUBLE", "char": "CHAR", "varchar": "VARCHAR", "digits": "VARCHAR"}
+             "bigint": "BIGINT", "double": "DOUBLE", "char": "VARCHAR(100)", "varchar": "VARCHAR(100)", "digits": "VARCHAR(100)"}
 
 _HOSTVAR = re.compile(r"(?<![\w:]):([A-Za-z][\w-]*(?:\.[A-Za-z][\w-]*)*)(\s*(?:INDICATOR\s*)?:[A-Za-z][\w-]*)?")
 _EXEC = re.compile(r"\bEXEC\s+SQL\b(.*?)\bEND-EXEC\b", re.I | re.S)
@@ -687,7 +687,7 @@ def _rewrite(tree, c, findings, flags):
         for ch in list(tree.find_all(exp.Chr)):  # sqlglot reads CHAR(x) as CHR(x); in Db2 it is a cast
             if ch.expressions:
                 findings.append(c.f("db2_char", expr=_short(ch.expressions[0], c.src)))
-                ch.replace(exp.Cast(this=ch.expressions[0].copy(), to=exp.DataType.build("VARCHAR")))
+                ch.replace(exp.Cast(this=ch.expressions[0].copy(), to=exp.DataType.build("VARCHAR(100)")))
         for fn in list(tree.find_all(exp.Anonymous)):
             n = fn.name.lower()
             if n in DB2_CASTS and fn.expressions:

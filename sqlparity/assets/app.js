@@ -1,6 +1,6 @@
 // SQLParity converter page.
 const FREE_LIMIT = 3;
-const BUILD = "20261210c";
+const BUILD = "20261210d";
 const $ = (s) => document.querySelector(s);
 const t = (k, v) => window.SP.t(k, v);
 
@@ -413,14 +413,17 @@ function applyPreset(i) {
   const [f, to, o] = PRESETS[i];
   const changedSource = $("#from").value !== f;
   $("#from").value = f; $("#to").value = to; fillOutputs(); $("#output").value = o; syncJobOpts();
-  if (changedSource || !$("#sql").value.trim()) $("#sql").value = sampleFor(f);
+  const cur = $("#sql").value;
+  if (changedSource || !cur.trim() || Object.values(SAMPLES).includes(cur)) $("#sql").value = sampleFor(f);
   run();
 }
 
 document.addEventListener("DOMContentLoaded", () => {
   fillSelects();
   const saved = localStorage.getItem("sp.sql");
-  $("#sql").value = saved != null && saved.trim() ? saved : sampleFor($("#from").value);
+  // a saved example from another engine is replaced by this engine's example (links like ?from=cobol)
+  const isSample = saved != null && Object.values(SAMPLES).includes(saved);
+  $("#sql").value = saved != null && saved.trim() && !(isSample && saved !== sampleFor($("#from").value)) ? saved : sampleFor($("#from").value);
   const k = localStorage.getItem("sp.key"); if (k) { $("#ai-key").value = k; $("#ai-remember").checked = true; }
   $("#convert").addEventListener("click", run);
   $("#sql").addEventListener("keydown", (e) => {
