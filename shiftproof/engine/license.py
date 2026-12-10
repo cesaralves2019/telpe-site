@@ -2,7 +2,11 @@
 
 The same token the browser takes ("<payload>.<signature>", base64url, Ed25519) is read from
 --license or the SHIFTPROOF_LICENSE environment variable. The signature is checked against the
-public key below (the same one in assets/account.js). Nothing is sent anywhere.
+public key below (the same one in assets/account.js).
+
+When the license server is on (ACTIVATE_URL set), the key also needs a seat for this machine: the
+key and a random machine id (in CI, a hash of the repository name) go to the server once every few
+days, and the signed answer is kept in ~/.shiftproof. No SQL, data or file name is ever sent.
 """
 from __future__ import annotations
 
@@ -13,6 +17,8 @@ import os
 import time
 
 PUBLIC_KEY = "L5orDFyg9eBvAdDODMknHzL3Hu7aB8CJJuZ6/d4NOtU="
+# Set by .github/workflows/shiftproof-license.yml when the license server is deployed.
+ACTIVATE_URL = ""
 
 # ---------------------------------------------------------------- Ed25519 verification (RFC 8032, section 5.1.7)
 _P = 2 ** 255 - 19
@@ -99,7 +105,7 @@ def check(token, public_b64=None, now=None):
         if not ed25519_verify(base64.b64decode(public_b64 or PUBLIC_KEY), p.encode(), _unb64url(s)):
             return {"ok": False, "reason": "signature"}
         claims = json.loads(_unb64url(p))
-        if claims.get("v") != 1 or not claims.get("plan"):
+        if claims.get("v") != 1 or not claims.get("plan") or claims.get("typ"):
             return {"ok": False, "reason": "format"}
         if claims.get("exp") and claims["exp"] < (now if now is not None else time.time()):
             return {"ok": False, "reason": "expired", "claims": claims}
@@ -108,7 +114,111 @@ def check(token, public_b64=None, now=None):
         return {"ok": False, "reason": "format"}
 
 
+WHY = {
+    "none": "no key found", "format": "this is not a Shiftproof key", "signature": "this key was not issued by Telpe AI",
+    "expired": "the key has expired", "seats": "the key is already in use on all the machines it allows",
+    "revoked": "the key was cancelled", "offline": "the license server could not be reached",
+    "server": "the license server had a problem", "device": "the machine id was refused",
+}
+
+
+def why(r):
+    return WHY.get(r.get("reason"), str(r.get("reason")))
+
+
+def key_id(token, claims):
+    """The key's id as the license server counts it (same rule as keyId in assets/account.js)."""
+    j = (claims or {}).get("jti")
+    if isinstance(j, str) and 8 <= len(j) <= 64 and all(ch.isalnum() or ch in "_-" for ch in j):
+        return j
+    return "h" + hashlib.sha256(str(token).strip().encode()).digest()[:12].hex()
+
+
+def check_activation(act, kid, device, now=None):
+    try:
+        p, s = str(act or "").split(".")
+        if not ed25519_verify(base64.b64decode(PUBLIC_KEY), p.encode(), _unb64url(s)):
+            return None
+        c = json.loads(_unb64url(p))
+        ok = c.get("typ") == "act" and c.get("jti") == kid and c.get("dev") == device and c.get("exp", 0) > (now or time.time())
+        return c if ok else None
+    except Exception:
+        return None
+
+
+def _home():
+    d = os.environ.get("SHIFTPROOF_HOME") or os.path.join(os.path.expanduser("~"), ".shiftproof")
+    os.makedirs(d, exist_ok=True)
+    return d
+
+
+def device_id():
+    if os.environ.get("SHIFTPROOF_DEVICE"):
+        return os.environ["SHIFTPROOF_DEVICE"]
+    if os.environ.get("GITHUB_REPOSITORY"):  # CI runners are new every time: the repository is the "machine"
+        return "gh" + hashlib.sha256(("github:" + os.environ["GITHUB_REPOSITORY"]).encode()).hexdigest()[:30]
+    f = os.path.join(_home(), "device")
+    try:
+        with open(f) as fh:
+            d = fh.read().strip()
+        if d:
+            return d
+    except OSError:
+        pass
+    d = base64.urlsafe_b64encode(os.urandom(18)).decode().rstrip("=")
+    with open(f, "w") as fh:
+        fh.write(d)
+    return d
+
+
+def activate(token, kid, device, url):
+    import urllib.request
+    body = json.dumps({"license": str(token).strip(), "device": device, "kind": "cli"}).encode()
+    req = urllib.request.Request(url.rstrip("/") + "/activate", data=body, headers={"Content-Type": "application/json"})
+    try:
+        with urllib.request.urlopen(req, timeout=15) as r:
+            return json.loads(r.read())
+    except urllib.error.HTTPError as e:
+        try:
+            return json.loads(e.read())
+        except Exception:
+            return {"error": "server"}
+    except Exception:
+        return {"error": "offline"}
+
+
+def seat(token, claims, url=None, now=None):
+    """{ok, reason}: this machine's seat for the key, from the cache or from the license server."""
+    url = url if url is not None else (os.environ.get("SHIFTPROOF_ACTIVATE_URL") or ACTIVATE_URL)
+    if not url:
+        return {"ok": True}
+    kid, dev = key_id(token, claims), device_id()
+    cache = os.path.join(_home(), "activation-" + kid + ".json")
+    held = None
+    try:
+        with open(cache) as fh:
+            held = check_activation(json.load(fh).get("activation"), kid, dev, now)
+    except (OSError, ValueError):
+        pass
+    if held and held["exp"] - (now or time.time()) > 2 * 86400:
+        return {"ok": True}
+    a = activate(token, kid, dev, url)
+    if a.get("activation") and check_activation(a["activation"], kid, dev, now):
+        with open(cache, "w") as fh:
+            json.dump({"activation": a["activation"]}, fh)
+        return {"ok": True}
+    if held and a.get("error") == "offline":
+        return {"ok": True}  # the one we hold is still good for a while
+    return {"ok": False, "reason": a.get("error") or "offline", "info": a}
+
+
 def current(token=None):
-    """The license from --license, then SHIFTPROOF_LICENSE."""
+    """The license from --license, then SHIFTPROOF_LICENSE, with this machine's seat."""
     t = token or os.environ.get("SHIFTPROOF_LICENSE", "")
-    return check(t) if t else {"ok": False, "reason": "none"}
+    if not t:
+        return {"ok": False, "reason": "none"}
+    r = check(t)
+    if not r["ok"]:
+        return r
+    s = seat(t, r["claims"])
+    return r if s["ok"] else {"ok": False, "reason": s["reason"], "claims": r["claims"], "info": s.get("info")}

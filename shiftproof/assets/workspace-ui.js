@@ -37,6 +37,16 @@ async function render() {
           <button class="btn ghost small" data-a="lic-clear">${esc(t("ws.licRemove"))}</button>`;
   } else {
     if (L && L.expired) h += `<p class="ws-msg">${esc(t("ws.licExpired"))}</p>`;
+    else if (L && L.reason) {
+      // a good key without a seat on this device (or the license server out of reach)
+      const info = L.info || {};
+      h += `<p class="ws-msg">${esc(t("ws.licBad." + L.reason, { n: info.seats || 2 }))}</p>`;
+      if (L.reason === "seats" && info.moves_left > 0) {
+        h += `<p class="small">${esc(t("ws.licMoveHelp", { n: info.moves_left }))}</p>
+              <p><button class="btn primary small" data-a="lic-move">${esc(t("ws.licMove"))}</button></p>`;
+      }
+      if (L.reason === "offline") h += `<p><button class="btn ghost small" data-a="lic-retry">${esc(t("ws.licRetry"))}</button></p>`;
+    }
     h += `<p class="small">${esc(t("ws.licFree"))}</p>
           <div class="ws-row"><input id="ws-lic" placeholder="${esc(t("ws.licPh"))}" spellcheck="false" autocomplete="off"><button class="btn ghost small" data-a="lic-set">${esc(t("ws.licAdd"))}</button></div>
           <p class="small">${acct.CHECKOUT_URL ? `<a href="${esc(acct.CHECKOUT_URL)}" target="_blank" rel="noopener">${esc(t("ws.buy"))}</a>` : `<a href="${esc(window.SP.WAITLIST)}" target="_blank" rel="noopener">${esc(t("ws.soon"))}</a>`}</p>`;
@@ -107,8 +117,10 @@ async function act(a, id) {
     }
     if (a === "lic-set") {
       const r = await acct.setLicense($("#ws-lic").value);
-      msg = r.ok ? t("ws.licOk") : t("ws.licBad." + r.reason);
+      msg = r.ok ? t("ws.licOk") : (acct.state().license ? "" : t("ws.licBad." + r.reason));
     }
+    if (a === "lic-move") { const r = await acct.moveHere(); msg = r.ok ? t("ws.licOk") : ""; }
+    if (a === "lic-retry") { const r = await acct.refreshLicense(); msg = r && r.ok ? t("ws.licOk") : ""; }
     if (a === "lic-clear") await acct.clearLicense();
   } catch (e) {
     msg = t("ws.err." + (e.message || "x"));

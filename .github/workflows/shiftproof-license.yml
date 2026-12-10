@@ -1,0 +1,108 @@
+name: Shiftproof license server
+# Deploys shiftproof/license/worker.js to Cloudflare Workers (free plan) with its KV namespace,
+# then switches the browser and the CLI to it (ACTIVATE_URL). Nothing to run by hand.
+#
+# Needs three repository secrets (Settings > Secrets and variables > Actions):
+#   CLOUDFLARE_API_TOKEN   token with "Workers Scripts: Edit" and "Workers KV Storage: Edit"
+#   CLOUDFLARE_ACCOUNT_ID  the account id shown on the Cloudflare dashboard
+#   LICENSE_PRIVATE_KEY    the Ed25519 private key (PEM) that signs Shiftproof licenses
+# Without them the job says so and stops; the site keeps checking keys offline.
+on:
+  push:
+    branches: [main]
+    paths: ["shiftproof/license/worker.js", ".github/workflows/shiftproof-license.yml"]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: shiftproof-license
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      LICENSE_PRIVATE_KEY: ${{ secrets.LICENSE_PRIVATE_KEY }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      NAME: shiftproof-license
+    steps:
+      - name: Secrets present?
+        id: ready
+        run: |
+          if [ -z "$CF_TOKEN" ] || [ -z "$CF_ACCOUNT" ] || [ -z "$LICENSE_PRIVATE_KEY" ]; then
+            echo "::notice::License server not deployed: add CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID and LICENSE_PRIVATE_KEY to the repository secrets."
+            echo "go=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "go=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@v4
+        if: steps.ready.outputs.go == 'true'
+      - uses: actions/setup-node@v4
+        if: steps.ready.outputs.go == 'true'
+        with:
+          node-version: "22"
+      - name: Tests of the license server
+        if: steps.ready.outputs.go == 'true'
+        run: node --test shiftproof/tests/js/license.test.mjs
+      - name: KV namespace and workers.dev subdomain
+        if: steps.ready.outputs.go == 'true'
+        id: cf
+        run: |
+          api() { curl -sS -H "Authorization: Bearer $CF_TOKEN" -H "Content-Type: application/json" "$@"; }
+          base="https://api.cloudflare.com/client/v4/accounts/$CF_ACCOUNT"
+          id=$(api "$base/storage/kv/namespaces?per_page=100" | jq -r '.result[]? | select(.title=="shiftproof-licenses") | .id' | head -1)
+          if [ -z "$id" ]; then
+            id=$(api -X POST "$base/storage/kv/namespaces" -d '{"title":"shiftproof-licenses"}' | jq -r '.result.id')
+          fi
+          [ -n "$id" ] && [ "$id" != "null" ] || { echo "::error::could not create the KV namespace (check the token's permissions)"; exit 1; }
+          sub=$(api "$base/workers/subdomain" | jq -r '.result.subdomain // empty')
+          if [ -z "$sub" ]; then
+            sub=$(api -X PUT "$base/workers/subdomain" -d '{"subdomain":"telpe-shiftproof"}' | jq -r '.result.subdomain // empty')
+          fi
+          [ -n "$sub" ] || { echo "::error::no workers.dev subdomain on this account"; exit 1; }
+          echo "kv=$id" >> "$GITHUB_OUTPUT"
+          echo "url=https://$NAME.$sub.workers.dev" >> "$GITHUB_OUTPUT"
+      - name: Deploy
+        if: steps.ready.outputs.go == 'true'
+        working-directory: shiftproof/license
+        run: |
+          cat > wrangler.toml <<EOF
+          name = "$NAME"
+          main = "worker.js"
+          compatibility_date = "2026-12-01"
+          workers_dev = true
+          [vars]
+          ALLOWED_ORIGIN = "https://telpe.ai"
+          SEATS = "2"
+          ACT_DAYS = "3"
+          MOVES = "2"
+          LICENSE_DAYS = "35"
+          [[kv_namespaces]]
+          binding = "LICENSES"
+          id = "${{ steps.cf.outputs.kv }}"
+          EOF
+          npx --yes wrangler@4 deploy
+          printf '%s' "$LICENSE_PRIVATE_KEY" | npx --yes wrangler@4 secret put LICENSE_PRIVATE_KEY
+          rm wrangler.toml
+      - name: Smoke test
+        if: steps.ready.outputs.go == 'true'
+        run: |
+          url="${{ steps.cf.outputs.url }}"
+          for i in $(seq 1 20); do curl -sf "$url/" | grep -q shiftproof-license && break; sleep 5; done
+          # a made-up key must be refused with "signature": the Worker runs and checks keys
+          r=$(curl -s -X POST "$url/activate" -H "Content-Type: application/json" -d '{"license":"e30.AAAA","device":"smoke-test-device-0001"}')
+          echo "$r"; echo "$r" | grep -q '"signature"'
+      - name: Switch the site and the CLI to the license server
+        if: steps.ready.outputs.go == 'true'
+        run: |
+          url="${{ steps.cf.outputs.url }}"
+          sed -i "s|^export const ACTIVATE_URL = \".*\";|export const ACTIVATE_URL = \"$url\";|" shiftproof/assets/account.js
+          sed -i "s|^ACTIVATE_URL = \".*\"|ACTIVATE_URL = \"$url\"|" shiftproof/engine/license.py
+          if git diff --quiet; then echo "already switched"; exit 0; fi
+          # new build id, so browsers load the new account.js
+          old=$(grep -o 'account.js?b=[0-9a-z]*' shiftproof/assets/workspace-ui.js | head -1 | cut -d= -f2)
+          new="${old}l"
+          grep -rl "?b=$old" shiftproof | xargs sed -i "s/?b=$old/?b=$new/g"
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -am "Shiftproof: license server on ($url)"
+          git push

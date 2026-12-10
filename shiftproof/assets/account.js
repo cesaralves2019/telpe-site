@@ -11,6 +11,9 @@ export const LICENSE_PUBLIC_KEY = "L5orDFyg9eBvAdDODMknHzL3Hu7aB8CJJuZ6/d4NOtU="
 // Filled in when payments go live. Empty: the page shows the waitlist instead of a checkout.
 export const CHECKOUT_URL = "";
 export const CLAIM_URL = "";
+// The license server (license/worker.js). Set by .github/workflows/shiftproof-license.yml when it
+// deploys. Empty: keys are checked offline only. Set: each key works on a limited number of devices.
+export const ACTIVATE_URL = "";
 
 // Nomes internos ficaram do nome antigo (SQLParity) para não perder espaços de trabalho já criados.
 const DB_NAME = "sqlparity", STORE = "kv", ITER = 310000, MAX_RUNS = 200;
@@ -50,13 +53,44 @@ export async function verifyLicense(token, publicKeyB64 = LICENSE_PUBLIC_KEY, no
     const good = await crypto.subtle.verify({ name: "Ed25519" }, key, b64.urlFrom(s), enc.encode(p));
     if (!good) return { ok: false, reason: "signature" };
     const claims = JSON.parse(dec.decode(b64.urlFrom(p)));
-    if (claims.v !== 1 || !claims.plan) return { ok: false, reason: "format" };
+    if (claims.v !== 1 || !claims.plan || claims.typ) return { ok: false, reason: "format" };
     if (claims.exp && claims.exp < now) return { ok: false, reason: "expired", claims };
     return { ok: true, claims };
   } catch (e) {
     // very old browsers have no Ed25519 in Web Crypto
     return { ok: false, reason: /Ed25519|Unrecognized|not supported/i.test(String(e)) ? "browser" : "format" };
   }
+}
+
+// The key's id, as the license server counts it: its jti, or a hash of the token for older keys.
+export async function keyId(token, claims) {
+  if (claims && typeof claims.jti === "string" && /^[\w-]{8,64}$/.test(claims.jti)) return claims.jti;
+  const h = new Uint8Array(await crypto.subtle.digest("SHA-256", enc.encode(String(token).trim())));
+  return "h" + [...h.slice(0, 12)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+// An activation is signed by the license server for one key on one device, for a few days.
+export async function verifyActivation(act, id, device, publicKeyB64 = LICENSE_PUBLIC_KEY, now = Date.now() / 1000) {
+  try {
+    const [p, s] = String(act || "").split(".");
+    if (!p || !s) return false;
+    const key = await crypto.subtle.importKey("raw", b64.from(publicKeyB64), { name: "Ed25519" }, false, ["verify"]);
+    if (!(await crypto.subtle.verify({ name: "Ed25519" }, key, b64.urlFrom(s), enc.encode(p)))) return false;
+    const c = JSON.parse(dec.decode(b64.urlFrom(p)));
+    return c.typ === "act" && c.jti === id && c.dev === device && c.exp > now ? c : false;
+  } catch { return false; }
+}
+
+// Asks the license server for this device's seat. {activation, exp} or {error, ...}.
+export async function requestActivation(url, token, device, move = false) {
+  try {
+    const r = await fetch(url.replace(/\/$/, "") + "/activate", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ license: String(token).trim(), device, kind: "browser", move }),
+    });
+    const j = await r.json().catch(() => ({}));
+    return r.ok && j.activation ? j : { error: j.error || "offline", ...j };
+  } catch { return { error: "offline" }; }
 }
 
 // ------------------------------------------------------------------ storage (IndexedDB)
@@ -128,7 +162,7 @@ export async function addRun(run) {
 export async function removeRun(id) { runs = runs.filter((r) => r.id !== id); await save(); emit(); }
 export async function wipe() {
   key = null; runs = []; license = null;
-  await del("meta"); await del("runs"); await del("license");
+  await del("meta"); await del("runs"); await del("license"); await del("activation");
   emit();
 }
 
@@ -149,18 +183,73 @@ export async function importBackup(text, password) {
 
 // The license token is not secret from its owner, so it is stored as is: Pro works even while the
 // workspace is locked, and without a workspace at all.
-export async function setLicense(token) {
+//
+// With the license server on, Pro also needs this device's activation: a random device id made here
+// (no fingerprint), sent with the key; the server answers with a signed activation for a few days,
+// renewed on the way. A key shared with more people than its seats stops working for the extra ones.
+let endpoint = ACTIVATE_URL;
+export function _setEndpoint(u) { endpoint = u; } // tests
+
+async function device() {
+  let d = await get("device");
+  if (!d) { d = b64.urlTo(crypto.getRandomValues(new Uint8Array(18))); await put("device", d); }
+  return d;
+}
+
+async function check(token, { move = false, wait = false } = {}) {
   const r = await verifyLicense(token);
-  if (r.ok) await put("license", String(token).trim());
-  license = r.ok ? { ok: true, ...r.claims } : null;
+  if (!r.ok) return r;
+  if (!endpoint) return r;
+  const id = await keyId(token, r.claims), dev = await device();
+  const now = Date.now() / 1000;
+  const held = await verifyActivation(await get("activation"), id, dev);
+  if (held && !move) {
+    if (held.exp - now < 2 * 86400) {
+      const renew = refresh(token, dev, id); // renew in the background; offline keeps the one we hold
+      if (wait) await renew;
+    }
+    return r;
+  }
+  const a = await requestActivation(endpoint, token, dev, move);
+  if (a.activation && (await verifyActivation(a.activation, id, dev))) {
+    await put("activation", a.activation);
+    return r;
+  }
+  return { ok: false, reason: a.error === "expired" ? "expired" : a.error || "offline", claims: r.claims, info: a };
+}
+async function refresh(token, dev, id) {
+  const a = await requestActivation(endpoint, token, dev);
+  if (a.activation && (await verifyActivation(a.activation, id, dev))) await put("activation", a.activation);
+  else if (a.error && a.error !== "offline") { await del("activation"); await refreshLicense(); }
+}
+
+export async function setLicense(token, opts = {}) {
+  const sig = await verifyLicense(token);
+  if (sig.ok) await put("license", String(token).trim()); // kept even without a seat, to retry or move
+  const r = sig.ok ? await check(token, opts) : sig;
+  license = r.ok ? { ok: true, ...r.claims } : (sig.ok ? { ok: false, reason: r.reason, info: r.info, ...r.claims } : null);
   emit();
   return r;
 }
-export async function clearLicense() { await del("license"); license = null; emit(); }
+export async function moveHere() {
+  const t = await get("license");
+  return t ? setLicense(t, { move: true }) : { ok: false, reason: "format" };
+}
+export async function clearLicense() {
+  const t = await get("license");
+  if (t && endpoint) {
+    // frees this device's seat; best effort, the activation runs out anyway
+    fetch(endpoint.replace(/\/$/, "") + "/release", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ license: t, device: await device() }) }).catch(() => {});
+  }
+  await del("license"); await del("activation"); license = null; emit();
+}
 export async function refreshLicense() {
   const t = await get("license");
-  const r = t ? await verifyLicense(t) : null;
-  license = r && r.ok ? { ok: true, ...r.claims } : (r && r.reason === "expired" ? { ok: false, expired: true, ...r.claims } : null);
+  const r = t ? await check(t) : null;
+  license = r && r.ok ? { ok: true, ...r.claims }
+    : r && r.reason === "expired" ? { ok: false, expired: true, ...r.claims }
+    : r && r.claims ? { ok: false, reason: r.reason, info: r.info, ...r.claims } : null;
   emit();
   return license;
 }

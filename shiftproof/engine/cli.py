@@ -109,7 +109,7 @@ def _copy(args):
     lic = LIC.current(args.license)
     if not lic["ok"]:
         print("shiftproof: copying data is part of Shiftproof Pro. Set SHIFTPROOF_LICENSE to your key "
-              f"({'no key found' if lic['reason'] == 'none' else 'the key is ' + lic['reason']}).", file=sys.stderr)
+              f"({LIC.why(lic)}).", file=sys.stderr)
         return 2
     if os.path.isfile(args.tables):
         tables = [ln.strip() for ln in open(args.tables, encoding="utf-8") if ln.strip() and not ln.startswith("#")]
@@ -201,7 +201,7 @@ def _verify(args):
     skipped = []
     if not lic["ok"]:
         if lic["reason"] != "none":
-            print(f"shiftproof: the license key is not valid ({lic['reason']}); running the free version", file=sys.stderr)
+            print(f"shiftproof: Pro is off ({LIC.why(lic)}); running the free version", file=sys.stderr)
         pairs, skipped = pairs[:FREE_VERIFY], pairs[FREE_VERIFY:]
     sname = shiftproof.LEGACY.get(args.source) or shiftproof.DIALECTS.get(args.source, "PySpark")
     tname = shiftproof.DIALECTS[args.target]
