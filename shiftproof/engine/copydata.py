@@ -80,6 +80,8 @@ def copy_table(src, dst, table, src_dialect, dst_dialect, replace=False, progres
         first = cur.fetchmany(BATCH)
     except Exception as e:
         return dict(res, error=f"source: {str(e).splitlines()[0][:300]}")
+    if isinstance(dst, V._SparkConn):
+        return _to_spark(src, dst, cur, cols, first, table, t_src, t_dst, src_dialect, dst_dialect, res, replace)
     try:
         dc = dst.cursor()
         if t_dst.args.get("db"):
@@ -119,6 +121,34 @@ def copy_table(src, dst, table, src_dialect, dst_dialect, replace=False, progres
         b = V._one(dst, f"SELECT COUNT(*) AS n FROM {t_dst.sql(dst_dialect)}")["n"]
     except Exception as e:
         return dict(res, error=f"count: {str(e).splitlines()[0][:300]}")
+    return dict(res, rows_source=int(a), rows_target=int(b), ok=int(a) == int(b))
+
+
+def _to_spark(src, dst, cur, cols, first, table, t_src, t_dst, src_dialect, dst_dialect, res, replace):
+    """Spark has no INSERT with parameters: the rows become a DataFrame and are saved as a table."""
+    from pyspark.sql import types as T
+    rows = list(first)
+    while True:
+        b = cur.fetchmany(BATCH)
+        if not b:
+            break
+        rows += b
+    m = {"BIGINT": T.LongType(), "DOUBLE": T.DoubleType(), "BOOLEAN": T.BooleanType(), "DATE": T.DateType(),
+         "TIMESTAMP": T.TimestampType(), "VARBINARY": T.BinaryType(), "TEXT": T.StringType()}
+    fields = []
+    for i, c in enumerate(cols):
+        ty = _type([r[i] for r in rows]).sql("spark").upper()
+        st = T.DecimalType(38, int(ty.split(",")[1].strip(" )"))) if ty.startswith("DECIMAL") else m.get(ty.split("(")[0], T.StringType())
+        fields.append(T.StructField(c, st, True))
+    try:
+        if t_dst.args.get("db"):
+            dst.s.sql(f"CREATE DATABASE IF NOT EXISTS {exp.to_identifier(t_dst.args['db'].name).sql('spark')}")
+        df = dst.s.createDataFrame([tuple(_plain(v) for v in r) for r in rows], T.StructType(fields))
+        df.write.mode("overwrite" if replace else "errorifexists").saveAsTable(t_dst.sql("spark"))
+        a = V._one(src, f"SELECT COUNT(*) AS n FROM {t_src}")["n"]
+        b = V._one(dst, f"SELECT COUNT(*) AS n FROM {t_dst.sql('spark')}")["n"]
+    except Exception as e:
+        return dict(res, error=f"target: {str(e).splitlines()[0][:300]}")
     return dict(res, rows_source=int(a), rows_target=int(b), ok=int(a) == int(b))
 
 

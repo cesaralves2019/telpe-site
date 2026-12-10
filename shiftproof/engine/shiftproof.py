@@ -70,6 +70,10 @@ def outputs_for(target, source=None):
     return out + ["parity", "assessment"]
 
 
+# engines whose default LIKE ignores case
+CASE_INSENSITIVE = {"sqlite", "mysql", "tsql"}
+
+
 def fam(d):
     return FAMILY.get(d, d)
 
@@ -178,6 +182,16 @@ T = {
     "cobol_none": ("error", "No EXEC SQL ... END-EXEC blocks found in this program.", "Nenhum bloco EXEC SQL ... END-EXEC encontrado neste programa."),
     "parse_error": ("error", "Could not read this statement as {src} SQL: {detail}",
                     "Não foi possível ler este comando como SQL de {src}: {detail}"),
+    "like_case": ("fixed", "LIKE {expr}: {src} ignores upper/lower case here, {dst} does not. Both sides were wrapped in LOWER() to keep {src}'s result.",
+                  "LIKE {expr}: {src} ignora maiúsculas e minúsculas, {dst} não. Os dois lados ganharam LOWER() para manter o resultado de {src}."),
+    "like_case_warn": ("warning", "LIKE {expr}: {src} tells upper from lower case, {dst} usually does not (it depends on the collation). Check matches that differ only in case.",
+                       "LIKE {expr}: {src} diferencia maiúsculas de minúsculas, {dst} em geral não (depende da collation). Confira textos que só mudam na caixa."),
+    "collation_eq": ("warning", "Text comparison: {src}'s default collation ignores case ('A' = 'a'), {dst} does not. Equality, IN and GROUP BY on text can give different results.",
+                     "Comparação de texto: a collation padrão de {src} ignora maiúsculas ('A' = 'a'), {dst} não. Igualdade, IN e GROUP BY em texto podem dar resultados diferentes."),
+    "round_float": ("warning", "ROUND({expr}): {src} and {dst} round a computed decimal value differently at the last digit (5.295 can become 5.29 or 5.30). "
+                    "CAST the value to DECIMAL before ROUND if the digits must match.",
+                    "ROUND({expr}): {src} e {dst} arredondam um valor decimal calculado de forma diferente no último dígito (5,295 pode virar 5,29 ou 5,30). "
+                    "Faça CAST para DECIMAL antes do ROUND se os dígitos precisam bater."),
     "int_div_literal": ("fixed", "Integer division {expr}: {src} truncates it, {dst} would not. Rewritten to keep the integer result.",
                         "Divisão inteira {expr}: {src} trunca, {dst} não. Reescrita para manter o resultado inteiro."),
     "int_div": ("warning", "Division {expr}: if both sides are integers, {src} truncates (7/2 = 3) but {dst} returns 3.5. "
@@ -746,6 +760,28 @@ def _rewrite(tree, c, findings, flags):
     elif not S.TYPED_DIVISION and D.TYPED_DIVISION and tree.find(exp.Div):
         flags.add("div_to_typed")  # sqlglot casts one side; say so
 
+    # 2b. LIKE and text comparison: case rules differ by engine. SQLite (ASCII), MySQL and SQL Server
+    # (default collations) ignore case; the rest compare exactly. Found by running both engines.
+    ci_src, ci_dst = c.src in CASE_INSENSITIVE, c.dst in CASE_INSENSITIVE
+    if ci_src != ci_dst:
+        for lk in list(tree.find_all(exp.Like)):
+            if ci_src:
+                findings.append(c.f("like_case", expr=_short(lk, c.src)))
+                lk.set("this", exp.Lower(this=lk.this.copy()))
+                lk.set("expression", exp.Lower(this=lk.expression.copy()))
+            else:
+                findings.append(c.f("like_case_warn", expr=_short(lk, c.src)))
+        if c.src in ("mysql", "tsql") and any(isinstance(x, exp.Literal) and x.is_string
+                                             for n in tree.find_all(exp.EQ, exp.NEQ, exp.In) for x in n.iter_expressions()):
+            flags.add("collation_eq")
+
+    # 2c. ROUND of a computed decimal: Spark rounds the decimal text half-up, the others round the binary double
+    if (fam(c.src) == "spark") != (fam(c.dst) == "spark"):
+        for r in tree.find_all(exp.Round):
+            arg = r.this
+            if arg is not None and arg.find(exp.Div, exp.Avg, exp.Mul) and not (isinstance(arg, exp.Cast) and arg.to.is_type(exp.DataType.Type.DECIMAL, exp.DataType.Type.BIGDECIMAL)):
+                findings.append(c.f("round_float", expr=_short(arg, c.src)))
+
     # 3. ordered array aggregation on Spark-family targets (collect_list has no order)
     if fam(c.dst) == "spark":
         for node in list(tree.find_all(exp.ArrayAgg, exp.WithinGroup)):
@@ -921,7 +957,7 @@ def convert_statement(text, index, c, name_hint=None):
 
     for u in unsupported:
         findings.append(c.f("unsupported", detail=u))
-    for code in ("array_index", "map_subscript", "regexp_group", "cast_strict_to_lenient", "cast_lenient_to_strict", "div_to_typed"):
+    for code in ("array_index", "map_subscript", "regexp_group", "cast_strict_to_lenient", "cast_lenient_to_strict", "div_to_typed", "collation_eq"):
         if code in flags:
             findings.append(c.f(code, a=c.S.INDEX_OFFSET, b=c.D.INDEX_OFFSET))
     if "datediff" in flags and c.dst in ("spark", "hive"):

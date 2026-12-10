@@ -68,10 +68,15 @@ def _need(module, scheme):
 
 
 class _SparkConn:
-    """A tiny DB-API look-alike over a SparkSession, so spark://local works like the others."""
-    def __init__(self):
+    """A small DB-API look-alike over a SparkSession, so spark://local works like the others."""
+    def __init__(self, warehouse=None):
         pyspark = _need("pyspark.sql", "spark")
-        self.s = pyspark.SparkSession.builder.appName("shiftproof-verify").getOrCreate()
+        import tempfile
+        # tables written by copy go to a scratch folder unless spark://local?warehouse=/path says otherwise
+        self.s = (pyspark.SparkSession.builder.appName("shiftproof").master("local[*]")
+                  .config("spark.ui.enabled", "false")
+                  .config("spark.sql.warehouse.dir", warehouse or tempfile.mkdtemp(prefix="shiftproof-spark-"))
+                  .getOrCreate())
 
     def cursor(self):
         conn = self
@@ -85,11 +90,19 @@ class _SparkConn:
                 self.rows = [tuple(r) for r in df.collect()]
 
             def fetchall(self):
-                return self.rows
+                out, self.rows = self.rows, []
+                return out
+
+            def fetchmany(self, n):
+                out, self.rows = self.rows[:n], self.rows[n:]
+                return out
 
             def close(self):
                 pass
         return C()
+
+    def commit(self):
+        pass
 
     def close(self):
         pass
@@ -161,7 +174,7 @@ def connect(url, write=False):
         return cc.connect(host=host, port=port or 8123, username=user or "default", password=pw,
                           database=parts[0] if parts else "default")
     if scheme == "spark":
-        return _SparkConn()
+        return _SparkConn(q.get("warehouse"))
     raise VerifyError(f"unknown connection type {scheme}:// (known: {', '.join(sorted(DRIVERS))})")
 
 
