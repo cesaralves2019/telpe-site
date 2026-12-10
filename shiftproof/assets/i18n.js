@@ -290,7 +290,7 @@
       "b.engSub": "Pick any source and any target.",
       "b.closeT": "Your next migration, <em>without surprises.</em>",
       "c.navChange": "What changes",
-      "c.h1": "Change the engine. Nobody notices.",
+      "c.h1": "Change the engine. Seamlessly.",
       "c.lead": "Shiftproof rebuilds your SQL for any of 17 engines, shows every line whose result could change, and proves that nothing was lost on the way.",
       "c.cta2": "See a real query",
       "c.next": "Next route",
