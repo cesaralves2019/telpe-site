@@ -290,7 +290,7 @@
       "b.engSub": "Pick any source and any target.",
       "b.closeT": "Your next migration, <em>without surprises.</em>",
       "c.navChange": "What changes",
-      "c.h1": "Change the engine. Keep the answer.",
+      "c.h1": "Change the engine. Nobody notices.",
       "c.lead": "Shiftproof rebuilds your SQL for any of 17 engines, shows every line whose result could change, and proves that nothing was lost on the way.",
       "c.cta2": "See a real query",
       "c.next": "Next route",
@@ -589,7 +589,7 @@
       "b.closeT": "Sua próxima migração, <em>sem surpresas.</em>"
  ,
       "c.navChange": "O que muda",
-      "c.h1": "Troque o banco. Mantenha a resposta.",
+      "c.h1": "Troque o banco. Ninguém percebe.",
       "c.lead": "O Shiftproof reconstrói seu SQL para qualquer um de 17 bancos, mostra cada linha em que o resultado pode mudar e prova que nada se perdeu no caminho.",
       "c.cta2": "Ver uma consulta real",
       "c.next": "Próxima rota",
