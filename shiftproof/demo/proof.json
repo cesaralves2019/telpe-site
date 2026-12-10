@@ -1,0 +1,435 @@
+{
+ "generated": "2026-12-10T22:33:31+00:00",
+ "engine": "1.0.0",
+ "sqlglot": "30.40.0",
+ "source": {
+  "name": "PostgreSQL",
+  "version": "PostgreSQL 16.16 (Debian 16.16-1.pgdg13+1) on x86_64-pc-linux-gnu"
+ },
+ "target": {
+  "name": "Databricks SQL on Apache Spark",
+  "version": "Spark 4.0.1"
+ },
+ "rows": {
+  "customers": 120,
+  "products": 40,
+  "orders": 900,
+  "order_items": 1816
+ },
+ "summary": {
+  "views": 11,
+  "plain_same": 8,
+  "shiftproof_same": 10,
+  "shiftproof_flagged": 1,
+  "shiftproof_silent": 0,
+  "manual": 1
+ },
+ "views": [
+  {
+   "file": "staging/stg_customers.sql",
+   "kind": "view",
+   "postgres": "created",
+   "plain": {
+    "sql": "CREATE VIEW stg_customers AS SELECT id AS customer_id, name, SPLIT_PART(email, '@', 2) AS email_domain, UPPER(country) AS country, signup_date, segment FROM customers",
+    "status": "matched",
+    "error": null,
+    "checks": 16,
+    "differ": []
+   },
+   "shiftproof": {
+    "sql": "CREATE VIEW stg_customers AS\nSELECT\n  id AS customer_id,\n  name,\n  SPLIT_PART(email, '@', 2) AS email_domain,\n  UPPER(country) AS country,\n  signup_date,\n  segment\nFROM customers",
+    "status": "matched",
+    "error": null,
+    "checks": 16,
+    "differ": []
+   },
+   "name": "stg_customers",
+   "findings": []
+  },
+  {
+   "file": "staging/stg_order_items.sql",
+   "kind": "view",
+   "postgres": "created",
+   "plain": {
+    "sql": "CREATE VIEW stg_order_items AS SELECT i.order_id, i.product_id, p.category, i.qty, i.unit_price, i.unit_price * i.qty AS line_total FROM order_items AS i JOIN products AS p ON p.id = i.product_id",
+    "status": "matched",
+    "error": null,
+    "checks": 28,
+    "differ": []
+   },
+   "shiftproof": {
+    "sql": "CREATE VIEW stg_order_items AS\nSELECT\n  i.order_id,\n  i.product_id,\n  p.category,\n  i.qty,\n  i.unit_price,\n  i.unit_price * i.qty AS line_total\nFROM order_items AS i\nJOIN products AS p\n  ON p.id = i.product_id",
+    "status": "matched",
+    "error": null,
+    "checks": 28,
+    "differ": []
+   },
+   "name": "stg_order_items",
+   "findings": []
+  },
+  {
+   "file": "staging/stg_orders.sql",
+   "kind": "view",
+   "postgres": "created",
+   "plain": {
+    "sql": "/* One row per order, cleaned: the source system writes status with stray spaces and mixed case. */ CREATE VIEW stg_orders AS SELECT id AS order_id, customer_id, CAST(created_at AS DATE) AS order_date, LOWER(TRIM(status)) AS status, amount_cents, qty, coupon, channel FROM orders",
+    "status": "matched",
+    "error": null,
+    "checks": 29,
+    "differ": []
+   },
+   "shiftproof": {
+    "sql": "/* One row per order, cleaned: the source system writes status with stray spaces and mixed case. */\nCREATE VIEW stg_orders AS\nSELECT\n  id AS order_id,\n  customer_id,\n  CAST(created_at AS DATE) AS order_date,\n  LOWER(TRIM(status)) AS status,\n  amount_cents,\n  qty,\n  coupon,\n  channel\nFROM orders",
+    "status": "matched",
+    "error": null,
+    "checks": 29,
+    "differ": []
+   },
+   "name": "stg_orders",
+   "findings": [
+    {
+     "code": "cast_strict_to_lenient",
+     "level": "info",
+     "en": "CAST: a value that cannot be converted fails the query in PostgreSQL, but becomes NULL in Databricks with default settings. Rows that would have failed pass silently. Compare row counts and NULL counts after the first run.",
+     "pt": "CAST: um valor que não converte derruba a consulta em PostgreSQL, mas vira NULL em Databricks na configuração padrão. Linhas que dariam erro passam em silêncio. Compare contagens de linhas e de NULL depois da primeira execução."
+    }
+   ]
+  },
+  {
+   "file": "marts/category_sales.sql",
+   "kind": "view",
+   "postgres": "created",
+   "plain": {
+    "sql": "CREATE VIEW category_sales AS SELECT category, COUNT(DISTINCT order_id) AS orders, SUM(qty) AS units, SUM(line_total) AS revenue FROM stg_order_items GROUP BY category",
+    "status": "matched",
+    "error": null,
+    "checks": 18,
+    "differ": []
+   },
+   "shiftproof": {
+    "sql": "CREATE VIEW category_sales AS\nSELECT\n  category,\n  COUNT(DISTINCT order_id) AS orders,\n  SUM(qty) AS units,\n  SUM(line_total) AS revenue\nFROM stg_order_items\nGROUP BY\n  category",
+    "status": "matched",
+    "error": null,
+    "checks": 18,
+    "differ": []
+   },
+   "name": "category_sales",
+   "findings": []
+  },
+  {
+   "file": "marts/coupon_rank.sql",
+   "kind": "view",
+   "postgres": "created",
+   "plain": {
+    "sql": "/* Orders ranked by coupon per customer; orders without a coupon come last in PostgreSQL. */ CREATE VIEW coupon_rank AS SELECT customer_id, order_id, coupon, ROW_NUMBER() OVER (PARTITION BY customer_id ORDER BY coupon NULLS LAST, order_id NULLS LAST) AS coupon_rank FROM stg_orders",
+    "status": "matched",
+    "error": null,
+    "checks": 18,
+    "differ": []
+   },
+   "shiftproof": {
+    "sql": "/* Orders ranked by coupon per customer; orders without a coupon come last in PostgreSQL. */\nCREATE VIEW coupon_rank AS\nSELECT\n  customer_id,\n  order_id,\n  coupon,\n  ROW_NUMBER() OVER (PARTITION BY customer_id ORDER BY coupon NULLS LAST, order_id NULLS LAST) AS coupon_rank\nFROM stg_orders",
+    "status": "matched",
+    "error": null,
+    "checks": 18,
+    "differ": []
+   },
+   "name": "coupon_rank",
+   "findings": [
+    {
+     "code": "nulls_order",
+     "level": "fixed",
+     "en": "ORDER BY: PostgreSQL and Databricks sort NULLs differently by default. Added NULLS FIRST / NULLS LAST to keep PostgreSQL's order.",
+     "pt": "ORDER BY: PostgreSQL e Databricks ordenam NULL de forma diferente. Acrescentado NULLS FIRST / NULLS LAST para manter a ordem de PostgreSQL."
+    }
+   ]
+  },
+  {
+   "file": "marts/customer_value.sql",
+   "kind": "view",
+   "postgres": "created",
+   "plain": {
+    "sql": "CREATE VIEW customer_value AS SELECT c.customer_id, c.country, c.segment, COUNT(o.order_id) AS orders, COALESCE(SUM(o.amount_cents), 0) AS cents, MAX(o.order_date) AS last_order FROM stg_customers AS c LEFT JOIN stg_orders AS o ON o.customer_id = c.customer_id GROUP BY c.customer_id, c.country, c.segment",
+    "status": "matched",
+    "error": null,
+    "checks": 22,
+    "differ": []
+   },
+   "shiftproof": {
+    "sql": "CREATE VIEW customer_value AS\nSELECT\n  c.customer_id,\n  c.country,\n  c.segment,\n  COUNT(o.order_id) AS orders,\n  COALESCE(SUM(o.amount_cents), 0) AS cents,\n  MAX(o.order_date) AS last_order\nFROM stg_customers AS c\nLEFT JOIN stg_orders AS o\n  ON o.customer_id = c.customer_id\nGROUP BY\n  c.customer_id,\n  c.country,\n  c.segment",
+    "status": "matched",
+    "error": null,
+    "checks": 22,
+    "differ": []
+   },
+   "name": "customer_value",
+   "findings": []
+  },
+  {
+   "file": "marts/daily_revenue.sql",
+   "kind": "view",
+   "postgres": "created",
+   "plain": {
+    "sql": "/* Finance's daily numbers. ::numeric keeps the cents exact in PostgreSQL. */ CREATE VIEW daily_revenue AS SELECT order_date, COUNT(*) AS orders, ROUND(CAST(SUM(amount_cents) AS DECIMAL) / 100, 2) AS revenue, ROUND(CAST((AVG(amount_cents) / 100) AS DECIMAL), 2) AS avg_ticket FROM stg_orders WHERE status <> 'cancelled' GROUP BY order_date",
+    "status": "mismatched",
+    "error": null,
+    "checks": 18,
+    "differ": [
+     {
+      "metric": "avg_ticket__distinct",
+      "postgres": "61",
+      "spark": "49"
+     },
+     {
+      "metric": "avg_ticket__sum",
+      "postgres": "15472.059999999996",
+      "spark": "15472.0"
+     },
+     {
+      "metric": "avg_ticket__min",
+      "postgres": "163.33",
+      "spark": "163"
+     },
+     {
+      "metric": "avg_ticket__max",
+      "postgres": "350.54",
+      "spark": "351"
+     }
+    ]
+   },
+   "shiftproof": {
+    "sql": "/* Finance's daily numbers. ::numeric keeps the cents exact in PostgreSQL. */\nCREATE VIEW daily_revenue AS\nSELECT\n  order_date,\n  COUNT(*) AS orders,\n  ROUND(CAST(SUM(amount_cents) AS DECIMAL(38, 10)) / 100, 2) AS revenue,\n  ROUND(CAST((\n    AVG(amount_cents) / 100\n  ) AS DECIMAL(38, 10)), 2) AS avg_ticket\nFROM stg_orders\nWHERE\n  status <> 'cancelled'\nGROUP BY\n  order_date",
+    "status": "matched",
+    "error": null,
+    "checks": 18,
+    "differ": []
+   },
+   "name": "daily_revenue",
+   "findings": [
+    {
+     "code": "int_div",
+     "level": "warning",
+     "en": "Division AVG(amount_cents) / 100: if both sides are integers, PostgreSQL truncates (7/2 = 3) but Databricks returns 3.5. Use integer division on purpose, or CAST one side if you want decimals.",
+     "pt": "Divisão AVG(amount_cents) / 100: se os dois lados forem inteiros, PostgreSQL trunca (7/2 = 3) e Databricks devolve 3,5. Use divisão inteira de propósito, ou CAST num dos lados se quiser decimais."
+    },
+    {
+     "code": "decimal_unbounded",
+     "level": "warning",
+     "en": "CAST((AVG(amount_cents) / 100) AS DECIMAL): DECIMAL with no precision has no digit limit in PostgreSQL, but means DECIMAL(10, 0) in Databricks (it would round to 0 decimals). Written as DECIMAL(38, 10): adjust if your values need more.",
+     "pt": "CAST((AVG(amount_cents) / 100) AS DECIMAL): DECIMAL sem precisão não tem limite em PostgreSQL, mas em Databricks vira DECIMAL(10, 0) (arredondaria para 0 casas). Escrito como DECIMAL(38, 10): ajuste se seus valores precisarem de mais."
+    },
+    {
+     "code": "decimal_unbounded",
+     "level": "warning",
+     "en": "CAST(SUM(amount_cents) AS DECIMAL): DECIMAL with no precision has no digit limit in PostgreSQL, but means DECIMAL(10, 0) in Databricks (it would round to 0 decimals). Written as DECIMAL(38, 10): adjust if your values need more.",
+     "pt": "CAST(SUM(amount_cents) AS DECIMAL): DECIMAL sem precisão não tem limite em PostgreSQL, mas em Databricks vira DECIMAL(10, 0) (arredondaria para 0 casas). Escrito como DECIMAL(38, 10): ajuste se seus valores precisarem de mais."
+    },
+    {
+     "code": "cast_strict_to_lenient",
+     "level": "info",
+     "en": "CAST: a value that cannot be converted fails the query in PostgreSQL, but becomes NULL in Databricks with default settings. Rows that would have failed pass silently. Compare row counts and NULL counts after the first run.",
+     "pt": "CAST: um valor que não converte derruba a consulta em PostgreSQL, mas vira NULL em Databricks na configuração padrão. Linhas que dariam erro passam em silêncio. Compare contagens de linhas e de NULL depois da primeira execução."
+    }
+   ]
+  },
+  {
+   "file": "marts/units_per_order.sql",
+   "kind": "view",
+   "postgres": "created",
+   "plain": {
+    "sql": "/* Warehouse picks items in pairs: how many full pairs per order. */ CREATE VIEW units_per_order AS SELECT order_id, qty, qty / 2 AS full_pairs FROM stg_orders",
+    "status": "mismatched",
+    "error": null,
+    "checks": 16,
+    "differ": [
+     {
+      "metric": "full_pairs__distinct",
+      "postgres": "4",
+      "spark": "7"
+     },
+     {
+      "metric": "full_pairs__sum",
+      "postgres": "1504.0",
+      "spark": "1774.5"
+     },
+     {
+      "metric": "full_pairs__min",
+      "postgres": "0",
+      "spark": "0.5"
+     },
+     {
+      "metric": "full_pairs__max",
+      "postgres": "3",
+      "spark": "3.5"
+     }
+    ]
+   },
+   "shiftproof": {
+    "sql": "/* Warehouse picks items in pairs: how many full pairs per order. */\nCREATE VIEW units_per_order AS\nSELECT\n  order_id,\n  qty,\n  qty / 2 AS full_pairs\nFROM stg_orders",
+    "status": "mismatched",
+    "error": null,
+    "checks": 16,
+    "differ": [
+     {
+      "metric": "full_pairs__distinct",
+      "postgres": "4",
+      "spark": "7"
+     },
+     {
+      "metric": "full_pairs__sum",
+      "postgres": "1504.0",
+      "spark": "1774.5"
+     },
+     {
+      "metric": "full_pairs__min",
+      "postgres": "0",
+      "spark": "0.5"
+     },
+     {
+      "metric": "full_pairs__max",
+      "postgres": "3",
+      "spark": "3.5"
+     }
+    ]
+   },
+   "name": "units_per_order",
+   "findings": [
+    {
+     "code": "int_div",
+     "level": "warning",
+     "en": "Division qty / 2: if both sides are integers, PostgreSQL truncates (7/2 = 3) but Databricks returns 3.5. Use integer division on purpose, or CAST one side if you want decimals.",
+     "pt": "Divisão qty / 2: se os dois lados forem inteiros, PostgreSQL trunca (7/2 = 3) e Databricks devolve 3,5. Use divisão inteira de propósito, ou CAST num dos lados se quiser decimais."
+    }
+   ]
+  },
+  {
+   "file": "marts/weekday_sales.sql",
+   "kind": "view",
+   "postgres": "created",
+   "plain": {
+    "sql": "/* Sales by day of the week (0 = Sunday), for the staffing plan. */ CREATE VIEW weekday_sales AS SELECT EXTRACT(DOW FROM order_date) AS weekday, COUNT(*) AS orders, SUM(amount_cents) AS cents FROM stg_orders GROUP BY EXTRACT(DOW FROM order_date)",
+    "status": "mismatched",
+    "error": null,
+    "checks": 16,
+    "differ": [
+     {
+      "metric": "weekday__sum",
+      "postgres": "21.0",
+      "spark": "28.0"
+     },
+     {
+      "metric": "weekday__min",
+      "postgres": "0",
+      "spark": "1"
+     },
+     {
+      "metric": "weekday__max",
+      "postgres": "6",
+      "spark": "7"
+     }
+    ]
+   },
+   "shiftproof": {
+    "sql": "/* Sales by day of the week (0 = Sunday), for the staffing plan. */\nCREATE VIEW weekday_sales AS\nSELECT\n  (\n    DAYOFWEEK(order_date) - 1\n  ) AS weekday,\n  COUNT(*) AS orders,\n  SUM(amount_cents) AS cents\nFROM stg_orders\nGROUP BY\n  (\n    DAYOFWEEK(order_date) - 1\n  )",
+    "status": "matched",
+    "error": null,
+    "checks": 16,
+    "differ": []
+   },
+   "name": "weekday_sales",
+   "findings": [
+    {
+     "code": "dow",
+     "level": "fixed",
+     "en": "EXTRACT(DOW FROM order_date): day-of-week numbers differ (PostgreSQL and Databricks start the week on different days or count from 0 or 1). Rewritten to give PostgreSQL's numbers.",
+     "pt": "EXTRACT(DOW FROM order_date): os números do dia da semana mudam (PostgreSQL e Databricks começam a semana em dias diferentes ou contam a partir de 0 ou 1). Reescrito para dar os números de PostgreSQL."
+    },
+    {
+     "code": "dow",
+     "level": "fixed",
+     "en": "EXTRACT(DOW FROM order_date): day-of-week numbers differ (PostgreSQL and Databricks start the week on different days or count from 0 or 1). Rewritten to give PostgreSQL's numbers.",
+     "pt": "EXTRACT(DOW FROM order_date): os números do dia da semana mudam (PostgreSQL e Databricks começam a semana em dias diferentes ou contam a partir de 0 ou 1). Reescrito para dar os números de PostgreSQL."
+    }
+   ]
+  },
+  {
+   "file": "reports/monthly_channel.sql",
+   "kind": "view",
+   "postgres": "created",
+   "plain": {
+    "sql": "CREATE VIEW monthly_channel AS SELECT DATE_FORMAT(order_date, 'yyyy-MM') AS month, channel, COUNT(*) AS orders, SUM(amount_cents) AS cents FROM stg_orders GROUP BY DATE_FORMAT(order_date, 'yyyy-MM'), channel",
+    "status": "matched",
+    "error": null,
+    "checks": 15,
+    "differ": []
+   },
+   "shiftproof": {
+    "sql": "CREATE VIEW monthly_channel AS\nSELECT\n  DATE_FORMAT(order_date, 'yyyy-MM') AS month,\n  channel,\n  COUNT(*) AS orders,\n  SUM(amount_cents) AS cents\nFROM stg_orders\nGROUP BY\n  DATE_FORMAT(order_date, 'yyyy-MM'),\n  channel",
+    "status": "matched",
+    "error": null,
+    "checks": 15,
+    "differ": []
+   },
+   "name": "monthly_channel",
+   "findings": [
+    {
+     "code": "datetime_pattern",
+     "level": "info",
+     "en": "Date pattern converted from PostgreSQL to Databricks: YYYY-MM became yyyy-MM. Check it against a few real values.",
+     "pt": "Formato de data convertido de PostgreSQL para Databricks: YYYY-MM virou yyyy-MM. Confira com alguns valores reais."
+    },
+    {
+     "code": "datetime_pattern",
+     "level": "info",
+     "en": "Date pattern converted from PostgreSQL to Databricks: YYYY-MM became yyyy-MM. Check it against a few real values.",
+     "pt": "Formato de data convertido de PostgreSQL para Databricks: YYYY-MM virou yyyy-MM. Confira com alguns valores reais."
+    }
+   ]
+  },
+  {
+   "file": "reports/segment_mix.sql",
+   "kind": "view",
+   "postgres": "created",
+   "plain": {
+    "sql": "CREATE VIEW segment_mix AS SELECT c.segment, COUNT(*) FILTER(WHERE o.status = 'paid') AS paid, COUNT(*) AS total, ROUND(100.0 * COUNT(*) FILTER(WHERE o.status = 'paid') / COUNT(*), 1) AS paid_pct FROM stg_orders AS o JOIN stg_customers AS c ON c.customer_id = o.customer_id GROUP BY c.segment",
+    "status": "matched",
+    "error": null,
+    "checks": 18,
+    "differ": []
+   },
+   "shiftproof": {
+    "sql": "CREATE VIEW segment_mix AS\nSELECT\n  c.segment,\n  COUNT(*) FILTER(WHERE\n    o.status = 'paid') AS paid,\n  COUNT(*) AS total,\n  ROUND(100.0 * COUNT(*) FILTER(WHERE\n    o.status = 'paid') / COUNT(*), 1) AS paid_pct\nFROM stg_orders AS o\nJOIN stg_customers AS c\n  ON c.customer_id = o.customer_id\nGROUP BY\n  c.segment",
+    "status": "matched",
+    "error": null,
+    "checks": 18,
+    "differ": []
+   },
+   "name": "segment_mix",
+   "findings": [
+    {
+     "code": "int_div",
+     "level": "warning",
+     "en": "Division 100.0 * COUNT(*) FILTER(WHERE o.status = 'paid') / COUNT(*): if both sides are integers, PostgreSQL truncates (7/2 = 3) but Databricks returns 3.5. Use integer division on purpose, or CAST one side if you want decimals.",
+     "pt": "Divisão 100.0 * COUNT(*) FILTER(WHERE o.status = 'paid') / COUNT(*): se os dois lados forem inteiros, PostgreSQL trunca (7/2 = 3) e Databricks devolve 3,5. Use divisão inteira de propósito, ou CAST num dos lados se quiser decimais."
+    }
+   ]
+  },
+  {
+   "file": "procedures/refresh_snapshot.sql",
+   "kind": "procedure",
+   "postgres": null,
+   "plain": {},
+   "shiftproof": {},
+   "name": "refresh_snapshot",
+   "findings": [
+    {
+     "code": "procedural",
+     "level": "error",
+     "en": "Procedural code (function, 10 lines): rules do not convert procedure bodies. It is kept as it was; rewrite it for Databricks or use the AI review, which converts procedures too.",
+     "pt": "Código procedural (function, 10 linhas): as regras não convertem o corpo de procedures. Ficou como estava; reescreva para Databricks ou use a revisão com IA, que também converte procedures."
+    }
+   ]
+  }
+ ],
+ "run": "https://github.com/cesaralves2019/telpe-site/actions/runs/48663418281"
+}
