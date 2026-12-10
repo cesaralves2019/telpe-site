@@ -1,8 +1,8 @@
 // Shiftproof project page: a whole folder or .zip converted at once, in this tab.
-import * as ws from "./workspace-ui.js?b=20261210m";
-import { writeZip, readZip, decodeText } from "./zip.js?b=20261210m";
-import { DIALECTS, SOURCES, outputsFor } from "./routes.js?b=20261210m";
-const BUILD = "20261210m";
+import * as ws from "./workspace-ui.js?b=20261210n";
+import { writeZip, readZip, decodeText } from "./zip.js?b=20261210n";
+import { DIALECTS, SOURCES, outputsFor } from "./routes.js?b=20261210n";
+const BUILD = "20261210n";
 const $ = (s) => document.querySelector(s);
 const t = (k, v) => window.SP.t(k, v);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -13,7 +13,10 @@ const CODE = /\.(sql|hql|py|cbl|cob|cpy|pco|sqb|bteq|btq|ddl|prc|pks|pkb)$/i;
 // Folders that are never the user's own code.
 const SKIP = /(^|\/)(__MACOSX|node_modules|\.git|\.venv|venv|target|dbt_packages|logs)\//;
 const MAX_FILES = 5000, MAX_BYTES = 64 * 1024 * 1024;
-const keep = (p) => CODE.test(p) && !SKIP.test(p) && !p.split("/").some((s) => s.startsWith("."));
+// dbt projects also carry YAML, seeds and docs: they are read too, and copied into the converted project
+const DBT_EXTRA = /\.(ya?ml|csv|md)$/i;
+const keep = (p) => (CODE.test(p) || DBT_EXTRA.test(p)) && !SKIP.test(p) && !p.split("/").some((s) => s.startsWith("."));
+const isDbt = (files) => files.some((f) => /(^|\/)dbt_project\.yml$/.test(f.path));
 
 let project = null;   // {name, files: [{path, text}], skipped}
 let last = null, lastMs = 0, runId = 0;
@@ -52,7 +55,8 @@ function fillSelects() {
 }
 function fillOutputs() {
   const sel = $("#output"), prev = sel.value || localStorage.getItem("sp.output");
-  const outs = outputsFor($("#to").value, $("#from").value).filter((o) => o !== "assessment" && o !== "parity");
+  // a dbt project has one output: the same project, models and macros converted
+  const outs = project && project.dbt ? ["dbt_project"] : outputsFor($("#to").value, $("#from").value).filter((o) => o !== "assessment" && o !== "parity");
   sel.innerHTML = outs.map((o) => `<option value="${o}">${esc(t("out." + o))}</option>`).join("");
   sel.value = outs.includes(prev) ? prev : outs[0];
 }
@@ -118,10 +122,13 @@ function load(files, name) {
     name = [...tops][0];
     files = files.map((f) => ({ ...f, path: f.path.slice(name.length + 1) }));
   }
+  const dbt = isDbt(files);
+  if (!dbt) files = files.filter((f) => CODE.test(f.path));
   files.sort((a, b) => a.path.localeCompare(b.path));
-  project = { name: name || "project", files };
+  project = { name: name || "project", files, dbt };
+  fillOutputs();
   last = null;
-  const g = guessSource(files);
+  const g = dbt ? null : guessSource(files);
   if (g && g !== $("#from").value) { $("#from").value = g; if (g === "cobol" && $("#to").value === "spark") $("#to").value = "oracle"; fillOutputs(); }
   renderFiles(); render();
   if (!files.length) { status(t("pj.none"), true); return; }
@@ -165,7 +172,7 @@ function renderFiles() {
   if (!project) { box.hidden = true; box.innerHTML = ""; return; }
   box.hidden = false;
   const shown = project.files.slice(0, 400);
-  box.innerHTML = `<p class="pj-name"><b>${esc(project.name)}</b> · ${esc(t("pj.nFiles", { n: project.files.length }))}</p><ul>${shown.map((f) => `<li>${esc(f.path)}</li>`).join("")}${project.files.length > shown.length ? `<li class="more">+ ${project.files.length - shown.length}</li>` : ""}</ul>`;
+  box.innerHTML = `<p class="pj-name"><b>${esc(project.name)}</b> · ${esc(t("pj.nFiles", { n: project.files.length }))}${project.dbt ? ` <span class="tag dbt">dbt</span>` : ""}</p><ul>${shown.map((f) => `<li>${esc(f.path)}</li>`).join("")}${project.files.length > shown.length ? `<li class="more">+ ${project.files.length - shown.length}</li>` : ""}</ul>`;
 }
 function figures(s) {
   return `<div class="pj-figs">
@@ -184,6 +191,7 @@ function render() {
   if (!last) { out.innerHTML = `<div class="empty">${esc(t(project ? "pj.waiting" : "pj.empty"))}</div>`; return; }
   const s = last.summary, lang = window.SP.lang;
   let h = figures(s);
+  if (last.dbt) h += `<p class="pj-dbt">${esc(t("pj.dbtLine", { p: last.dbt.project, m: s.models, k: s.macros, a: last.dbt.adapter }))}</p>`;
   const lock = pro() ? "" : ` <span class="tag">Pro</span>`;
   h += `<div class="pj-acts">
     <button class="btn primary" id="dl-zip">${esc(t("pj.dlZip"))}${lock}</button>
@@ -195,7 +203,7 @@ function render() {
   h += `<table class="pj-table"><thead><tr><th>${esc(t("pj.tFile"))}</th><th>${esc(t("pj.tStatus"))}</th><th class="n cs">${esc(t("pj.tStmts"))}</th><th class="n">${esc(t("pj.tReady"))}</th><th class="n">${esc(t("pj.tHours"))}</th></tr></thead><tbody>`;
   for (const f of last.per_file) {
     const st = ST[f.status] || "ready";
-    h += `<tr><td class="p">${f.findings.length ? `<details><summary>${esc(f.path)}</summary>${f.findings.map((x) => `<div class="finding"><span class="lvl ${x.level}">${esc(t("app.lvl." + x.level))}</span><div><b>${esc(x.name)}</b> · ${esc(t("app.line", { n: x.line }))}<br>${rich(x[lang])}</div></div>`).join("")}</details>` : esc(f.path)}</td>
+    h += `<tr><td class="p">${f.findings.length ? `<details><summary>${esc(f.path)}</summary>${f.findings.map((x) => `<div class="finding"><span class="lvl ${x.level}">${esc(t("app.lvl." + x.level))}</span><div>${x.name ? `<b>${esc(x.name)}</b>` : ""}${x.line ? " · " + esc(t("app.line", { n: x.line })) : ""}${x.name || x.line ? "<br>" : ""}${rich(x[lang])}</div></div>`).join("")}</details>` : esc(f.path)}</td>
       <td><span class="st ${st}">${esc(t("pj.st." + st))}</span></td><td class="n cs">${f.statements}</td><td class="n">${f.readiness}%</td><td class="n">${f.hours}</td></tr>`;
   }
   h += `</tbody></table><p class="small pj-how">${esc(t("pj.how"))}</p>`;
@@ -235,7 +243,7 @@ function printReport() {
   if (!todo.length && !last.batch_findings.length) h += `<p>${esc(t("pr.nothing"))}</p>`;
   for (const f of last.batch_findings) h += `<div class="finding"><span class="lvl ${f.level}">${esc(t("app.lvl." + f.level))}</span><div>${rich(f[lang])}</div></div>`;
   for (const f of todo) {
-    h += `<section class="pr-file"><h3>${esc(f.path)}</h3>${f.findings.map((x) => `<div class="finding"><span class="lvl ${x.level}">${esc(t("app.lvl." + x.level))}</span><div><b>${esc(x.name)}</b> · ${esc(t("app.line", { n: x.line }))}<br>${rich(x[lang])}</div></div>`).join("")}</section>`;
+    h += `<section class="pr-file"><h3>${esc(f.path)}</h3>${f.findings.map((x) => `<div class="finding"><span class="lvl ${x.level}">${esc(t("app.lvl." + x.level))}</span><div>${x.name ? `<b>${esc(x.name)}</b>` : ""}${x.line ? " · " + esc(t("app.line", { n: x.line })) : ""}${x.name || x.line ? "<br>" : ""}${rich(x[lang])}</div></div>`).join("")}</section>`;
   }
   h += `<h2>${esc(t("pr.next"))}</h2><ol class="pr-next"><li>${esc(t("pr.n1"))}</li><li>${esc(t("pr.n2"))}</li><li>${esc(t("pr.n3"))}</li></ol>
   <p class="pr-foot">${esc(t("pr.foot", { v: last.engine }))}</p>`;

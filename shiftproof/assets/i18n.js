@@ -304,7 +304,7 @@
       "pj.pickDir": "Choose folder",
       "pj.pickFiles": "Choose .zip or files",
       "pj.dropT": "Drop a folder or a .zip here",
-      "pj.dropS": "SQL, Athena and Spark views, PySpark and Glue jobs, BTEQ, PL/SQL, COBOL. Every file is converted and keeps its place in the folder tree.",
+      "pj.dropS": "SQL, Athena and Spark views, dbt projects, PySpark and Glue jobs, BTEQ, PL/SQL, COBOL. Every file is converted and keeps its place in the folder tree.",
       "pj.private": "Opened and converted inside this browser tab. Nothing is uploaded.",
       "pj.results": "Migration readiness",
       "pj.empty": "Drop a project on the left. You get a readiness score, the files that need a person, and the hours of review it will take.",
@@ -350,10 +350,12 @@
       "pr.n2": "Prove it: run cli.py verify with shiftproof_checks.sql against both engines. Matching numbers mean the same answer.",
       "pr.n3": "Deploy the converted project from the .zip, folder by folder.",
       "pr.foot": "Made by Shiftproof {v}, in the browser. The code never left this device.",
-      "price.p5": "Whole projects: drop a folder or .zip, download the converted project and a PDF report",
+      "price.p5": "Whole projects and dbt projects: drop a folder or .zip, download the converted project and a PDF report",
       "par.runT": "Or let Shiftproof run both sides for you, from your machine:",
       "par.runS": "It compares every count, plus the sum, minimum and maximum of each numeric column, prints what matched and what did not, and keeps the list of verified objects. Your credentials and data stay on your machine.",
-      "price.p6": "Parity run on both databases for every object (free: 3 per run)"
+      "price.p6": "Parity run on both databases for every object (free: 3 per run)",
+      "out.dbt_project": "dbt project",
+      "pj.dbtLine": "dbt project {p}: {m} models and {k} macros converted with their Jinja kept. Run it with dbt-{a}; a profiles.yml example is in the download."
     },
     pt: {
       "nav.engines": "Bancos",
@@ -659,7 +661,7 @@
       "pj.pickDir": "Escolher pasta",
       "pj.pickFiles": "Escolher .zip ou arquivos",
       "pj.dropT": "Solte uma pasta ou um .zip aqui",
-      "pj.dropS": "SQL, views de Athena e Spark, jobs PySpark e Glue, BTEQ, PL/SQL, COBOL. Cada arquivo é convertido e fica no mesmo lugar da árvore de pastas.",
+      "pj.dropS": "SQL, views de Athena e Spark, projetos dbt, jobs PySpark e Glue, BTEQ, PL/SQL, COBOL. Cada arquivo é convertido e fica no mesmo lugar da árvore de pastas.",
       "pj.private": "Aberto e convertido dentro desta aba. Nada é enviado.",
       "pj.results": "Prontidão para migrar",
       "pj.empty": "Solte um projeto à esquerda. Você recebe a nota de prontidão, os arquivos que precisam de uma pessoa e as horas de revisão que vão levar.",
@@ -705,10 +707,12 @@
       "pr.n2": "Prove: rode o cli.py verify com o shiftproof_checks.sql nos dois bancos. Números iguais significam a mesma resposta.",
       "pr.n3": "Publique o projeto convertido a partir do .zip, pasta por pasta.",
       "pr.foot": "Feito pelo Shiftproof {v}, no navegador. O código nunca saiu deste aparelho.",
-      "price.p5": "Projetos inteiros: solte uma pasta ou .zip, baixe o projeto convertido e um relatório em PDF",
+      "price.p5": "Projetos inteiros e projetos dbt: solte uma pasta ou .zip, baixe o projeto convertido e um relatório em PDF",
       "par.runT": "Ou deixe o Shiftproof rodar os dois lados por você, da sua máquina:",
       "par.runS": "Ele compara cada contagem, mais a soma, o mínimo e o máximo de cada coluna numérica, mostra o que bateu e o que não bateu, e guarda a lista dos objetos já conferidos. Suas credenciais e seus dados ficam na sua máquina.",
-      "price.p6": "Prova de paridade nos dois bancos para todos os objetos (grátis: 3 por vez)"
+      "price.p6": "Prova de paridade nos dois bancos para todos os objetos (grátis: 3 por vez)",
+      "out.dbt_project": "Projeto dbt",
+      "pj.dbtLine": "Projeto dbt {p}: {m} modelos e {k} macros convertidos com o Jinja mantido. Rode com dbt-{a}; um exemplo de profiles.yml vem no download."
     }
   };
 

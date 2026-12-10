@@ -21,6 +21,17 @@ dependencies across files are respected. Free shows the readiness dashboard and 
 the converted project as a `.zip` and prints a PDF report (the browser's own Save as PDF). Engine:
 `convert_project(files_json, options_json)`; zip reader/writer: `assets/zip.js`.
 
+## dbt projects
+
+A folder or `.zip` with `dbt_project.yml` (page above, or `python cli.py dbt <project> --from snowflake --to databricks --out migrated/`):
+models, snapshots, analyses and tests are converted with their Jinja kept (`{{ }}` masked as names,
+`{% %}` as comments, whole `{% for %}` loops kept as written; if a tag would move, the file is kept as it
+was and marked for a person). Macros are converted in place; `snowflake__x` style versions stay as they
+are, and the new database gets its own `databricks__x`, converted from the old one. YAML, seeds and docs
+are copied. Adds `shiftproof_checks.sql` (one fingerprint per model), `shiftproof_profiles_example.yml`
+and `shiftproof_report.md`. `tests/test_dbt.py` builds the converted test project with dbt-duckdb when
+`SHIFTPROOF_DBT` points at a dbt.
+
 ## Command line
 
 ```bash

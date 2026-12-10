@@ -72,6 +72,36 @@ def _worst(result):
     return max((LEVELS.index(lv) for lv in levels), default=-1)
 
 
+DBT_SKIP = {"target", "dbt_packages", "logs", "node_modules", ".git", ".venv", "venv", "__pycache__"}
+
+
+def _dbt(args):
+    if not os.path.isfile(os.path.join(args.project, "dbt_project.yml")):
+        print(f"shiftproof: no dbt_project.yml in {args.project}", file=sys.stderr)
+        return 2
+    files = []
+    for root, dirs, names in os.walk(args.project):
+        dirs[:] = sorted(d for d in dirs if d not in DBT_SKIP and not d.startswith("."))
+        for n in sorted(names):
+            fp = os.path.join(root, n)
+            try:
+                text = open(fp, encoding="utf-8").read()
+            except (UnicodeDecodeError, OSError):
+                continue                      # binary files are not part of what dbt reads
+            files.append({"path": os.path.relpath(fp, args.project).replace(os.sep, "/"), "text": text})
+    r = json.loads(shiftproof.convert_dbt(json.dumps(files), json.dumps({"source": args.source, "target": args.target, "lang": args.lang})))
+    for f in r["files"]:
+        rel = f["path"][len("converted/"):] if f["path"].startswith("converted/") else f["path"]
+        dest = os.path.join(args.out, rel)
+        os.makedirs(os.path.dirname(dest) or ".", exist_ok=True)
+        with open(dest, "w", encoding="utf-8") as fh:
+            fh.write(f["content"])
+    report = next(f["content"] for f in r["files"] if f["path"] == "shiftproof_report.md")
+    print(report)
+    print(f"shiftproof: converted project written to {args.out}", file=sys.stderr)
+    return 0
+
+
 def _verify(args):
     import verify as V
     # a shiftproof_checks.sql is used as written; anything else is SQL to build the checks from
@@ -165,6 +195,13 @@ def main(argv=None):
     common(p)
     p.add_argument("--csv", default=None, help="also write the per-statement inventory as CSV")
 
+    p = sub.add_parser("dbt", help="convert a whole dbt project: models and macros, Jinja kept, other files copied")
+    p.add_argument("project", help="the folder with dbt_project.yml")
+    p.add_argument("--from", dest="source", required=True, choices=engines)
+    p.add_argument("--to", dest="target", required=True, choices=sorted(shiftproof.DIALECTS))
+    p.add_argument("--out", default="shiftproof_dbt", help="folder to write the converted project into")
+    p.add_argument("--lang", default="en", choices=["en", "pt"])
+
     p = sub.add_parser("verify", help="run the parity checks on both databases and report what matched")
     common(p)
     p.add_argument("--source-url", required=True, help="connection to the old engine, e.g. postgres://user:${PGPASSWORD}@host/db")
@@ -187,6 +224,8 @@ def main(argv=None):
 
     if args.cmd == "verify":
         return _verify(args)
+    if args.cmd == "dbt":
+        return _dbt(args)
 
     files = _collect(args.paths, args.source)
 

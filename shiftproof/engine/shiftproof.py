@@ -1528,6 +1528,9 @@ def convert(text, options_json="{}"):
 
 # ---------------------------------------------------------------- whole projects
 
+_CODE_FILE = re.compile(r"\.(sql|hql|py|cbl|cob|cpy|pco|sqb|bteq|btq|ddl|prc|pks|pkb|txt)$", re.I)
+
+
 def _numbers(items):
     """Readiness and effort for a list of items, the same rules as the assessment."""
     n = len(items) or 1
@@ -1554,6 +1557,9 @@ def convert_project(files_json, options_json="{}"):
     its place in the folder tree; the chosen output, the parity checks, the report and the assessment are built
     over all files together, so dependencies between files are respected."""
     files = [f for f in json.loads(files_json or "[]") if isinstance(f, dict) and f.get("text") is not None]
+    if is_dbt(files):
+        return convert_dbt(files_json, options_json)
+    files = [f for f in files if _CODE_FILE.search(str(f.get("path") or "file.sql"))]
     opts = json.loads(options_json or "{}")
     opts.pop("limit", None)
     lang = opts.get("lang") or "en"
@@ -1600,6 +1606,399 @@ def convert_project(files_json, options_json="{}"):
                        "output": chosen["output"], "outputs": chosen["outputs"], "summary": summary,
                        "per_file": per_file, "files": out, "items": chosen["items"],
                        "batch_findings": chosen["batch_findings"], "counts": chosen["counts"]})
+
+# ---------------------------------------------------------------- dbt projects (models and macros with Jinja)
+# dbt SQL is a template, not SQL: the Jinja is masked before conversion and put back after it.
+#   {{ expr }}   -> __jinja_N__  (a name: works where a table, a column or a value goes, also inside quotes)
+#   {% tag %}    -> /* __jinja_N__ */  (a comment: sqlglot keeps comments where they were)
+#   {# note #}   -> /* __jinja_N__ */
+# After conversion every placeholder must come back exactly once and in the same order; if not, the file is
+# kept as it was and marked for a person. Nothing is guessed.
+
+_JINJA = re.compile(r"\{\{.*?\}\}|\{%.*?%\}|\{#.*?#\}", re.S)
+_PH = "__jinja_{}__"
+
+DBT_ADAPTERS = {
+    "athena": "athena", "presto": "trino", "trino": "trino", "spark": "spark", "databricks": "databricks",
+    "hive": "spark", "bigquery": "bigquery", "snowflake": "snowflake", "redshift": "redshift",
+    "postgres": "postgres", "mysql": "mysql", "tsql": "sqlserver", "oracle": "oracle", "duckdb": "duckdb",
+    "clickhouse": "clickhouse", "sqlite": "sqlite", "teradata": "teradata",
+}
+
+
+_LOOP = re.compile(r"\{%-?\s*(for|endfor)\b.*?%\}", re.S)
+
+
+def _loops(text):
+    """Spans of whole {% for %}...{% endfor %} blocks (outermost), nested ones included."""
+    spans, depth, start = [], 0, 0
+    for m in _LOOP.finditer(text):
+        if m.group(1) == "for":
+            if depth == 0:
+                start = m.start()
+            depth += 1
+        elif depth:
+            depth -= 1
+            if depth == 0:
+                spans.append((start, m.end()))
+    return spans
+
+
+def _mask(text):
+    """(masked, tags). A whole {% for %} loop becomes one name: the SQL it repeats is kept as written."""
+    tags, parts, i = [], [], 0
+    for a, b in _loops(text):
+        parts.append((text[i:a], False))
+        parts.append((text[a:b], True))
+        i = b
+    parts.append((text[i:], False))
+
+    def sub(m):
+        tags.append(m.group(0))
+        k = len(tags) - 1
+        return _PH.format(k) if m.group(0).startswith("{{") else f"/* {_PH.format(k)} */"
+    out = []
+    for chunk, loop in parts:
+        if loop:
+            tags.append(chunk)
+            out.append(_PH.format(len(tags) - 1))
+        else:
+            out.append(_JINJA.sub(sub, chunk))
+    return "".join(out), tags
+
+
+def _is_expr(tag):
+    return tag.startswith("{{") or bool(_LOOP.match(tag))
+
+
+def _unmask(text, tags):
+    """Back to Jinja. None when the template would change meaning: a control tag ({% if %}) went missing,
+    was doubled or moved past another one, or an expression ({{ }}) left the block it was in."""
+    ctrl = [k for k, t in enumerate(tags) if not _is_expr(t)]
+    # the block each placeholder sits in = how many control tags come before it in the input
+    seg = {}
+    n = 0
+    for k, t in enumerate(tags):
+        if _is_expr(t):
+            seg[k] = n
+        else:
+            n += 1
+    pos = {}
+    for k in range(len(tags)):
+        found = [m.start() for m in re.finditer(re.escape(_PH.format(k)) + r"(?!\d)", text, flags=re.I)]
+        if not found or (k in ctrl and len(found) != 1):
+            return None
+        pos[k] = found
+    cpos = [pos[k][0] for k in ctrl]
+    if cpos != sorted(cpos):
+        return None
+    for k, s0 in seg.items():
+        if any(sum(1 for c in cpos if c < p) != s0 for p in pos[k]):
+            return None
+    for k in reversed(range(len(tags))):
+        ph = re.escape(_PH.format(k))
+        if _is_expr(tags[k]):
+            # the name may come back quoted by the target ("__jinja_0__", `__jinja_0__`, [__jinja_0__])
+            text = re.sub(r'(["`\[])?' + ph + r'(?!\d)(["`\]])?', lambda m, t=tags[k]: t, text, flags=re.I)
+        else:
+            text = re.sub(r"/\*\s*" + ph + r"\s*\*/", lambda m, t=tags[k]: t, text, flags=re.I)
+    return text
+
+
+def _split_header(text):
+    """Leading Jinja (config, set, docs, comments) stays as written above the converted query."""
+    i, n = 0, len(text)
+    while True:
+        j = i
+        while j < n and text[j].isspace():
+            j += 1
+        if text.startswith("--", j):
+            e = text.find("\n", j)
+            i = n if e < 0 else e + 1
+            continue
+        m = _JINJA.match(text, j)
+        if not m:
+            return text[:j], text[j:]
+        i = m.end()
+        tag = m.group(0)
+        # {% set name %} ... {% endset %} is a block: its body is Jinja, not SQL
+        if re.match(r"\{%-?\s*set\s+\w+\s*-?%\}$", tag):
+            e = re.compile(r"\{%-?\s*endset\s*-?%\}").search(text, i)
+            if e:
+                i = e.end()
+
+
+def _strip_trailing_semicolon(sql):
+    return re.sub(r";\s*$", "", sql.rstrip())
+
+
+def _dbt_findings(items, tags):
+    out = []
+    for it in items:
+        for f in it["findings"]:
+            if "Not a CREATE VIEW" in f["en"]:
+                continue
+            g = dict(f)
+            for lang in ("en", "pt"):
+                g[lang] = _unmask(g[lang], tags) or re.sub(r"__jinja_\d+__", "{{ … }}", g[lang])
+            out.append(g)
+    return out
+
+
+def _dbt_model(path, text, opts):
+    """One model: {content, items, findings, status, kept}."""
+    name = re.sub(r"\W+", "_", path.rsplit("/", 1)[-1].rsplit(".", 1)[0]).strip("_") or "model"
+    if not re.match(r"[A-Za-z_]", name):
+        name = "m_" + name
+    header, body = _split_header(text)
+    masked, tags = _mask(body)
+    query = _strip_trailing_semicolon(masked)
+    keep = {"content": text, "items": [], "status": "manual", "kept": True, "name": name}
+    if not re.match(r"\s*(/\*.*?\*/\s*)*\s*(with|select|\()", query, flags=re.I | re.S):
+        # not a plain query (pure Jinja, or a statement dbt runs as is)
+        lead = "There is no SELECT to convert here" if query.strip(" \n\t;") else "Only Jinja here, nothing to convert"
+        keep["findings"] = [{"level": "info", "en": f"{lead}: kept as written.", "pt": "Nada em SQL para converter: mantido como está."}]
+        keep["status"] = "clean"
+        return keep
+    r = json.loads(convert(f"CREATE VIEW {name} AS\n{query}", json.dumps(dict(opts, output="sql", limit=0))))
+    items = [it for it in r["items"] if it["kind"] != "error"]
+    if len(r["items"]) != 1 or not items or not items[0].get("select_sql"):
+        err = (r["items"][0]["error"] if r["items"] and r["items"][0].get("error") else "") or "could not be read as one query"
+        keep["findings"] = [{"level": "error",
+                             "en": f"Kept as written: the Jinja here is too dynamic to convert safely ({_unmask(err, tags) or err}). Convert it by hand.",
+                             "pt": f"Mantido como está: o Jinja aqui é dinâmico demais para converter com segurança ({_unmask(err, tags) or err}). Converta à mão."}]
+        keep["items"] = r["items"]
+        return keep
+    it = items[0]
+    out = _unmask(it["select_sql"], tags)
+    if out is None:
+        keep["findings"] = [{"level": "error",
+                             "en": "Kept as written: after conversion the Jinja blocks would not sit where they were. Convert it by hand.",
+                             "pt": "Mantido como está: depois da conversão os blocos Jinja não ficariam onde estavam. Converta à mão."}]
+        keep["items"] = r["items"]
+        return keep
+    findings = _dbt_findings([it], tags)
+    if any(_LOOP.match(t) for t in tags):
+        findings.append({"level": "warning",
+                         "en": "The SQL inside {% for %} loops was kept as written: convert it by hand if it uses functions of the old database.",
+                         "pt": "O SQL dentro dos laços {% for %} foi mantido como está: converta à mão se ele usa funções do banco antigo."})
+    if any(t.startswith("{%") and not _LOOP.match(t) for t in tags):
+        findings.append({"level": "warning",
+                         "en": "Jinja blocks ({% if %}) kept around the converted SQL: confirm each one still wraps the same lines.",
+                         "pt": "Blocos Jinja ({% if %}) mantidos em volta do SQL convertido: confira se cada um ainda envolve as mesmas linhas."})
+    content = (header if header.endswith("\n") or not header else header + "\n") + out + "\n"
+    it = dict(it, findings=findings, name=name)
+    return {"content": content, "items": [it], "findings": findings, "kept": False, "name": name}
+
+
+_MACRO = re.compile(r"(\{%-?\s*macro\s+(\w+)\s*\(.*?\)\s*-?%\})(.*?)(\{%-?\s*endmacro\s*-?%\})", re.S)
+
+
+def _dbt_macro_body(body, opts):
+    """(new body or None, findings). SQL inside a macro: a whole query, or an expression."""
+    masked, tags = _mask(body)
+    core = masked.strip()
+    if not re.sub(r"/\*\s*__jinja_\d+__\s*\*/|__jinja_\d+__|[\s,;()]", "", core):
+        return None, []                       # Jinja only (return(), run_query, dispatch): nothing to do
+    whole = re.match(r"(/\*.*?\*/\s*)*(with|select)\b", core, flags=re.I | re.S)
+    sql = _strip_trailing_semicolon(core) if whole else f"SELECT\n{core}"
+    r = json.loads(convert(f"CREATE VIEW shiftproof_macro AS\n{sql}", json.dumps(dict(opts, output="sql", limit=0))))
+    if len(r["items"]) != 1 or r["items"][0]["kind"] == "error" or not r["items"][0].get("select_sql"):
+        return None, [{"level": "warning", "en": "Kept as written: this macro body is not SQL that can be read on its own. Check it by hand.",
+                       "pt": "Mantido como está: o corpo desta macro não é um SQL que dê para ler sozinho. Confira à mão."}]
+    out = r["items"][0]["select_sql"]
+    if not whole:
+        out = re.sub(r"^SELECT\s*", "", out, count=1)
+        out = "\n".join(l[2:] if l.startswith("  ") else l for l in out.split("\n"))
+    back = _unmask(out, tags)
+    if back is None:
+        return None, [{"level": "warning", "en": "Kept as written: the Jinja inside this macro would move. Check it by hand.",
+                       "pt": "Mantido como está: o Jinja dentro desta macro sairia do lugar. Confira à mão."}]
+    lead = re.match(r"\s*", body).group(0)
+    trail = body[len(body.rstrip()):]
+    pad = lead.rsplit("\n", 1)[-1]          # keep the macro's own indentation on every line
+    back = back.replace("\n", "\n" + pad)
+    return lead + back + trail, _dbt_findings(r["items"], tags)
+
+
+def _dbt_macros(text, opts, adapter, src_adapter):
+    """A macros file: each macro's SQL converted in place. Returns (content, findings, counts).
+    snowflake__x style macros belong to one database: they stay as they are, and when the new database has
+    no version yet, one is added, converted from the old database's version."""
+    findings, changed, added = [], 0, []
+    names = [m.group(2) for m in _MACRO.finditer(text)]
+    known = set(DBT_ADAPTERS.values())
+
+    def sub(m):
+        nonlocal changed
+        open_tag, name, body, close = m.groups()
+        if "adapter.dispatch" in body:
+            findings.append({"level": "info", "name": name,
+                             "en": f"`{name}` dispatches per database: check there is a `{adapter}__` or `default__` version.",
+                             "pt": f"`{name}` escolhe a versão por banco: confira se existe uma versão `{adapter}__` ou `default__`."})
+            return m.group(0)
+        mm = re.match(r"([a-z]+)__(\w+)$", name)
+        if mm and mm.group(1) in known:
+            base = mm.group(2)
+            if mm.group(1) == src_adapter and src_adapter != adapter and f"{adapter}__{base}" not in names:
+                new, fs = _dbt_macro_body(body, opts)
+                args = open_tag[open_tag.index("("):open_tag.rindex(")") + 1]
+                if new is not None:
+                    added.append(f"\n\n{{% macro {adapter}__{base}{args} %}}{new}{{% endmacro %}}")
+                    findings.append({"level": "warning", "name": f"{adapter}__{base}",
+                                     "en": f"Added `{adapter}__{base}`, converted from `{name}`: check it.",
+                                     "pt": f"Criada `{adapter}__{base}`, convertida de `{name}`: confira."})
+                    findings.extend(dict(f, name=f"{adapter}__{base}") for f in fs)
+                else:
+                    findings.append({"level": "warning", "name": name,
+                                     "en": f"`{name}` is the {src_adapter} version of `{base}`: write `{adapter}__{base}` by hand.",
+                                     "pt": f"`{name}` é a versão {src_adapter} de `{base}`: escreva `{adapter}__{base}` à mão."})
+            return m.group(0)          # a version for one database is only used there: left as it is
+        new, fs = _dbt_macro_body(body, opts)
+        for f in fs:
+            findings.append(dict(f, name=name))
+        if new is None or new == body:
+            return m.group(0)
+        changed += 1
+        return open_tag + new + close
+    out = _MACRO.sub(sub, text)
+    if added:
+        out = out.rstrip("\n") + "".join(added) + "\n"
+    return out, findings, {"macros": len(names) + len(added), "converted": changed + len(added)}
+
+
+def _profiles_example(adapter, project):
+    fields = {
+        "snowflake": "account: <account>\n      user: <user>\n      password: \"{{ env_var('SNOWFLAKE_PASSWORD') }}\"\n      role: <role>\n      warehouse: <warehouse>\n      database: <database>\n      schema: <schema>",
+        "databricks": "host: <workspace>.cloud.databricks.com\n      http_path: /sql/1.0/warehouses/<id>\n      token: \"{{ env_var('DATABRICKS_TOKEN') }}\"\n      catalog: <catalog>\n      schema: <schema>",
+        "bigquery": "method: oauth\n      project: <project>\n      dataset: <dataset>",
+        "athena": "region_name: <region>\n      s3_staging_dir: s3://<bucket>/<path>/\n      database: awsdatacatalog\n      schema: <schema>",
+        "redshift": "host: <host>\n      user: <user>\n      password: \"{{ env_var('REDSHIFT_PASSWORD') }}\"\n      port: 5439\n      dbname: <db>\n      schema: <schema>",
+        "postgres": "host: <host>\n      user: <user>\n      password: \"{{ env_var('PGPASSWORD') }}\"\n      port: 5432\n      dbname: <db>\n      schema: <schema>",
+        "duckdb": "path: <file>.duckdb",
+    }.get(adapter, "# see https://docs.getdbt.com/docs/core/connect-data-platform/about-core-connections")
+    return (f"# profiles.yml example for the new database (install: pip install dbt-{adapter}).\n"
+            f"# Keep secrets in environment variables, never in this file.\n"
+            f"{project}:\n  target: {adapter}\n  outputs:\n    {adapter}:\n      type: {adapter}\n      {fields}\n")
+
+
+def is_dbt(files):
+    return any(f["path"].rsplit("/", 1)[-1] == "dbt_project.yml" for f in files)
+
+
+def convert_dbt(files_json, options_json="{}"):
+    """A whole dbt project: models and macros converted with their Jinja kept, every other file copied.
+    Same result shape as convert_project, so the page shows it the same way."""
+    files = [f for f in json.loads(files_json or "[]") if isinstance(f, dict) and f.get("text") is not None]
+    opts = json.loads(options_json or "{}")
+    opts.pop("limit", None)
+    lang = opts.get("lang") or "en"
+    src, dst = opts.get("source") or "snowflake", opts.get("target") or "databricks"
+    if dst not in DIALECTS:
+        dst = "databricks"
+    adapter = DBT_ADAPTERS.get(dst, dst)
+    proj = next((f for f in files if f["path"].rsplit("/", 1)[-1] == "dbt_project.yml"), None)
+    root = proj["path"].rsplit("/", 1)[0] + "/" if proj and "/" in proj["path"] else ""
+    pname = (re.search(r"^name:\s*['\"]?([\w-]+)", proj["text"], re.M).group(1) if proj and re.search(r"^name:\s*['\"]?([\w-]+)", proj["text"], re.M) else "my_project")
+    out, per_file, models, all_items, batch = [], [], [], [], []
+    for f in sorted(files, key=lambda x: x["path"]):
+        path = str(f["path"]).lstrip("/").replace("\\", "/")
+        rel = path[len(root):] if root and path.startswith(root) else path
+        top = rel.split("/", 1)[0]
+        is_sql = rel.lower().endswith(".sql")
+        if is_sql and top in ("models", "snapshots", "analyses", "analysis", "tests"):
+            m = _dbt_model(rel, f["text"], dict(opts, source=src, target=dst))
+            fs = m.get("findings", [])
+            items = m["items"]
+            for it in items:
+                it["name"] = m["name"]
+            nums = _numbers(items) if items and not m["kept"] else {"statements": 1 if m["kept"] and m["status"] == "manual" else len(items),
+                                                                    "auto": 0, "review": 0, "manual": 1 if m["status"] == "manual" else 0,
+                                                                    "readiness": 0 if m["status"] == "manual" else 100,
+                                                                    "hours": EFFORT["error"] if m["status"] == "manual" else 0.0}
+            if m["kept"] and m["status"] == "clean":
+                nums = {"statements": 0, "auto": 0, "review": 0, "manual": 0, "readiness": 100, "hours": 0.0}
+            lv = {x["level"] for x in fs}
+            status = "error" if "error" in lv else "warning" if "warning" in lv else "fixed" if "fixed" in lv else "clean"
+            todo = [{"name": m["name"], "line": None, "level": x["level"], "en": x["en"], "pt": x["pt"]} for x in fs if x["level"] in ("error", "warning")]
+            counts = {k: sum(1 for x in fs if x["level"] == k) for k in ("error", "warning", "fixed", "info")}
+            per_file.append({"path": path, "kind": "model", "counts": counts, "status": status, "findings": todo, **nums})
+            out.append({"path": "converted/" + path, "content": m["content"]})
+            if not m["kept"] and top == "models":
+                models.append((m["name"], m["items"][0]))
+            if m["kept"] and m["status"] == "manual":
+                all_items.append({"name": m["name"], "kind": "error", "findings": [dict(x) for x in fs], "source": f["text"], "loc": f["text"].count("\n") + 1})
+            else:
+                all_items += [dict(it, findings=fs) for it in items]
+        elif is_sql and top == "macros":
+            content, fs, cnt = _dbt_macros(f["text"], dict(opts, source=src, target=dst), adapter, DBT_ADAPTERS.get(src, src))
+            lv = {x["level"] for x in fs}
+            status = "error" if "error" in lv else "warning" if "warning" in lv else "clean"
+            todo = [{"name": x.get("name", ""), "line": None, "level": x["level"], "en": x["en"], "pt": x["pt"]} for x in fs if x["level"] in ("error", "warning")]
+            review = sum(1 for x in fs if x["level"] == "warning")
+            counts = {k: sum(1 for x in fs if x["level"] == k) for k in ("error", "warning", "fixed", "info")}
+            per_file.append({"path": path, "kind": "macro", "counts": counts, "status": status, "findings": todo,
+                             "statements": cnt["macros"], "auto": cnt["macros"] - review, "review": review, "manual": 0,
+                             "readiness": round(100 * (cnt["macros"] - 0.5 * review) / cnt["macros"]) if cnt["macros"] else 100,
+                             "hours": round(review * EFFORT["warning"], 1)})
+            out.append({"path": "converted/" + path, "content": content})
+            batch += [dict(x, en=f"{path}: " + x["en"], pt=f"{path}: " + x["pt"]) for x in fs if x["level"] == "info"]
+        else:
+            out.append({"path": "converted/" + path, "content": f["text"]})   # yml, csv seeds, docs: copied
+    # parity checks: one per model, by the model's name (dbt builds it as a view or table with that name)
+    if models:
+        c = Ctx(PARSE_AS.get(src, "spark" if src == PYSPARK else src), dst)
+        if src == PYSPARK:
+            c.sname = "PySpark (Spark SQL)"
+        par_items = []
+        for name, it in models:
+            masked = re.sub(r"\{\{.*?\}\}|\{%.*?%\}|\{#.*?#\}", "x", it["select_sql"], flags=re.S)
+            par_items.append(dict(it, name=name, kind="view", select_sql=masked))
+        head = f"generated by Shiftproof {ENGINE_VERSION} (https://telpe.ai/shiftproof/) from {c.sname} to {c.dname} for the dbt project {pname}"
+        out.append({"path": "shiftproof_checks.sql", "content": parity_checks(par_items, [n for n, _ in models], c, head)})
+    out.append({"path": "shiftproof_profiles_example.yml", "content": _profiles_example(adapter, pname)})
+    summary_items = [it for it in all_items]
+    nums = _numbers(summary_items) if summary_items else {"statements": 0, "auto": 0, "review": 0, "manual": 0, "readiness": 100, "hours": 0.0}
+    nums["hours"] = round(sum(p["hours"] for p in per_file), 1)
+    counts = {k: sum(p["counts"].get(k, 0) for p in per_file) for k in ("error", "warning", "fixed", "info")}
+    report = _dbt_report(per_file, pname, src, dst, adapter, nums, lang)
+    out.append({"path": "shiftproof_report.md", "content": report})
+    order = {"error": 0, "procedure": 1, "warning": 2, "fixed": 3, "clean": 4}
+    per_file.sort(key=lambda x: (order.get(x["status"], 5), -x["hours"], x["path"]))
+    summary = dict(nums, files=len(per_file), counts=counts, models=sum(1 for p in per_file if p["kind"] == "model"),
+                   macros=sum(p["statements"] for p in per_file if p["kind"] == "macro"))
+    return json.dumps({"engine": ENGINE_VERSION, "source": src, "target": dst, "output": "dbt_project", "outputs": ["dbt_project"],
+                       "dbt": {"project": pname, "adapter": adapter}, "summary": summary, "per_file": per_file, "files": out,
+                       "items": all_items, "batch_findings": batch, "counts": counts})
+
+
+def _dbt_report(per_file, pname, src, dst, adapter, nums, lang):
+    pt = lang == "pt"
+    sname, dname = LEGACY.get(src) or DIALECTS.get(src, src), DIALECTS.get(dst, dst)
+    L = [f"# {'Migração do projeto dbt' if pt else 'dbt project migration'} `{pname}`: {sname} → {dname}", ""]
+    m = sum(1 for p in per_file if p["kind"] == "model")
+    mm = sum(p["statements"] for p in per_file if p["kind"] == "macro")
+    L.append((f"{m} modelos, {mm} macros. Pronto para migrar: {nums['readiness']}%. Revisão estimada: {nums['hours']} h."
+              if pt else f"{m} models, {mm} macros. Ready to migrate: {nums['readiness']}%. Estimated review: {nums['hours']} h."))
+    L += ["", "## " + ("Antes de rodar" if pt else "Before you run it"), "",
+          (f"1. Instale `dbt-{adapter}` e use o `shiftproof_profiles_example.yml` como base do seu `profiles.yml`." if pt
+           else f"1. Install `dbt-{adapter}` and start your `profiles.yml` from `shiftproof_profiles_example.yml`."),
+          ("2. Pacotes (`packages.yml`): confira se cada um suporta o banco novo e rode `dbt deps`." if pt
+           else "2. Packages (`packages.yml`): check each one supports the new database, then run `dbt deps`."),
+          ("3. `dbt build`, e depois `cli.py verify` com o `shiftproof_checks.sql` nos dois bancos." if pt
+           else "3. `dbt build`, then `cli.py verify` with `shiftproof_checks.sql` on both databases."), ""]
+    todo = [p for p in per_file if p["findings"]]
+    if todo:
+        L += ["## " + ("O que precisa de uma pessoa" if pt else "What needs a person"), ""]
+        for p in todo:
+            L.append(f"### `{p['path']}`")
+            for f in p["findings"]:
+                word = {"warning": ("check", "conferir"), "error": ("error", "erro")}[f["level"]][1 if pt else 0]
+                L.append(f"- **{word}**"
+                         f"{' `' + f['name'] + '`' if f.get('name') else ''}: {f['pt' if pt else 'en']}")
+            L.append("")
+    return "\n".join(L) + "\n"
+
 
 def meta():
     return json.dumps({"dialects": DIALECTS, "legacy": LEGACY, "outputs": OUTPUTS,
