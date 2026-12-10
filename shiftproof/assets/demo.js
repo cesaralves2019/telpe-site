@@ -46,7 +46,7 @@ function render() {
   $("#d-table").innerHTML = h + "</tbody></table>";
   const when = new Date(proof.generated).toLocaleString(lang === "pt" ? "pt-BR" : "en-GB", { dateStyle: "long", timeStyle: "short" });
   const rows = Object.values(proof.rows).reduce((a, b) => a + b, 0);
-  $("#d-meta").innerHTML = esc(t("d.meta", { w: when, s: proof.source.version, d: proof.target.version, r: rows.toLocaleString(), e: proof.engine })) +
+  $("#d-meta").innerHTML = esc(t("d.meta", { w: when, s: proof.source.version.split(" ").slice(0, 2).join(" "), d: proof.target.version, r: rows.toLocaleString(), e: proof.engine })) +
     (proof.run ? ` <a href="${esc(proof.run)}" target="_blank" rel="noopener">${esc(t("d.runLink"))}</a>` : "");
 }
 

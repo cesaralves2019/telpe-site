@@ -773,8 +773,10 @@ def _rewrite(tree, c, findings, flags):
                 continue
             l, r = d.this, d.expression
             ints = all(isinstance(x, exp.Literal) and not x.is_string and re.fullmatch(r"\d+", x.this) for x in (l, r))
-            real = any((isinstance(x, exp.Literal) and not x.is_string and not re.fullmatch(r"\d+", x.this))
-                       or (isinstance(x, exp.Cast) and x.to.is_type(*exp.DataType.REAL_TYPES)) for x in (l, r))
+            # a side that holds a decimal literal, a cast to a decimal type or an AVG is not an integer
+            real = any(any((isinstance(y, exp.Literal) and not y.is_string and not re.fullmatch(r"\d+", y.this))
+                           or (isinstance(y, exp.Cast) and y.to.is_type(*exp.DataType.REAL_TYPES)) or isinstance(y, exp.Avg)
+                           for y in x.walk()) for x in (l, r))
             if ints:
                 findings.append(c.f("int_div_literal", expr=_short(d, c.src)))
                 d.replace(exp.IntDiv(this=l.copy(), expression=r.copy()))
