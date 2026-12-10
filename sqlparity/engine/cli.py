@@ -4,6 +4,8 @@
     python sqlparity/engine/cli.py convert --from athena --to spark --output glue views/*.sql --out build/
     python sqlparity/engine/cli.py check   --from athena --to spark views/ --fail-on warning
     python sqlparity/engine/cli.py report  --from snowflake --to databricks models/ > report.md
+    python sqlparity/engine/cli.py assess  --from teradata --to snowflake bteq/ --csv inventory.csv
+    python sqlparity/engine/cli.py convert --from cobol --to oracle src/*.cbl --out migrated/
 
 Exit codes: 0 ok, 1 findings at or above --fail-on, 2 usage or input error.
 No limits here: the free 3-statement limit only applies to the web page.
@@ -22,8 +24,11 @@ import sqlparity  # noqa: E402
 LEVELS = ["info", "fixed", "warning", "error"]
 
 
+EXT = {sqlparity.PYSPARK: (".py",), "cobol": (".cbl", ".cob", ".cpy", ".pco", ".sqb", ".CBL", ".COB")}
+
+
 def _collect(paths, source):
-    ext = (".py",) if source == sqlparity.PYSPARK else (".sql",)
+    ext = EXT.get(source, (".sql", ".bteq", ".btq", ".ddl", ".prc", ".pks", ".pkb"))
     files = []
     for p in paths:
         if p == "-":
@@ -46,14 +51,15 @@ def _collect(paths, source):
     return files
 
 
-def _run(files, args, output=None):
-    if args.source == sqlparity.PYSPARK:
+def _run(files, args, output=None, filename=None):
+    if args.source in (sqlparity.PYSPARK, "cobol"):
         text = "\n\n".join(t for _, t in files)
     else:
         text = "\n\n".join(t.strip().rstrip(";") + ";" for _, t in files)
     opts = {"source": args.source, "target": args.target, "output": output or getattr(args, "output", None),
             "mode": getattr(args, "mode", "materialize"), "target_db": getattr(args, "target_db", ""),
-            "s3_path": getattr(args, "s3_path", "")}
+            "s3_path": getattr(args, "s3_path", ""), "lang": getattr(args, "lang", "en"),
+            "filename": filename or ""}
     return json.loads(sqlparity.convert(text, json.dumps(opts)))
 
 
@@ -65,7 +71,7 @@ def _worst(result):
 def main(argv=None):
     ap = argparse.ArgumentParser(prog="sqlparity", description="Move SQL between data engines and prove it returns the same answer.")
     sub = ap.add_subparsers(dest="cmd", required=True)
-    engines = sorted(sqlparity.DIALECTS) + [sqlparity.PYSPARK]
+    engines = sorted(sqlparity.DIALECTS) + [sqlparity.PYSPARK] + sorted(sqlparity.LEGACY)
 
     def common(p):
         p.add_argument("paths", nargs="+", help="files, folders or globs ('-' for stdin)")
@@ -90,6 +96,10 @@ def main(argv=None):
     p = sub.add_parser("report", help="print the report as Markdown")
     common(p)
 
+    p = sub.add_parser("assess", help="print the migration assessment (inventory, readiness, effort)")
+    common(p)
+    p.add_argument("--csv", default=None, help="also write the per-statement inventory as CSV")
+
     p = sub.add_parser("engines", help="list engines and outputs")
 
     args = ap.parse_args(argv)
@@ -97,9 +107,37 @@ def main(argv=None):
         for k, v in sqlparity.DIALECTS.items():
             print(f"{k:<11} {v:<17} outputs: {', '.join(sqlparity.outputs_for(k))}")
         print(f"{sqlparity.PYSPARK:<11} {'PySpark / Glue .py':<17} (source only)")
+        for k, v in sqlparity.LEGACY.items():
+            print(f"{k:<11} {v:<17} (source only)")
         return 0
 
     files = _collect(args.paths, args.source)
+
+    if args.cmd == "assess":
+        r = _run(files, args, output="assessment")
+        print(r["files"][0]["content"])
+        if args.csv:
+            with open(args.csv, "w", encoding="utf-8") as fh:
+                fh.write(r["files"][1]["content"])
+        return 0
+
+    if args.cmd == "convert" and args.source == "cobol":
+        # one program at a time: the converted SQL goes back into each file
+        os.makedirs(args.out, exist_ok=True)
+        worst = 0
+        for path, text in files:
+            r = _run([(path, text)], args, output="cobol", filename=os.path.basename(path) if path != "<stdin>" else "program.cbl")
+            for f in r["files"]:
+                dest = os.path.join(args.out, f["path"])
+                with open(dest, "w", encoding="utf-8") as fh:
+                    fh.write(f["content"])
+                print(dest)
+            rep = os.path.join(args.out, os.path.splitext(r["files"][0]["path"] if r["files"] else "program")[0] + "_report.md")
+            with open(rep, "w", encoding="utf-8") as fh:
+                fh.write(sqlparity.report_markdown(r, args.lang))
+            print(rep)
+            worst = max(worst, 0 if r["files"] else 2)
+        return worst
 
     if args.cmd == "convert":
         r = _run(files, args)

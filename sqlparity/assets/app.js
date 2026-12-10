@@ -1,6 +1,6 @@
 // SQLParity converter page.
 const FREE_LIMIT = 3;
-const BUILD = "20261210b";
+const BUILD = "20261210c";
 const $ = (s) => document.querySelector(s);
 const t = (k, v) => window.SP.t(k, v);
 
@@ -8,19 +8,22 @@ const DIALECTS = {
   athena: "Amazon Athena", presto: "Presto", trino: "Trino", spark: "Spark SQL", databricks: "Databricks",
   hive: "Hive", bigquery: "BigQuery", snowflake: "Snowflake", redshift: "Amazon Redshift", postgres: "PostgreSQL",
   mysql: "MySQL", tsql: "SQL Server", oracle: "Oracle", duckdb: "DuckDB", clickhouse: "ClickHouse", sqlite: "SQLite",
+  teradata: "Teradata",
 };
-const SOURCES = { pyspark: "PySpark / AWS Glue job (.py)", ...DIALECTS };
+const SOURCES = { pyspark: "PySpark / AWS Glue job (.py)", ...DIALECTS, db2: "IBM Db2", cobol: "COBOL + embedded SQL (Db2)" };
 const SPARKISH = new Set(["spark", "databricks", "hive"]);
-function outputsFor(target) {
+function outputsFor(target, source) {
+  if (source === "cobol") return ["cobol", "sql", "assessment", "parity"];
   let out = ["sql", "dbt"];
   if (SPARKISH.has(target)) out = (target === "hive" ? ["glue", "pyspark"] : ["glue", "pyspark", "databricks"]).concat(out);
   if (target === "athena") out = ["athena_deploy"].concat(out);
-  return out.concat(["parity"]);
+  return out.concat(["parity", "assessment"]);
 }
 const PRESETS = [
   ["athena", "spark", "glue"], ["spark", "athena", "athena_deploy"], ["pyspark", "athena", "sql"],
   ["snowflake", "databricks", "databricks"], ["bigquery", "snowflake", "dbt"], ["redshift", "postgres", "sql"],
-  ["tsql", "databricks", "sql"], ["spark", "spark", "glue"], ["mysql", "postgres", "parity"], ["oracle", "postgres", "sql"],
+  ["cobol", "oracle", "cobol"], ["teradata", "snowflake", "assessment"], ["db2", "postgres", "sql"],
+  ["oracle", "postgres", "assessment"], ["tsql", "databricks", "sql"], ["mysql", "postgres", "parity"],
 ];
 
 const SAMPLES = {
@@ -138,6 +141,77 @@ FROM dbo.customers c
 WHERE c.created_at > DATEADD(day, -30, GETDATE())
 ORDER BY c.created_at DESC;
 `,
+  teradata: `-- Example: a Teradata BTEQ script
+.LOGON tdprod/etl_user,;
+CREATE VIEW risk.recent_tx AS
+SEL t.acct_id, t.amount, t.tx_date,
+    ZEROIFNULL(t.fee) AS fee
+FROM risk.transactions t
+WHERE t.tx_date > CURRENT_DATE - 30
+QUALIFY ROW_NUMBER() OVER (PARTITION BY t.acct_id ORDER BY t.tx_date DESC) <= 5;
+.IF ERRORCODE <> 0 THEN .QUIT 8;
+COLLECT STATISTICS ON risk.transactions COLUMN (acct_id);
+.QUIT 0;
+`,
+  db2: `-- Example: IBM Db2 views and queries
+CREATE VIEW LOANS.OVERDUE AS
+SELECT L.LOAN_ID, VALUE(L.PAID, 0) AS PAID,
+       DECIMAL(L.BALANCE * 1.05, 15, 2) AS WITH_FEE,
+       CURRENT DATE - 90 DAYS AS CUTOFF
+  FROM LOANS.LOAN L
+ WHERE L.DUE_DATE < CURRENT DATE - 90 DAYS;
+
+SELECT CURRENT TIMESTAMP FROM SYSIBM.SYSDUMMY1;
+
+SELECT LOAN_ID FROM LOANS.OVERDUE FETCH FIRST 10 ROWS ONLY WITH UR;
+`,
+  cobol: `000100 IDENTIFICATION DIVISION.
+000200 PROGRAM-ID. ACCTRPT.
+000300 DATA DIVISION.
+000400 WORKING-STORAGE SECTION.
+000500     EXEC SQL INCLUDE SQLCA END-EXEC.
+000600 01  WS-ACCT-ID          PIC X(10).
+000700 01  WS-BALANCE          PIC S9(13)V99 COMP-3.
+000800 01  WS-BRANCH           PIC X(4).
+000900 PROCEDURE DIVISION.
+001000*    ACCOUNTS OPENED IN THE LAST 30 DAYS
+001100     EXEC SQL
+001200         DECLARE C-ACCT CURSOR WITH HOLD FOR
+001300         SELECT ACCT_ID, VALUE(BALANCE, 0), CHAR(OPEN_DATE)
+001400           FROM BANK.ACCOUNTS
+001500          WHERE BRANCH_ID = :WS-BRANCH
+001600            AND OPEN_DATE > CURRENT DATE - 30 DAYS
+001700          FOR READ ONLY
+001800     END-EXEC.
+001900     EXEC SQL OPEN C-ACCT END-EXEC.
+002000     EXEC SQL
+002100         SELECT DECIMAL(SUM(BALANCE), 15, 2)
+002200           INTO :WS-BALANCE
+002300           FROM BANK.ACCOUNTS
+002400          WHERE BRANCH_ID = :WS-BRANCH
+002500          WITH UR
+002600     END-EXEC.
+002700     IF SQLCODE = 100
+002800        DISPLAY 'NO ROWS'.
+002900     EXEC SQL CLOSE C-ACCT END-EXEC.
+003000     STOP RUN.
+`,
+  oracle: `-- Example: Oracle, a view and a stored procedure
+CREATE OR REPLACE VIEW hr.staff AS
+SELECT employee_id, NVL(commission_pct, 0) AS commission,
+       DECODE(status, 'A', 'active', 'inactive') AS status_label
+FROM hr.employees;
+
+CREATE OR REPLACE PROCEDURE hr.raise_salary(p_id NUMBER, p_pct NUMBER) IS
+  v_salary NUMBER;
+BEGIN
+  SELECT salary INTO v_salary FROM hr.employees WHERE employee_id = p_id;
+  IF v_salary IS NOT NULL THEN
+    UPDATE hr.employees SET salary = salary * (1 + p_pct / 100) WHERE employee_id = p_id;
+  END IF;
+END;
+/
+`,
   generic: `-- Example
 CREATE VIEW analytics.customer_totals AS
 SELECT
@@ -173,7 +247,7 @@ function call(msg) {
 }
 
 // ------------------------------------------------------------------ state
-let last = null, lastMd = null;
+let last = null, lastMd = null, lastFile = null;
 let tab = "report";
 
 function status(text, err) { const s = $("#status"); s.textContent = text; s.classList.toggle("err", !!err); }
@@ -183,7 +257,7 @@ function rich(s) { return esc(s).replace(/`([^`]+)`/g, "<code>$1</code>"); }
 
 function fillOutputs() {
   const target = $("#to").value, sel = $("#output"), prev = sel.value || localStorage.getItem("sp.output");
-  const outs = outputsFor(target);
+  const outs = outputsFor(target, $("#from").value);
   sel.innerHTML = outs.map((o) => `<option value="${o}">${esc(t("out." + o))}</option>`).join("");
   sel.value = outs.includes(prev) ? prev : outs[0];
   syncJobOpts();
@@ -194,7 +268,8 @@ function syncJobOpts() {
 }
 function options() {
   return { source: $("#from").value, target: $("#to").value, output: $("#output").value,
-           mode: $("#mode").value, target_db: $("#db").value, s3_path: $("#s3").value, limit: FREE_LIMIT };
+           mode: $("#mode").value, target_db: $("#db").value, s3_path: $("#s3").value, limit: FREE_LIMIT,
+           lang: window.SP.lang, filename: lastFile || "program.cbl" };
 }
 function remember() {
   localStorage.setItem("sp.from", $("#from").value);
@@ -249,7 +324,7 @@ function render() {
     }
   } else if (tab === "sql") {
     last.items.forEach((it, i) => {
-      if (it.kind === "error") return;
+      if (["error", "procedure", "command"].includes(it.kind)) return;
       html += `<div class="out-head"><b>${esc(it.name)}</b><button class="btn ghost small" data-copy="sql:${i}">${esc(t("app.copy"))}</button></div><pre class="out">${esc(it.target_sql)};</pre>`;
     });
   } else {
@@ -300,7 +375,7 @@ function downloadFiles() {
 async function aiReview() {
   const outEl = $("#ai-out");
   const live = last ? last.items.filter((i) => i.kind !== "error") : [];
-  const script = $("#from").value === "pyspark" ? $("#sql").value : "";
+  const script = ["pyspark", "cobol"].includes($("#from").value) ? $("#sql").value : "";
   if (!live.length && !script.trim()) { outEl.textContent = t("ai.need"); outEl.classList.add("on"); return; }
   const key = $("#ai-key").value.trim();
   if (!key) { outEl.textContent = t("ai.needKey"); outEl.classList.add("on"); $("#ai-key").focus(); return; }
@@ -331,7 +406,8 @@ function fillSelects() {
   $("#from").value = SOURCES[from] ? from : "athena";
   $("#to").value = DIALECTS[to] ? to : "spark";
   fillOutputs();
-  $("#presets").innerHTML = PRESETS.map(([f, to2, o], i) => `<button class="preset" data-i="${i}">${esc(f === "pyspark" ? "Glue / PySpark .py" : SOURCES[f])} → ${esc(to2 === "spark" && o === "glue" ? "AWS Glue" : DIALECTS[to2])}</button>`).join("");
+  const label = (f) => f === "pyspark" ? "Glue / PySpark .py" : f === "cobol" ? "COBOL" : SOURCES[f];
+  $("#presets").innerHTML = PRESETS.map(([f, to2, o], i) => `<button class="preset" data-i="${i}">${esc(label(f))} → ${esc(to2 === "spark" && o === "glue" ? "AWS Glue" : DIALECTS[to2])}${o === "assessment" ? " · " + esc(t("out.assessment")) : ""}</button>`).join("");
 }
 function applyPreset(i) {
   const [f, to, o] = PRESETS[i];
@@ -355,21 +431,24 @@ document.addEventListener("DOMContentLoaded", () => {
   $("#clear").addEventListener("click", () => { $("#sql").value = ""; localStorage.removeItem("sp.sql"); last = null; render(); $("#sql").focus(); });
   $("#swap").addEventListener("click", () => {
     const f = $("#from").value, to = $("#to").value;
-    const converted = last ? last.items.filter((i) => i.kind !== "error").map((i) => i.target_sql + ";").join("\n\n") : "";
-    $("#from").value = to; $("#to").value = f === "pyspark" ? "spark" : f;
+    const converted = last ? last.items.filter((i) => !["error", "procedure", "command"].includes(i.kind)).map((i) => i.target_sql + ";").join("\n\n") : "";
+    $("#from").value = to; $("#to").value = f === "pyspark" ? "spark" : (f === "db2" || f === "cobol") ? "postgres" : f;
     fillOutputs();
     if (converted) $("#sql").value = converted;
     run();
   });
-  $("#from").addEventListener("change", () => { const cur = $("#sql").value; if (!cur.trim() || Object.values(SAMPLES).includes(cur)) $("#sql").value = sampleFor($("#from").value); run(); });
+  $("#from").addEventListener("change", () => { fillOutputs(); const cur = $("#sql").value; if (!cur.trim() || Object.values(SAMPLES).includes(cur)) $("#sql").value = sampleFor($("#from").value); run(); });
   $("#to").addEventListener("change", () => { fillOutputs(); run(); });
   $("#output").addEventListener("change", () => { syncJobOpts(); tab = "files"; run(); });
   $("#presets").addEventListener("click", (e) => { const b = e.target.closest(".preset"); if (b) applyPreset(+b.dataset.i); });
   $("#files").addEventListener("change", async (e) => {
     const files = [...e.target.files];
     if (files.some((f) => /\.py$/i.test(f.name))) { $("#from").value = "pyspark"; fillOutputs(); }
-    const py = $("#from").value === "pyspark";
-    const texts = await Promise.all(files.map((f) => f.text().then((x) => py ? `# file: ${f.name}\n${x}` : `-- file: ${f.name}\n${x.trim().replace(/;\s*$/, "")};`)));
+    if (files.some((f) => /\.(cbl|cob|cpy|pco|sqb)$/i.test(f.name))) { $("#from").value = "cobol"; fillOutputs(); }
+    if (files.some((f) => /\.(bteq|btq)$/i.test(f.name))) { $("#from").value = "teradata"; fillOutputs(); }
+    const py = $("#from").value === "pyspark", cob = $("#from").value === "cobol";
+    lastFile = files.length ? files[0].name : null;
+    const texts = await Promise.all(files.map((f) => f.text().then((x) => cob ? x : py ? `# file: ${f.name}\n${x}` : `-- file: ${f.name}\n${x.trim().replace(/;\s*$/, "")};`)));
     $("#sql").value = texts.join("\n\n"); e.target.value = ""; run();
   });
   document.querySelectorAll(".tabs button").forEach((b) => b.addEventListener("click", () => { tab = b.dataset.tab; render(); }));

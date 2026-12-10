@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import ast
 import json
+import logging
 import re
 
 import sqlglot
@@ -24,20 +25,26 @@ from sqlglot.errors import ErrorLevel, ParseError, TokenError
 from sqlglot.tokens import Tokenizer, TokenType
 
 ENGINE_VERSION = "1.0.0"
+logging.getLogger("sqlglot").setLevel(logging.ERROR)  # unsupported syntax is reported as findings instead
 
 DIALECTS = {
     "athena": "Amazon Athena", "presto": "Presto", "trino": "Trino", "spark": "Spark SQL",
     "databricks": "Databricks", "hive": "Hive", "bigquery": "BigQuery", "snowflake": "Snowflake",
     "redshift": "Amazon Redshift", "postgres": "PostgreSQL", "mysql": "MySQL", "tsql": "SQL Server",
     "oracle": "Oracle", "duckdb": "DuckDB", "clickhouse": "ClickHouse", "sqlite": "SQLite",
+    "teradata": "Teradata",
 }
 PYSPARK = "pyspark"  # source only: a PySpark / AWS Glue job script; its SQL is Spark SQL
+# Legacy sources (source only). sqlglot has no Db2 dialect: Db2 SQL is normalised by _db2_normalize
+# and then read as PostgreSQL, whose rules are the closest (typed division, FETCH FIRST, ||).
+LEGACY = {"db2": "IBM Db2", "cobol": "COBOL + embedded SQL (Db2)"}
+PARSE_AS = {"db2": "postgres", "cobol": "postgres"}
 
 FAMILY = {"athena": "presto", "presto": "presto", "trino": "presto",
           "spark": "spark", "databricks": "spark", "hive": "spark"}
 # A value that cannot be converted fails the query here (others give NULL by default).
 STRICT_CAST = {"athena", "presto", "trino", "postgres", "redshift", "bigquery", "snowflake", "duckdb",
-               "tsql", "oracle", "clickhouse"}
+               "tsql", "oracle", "clickhouse", "teradata"}
 
 OUTPUTS = {
     "sql": "SQL script",
@@ -47,16 +54,20 @@ OUTPUTS = {
     "databricks": "Databricks notebook",
     "athena_deploy": "Athena deploy script",
     "parity": "Parity checks",
+    "assessment": "Migration assessment",
+    "cobol": "COBOL program with converted SQL",
 }
 
 
-def outputs_for(target):
+def outputs_for(target, source=None):
+    if source == "cobol":
+        return ["cobol", "sql", "assessment", "parity"]
     out = ["sql", "dbt"]
     if FAMILY.get(target) == "spark":
         out = ["glue", "pyspark", "databricks"] + out if target != "hive" else ["glue", "pyspark"] + out
     if target == "athena":
         out = ["athena_deploy"] + out
-    return out + ["parity"]
+    return out + ["parity", "assessment"]
 
 
 def fam(d):
@@ -134,6 +145,37 @@ URL_PART = {"url_extract_host": "HOST", "url_extract_path": "PATH", "url_extract
 
 T = {
     # code: (level, english, portuguese). {src} and {dst} are engine names.
+    "procedural": ("error", "Procedural code ({what}, {lines} lines): rules do not convert procedure bodies. It is kept as it was; rewrite it for {dst} or use the AI review, which converts procedures too.",
+                   "Código procedural ({what}, {lines} linhas): as regras não convertem o corpo de procedures. Ficou como estava; reescreva para {dst} ou use a revisão com IA, que também converte procedures."),
+    "not_portable": ("warning", "{src}-only statement kept as it is: {what}. {dst} will not run it; remove it or find the {dst} equivalent.",
+                     "Comando que só existe no {src}, mantido como está: {what}. O {dst} não roda isso; tire ou ache o equivalente no {dst}."),
+    "bteq": ("info", "BTEQ commands ignored (they are not SQL): {cmds}. Error handling such as .IF ERRORCODE has to move to your scheduler or job.",
+             "Comandos BTEQ ignorados (não são SQL): {cmds}. O tratamento de erro como .IF ERRORCODE precisa ir para o agendador ou para o job."),
+    "td_date_int": ("warning", "Date ± number {expr}: Teradata adds days. Check that {dst} does the same; some engines need DATEADD or INTERVAL.",
+                    "Data ± número {expr}: o Teradata soma dias. Confira se o {dst} faz o mesmo; alguns motores precisam de DATEADD ou INTERVAL."),
+    "db2_isolation": ("warning", "Isolation clause WITH {lvl} removed: {dst} uses its own isolation. WITH UR read uncommitted rows in Db2; results can differ under load.",
+                      "Cláusula de isolamento WITH {lvl} removida: o {dst} usa o próprio isolamento. WITH UR lia linhas não confirmadas no Db2; o resultado pode mudar com carga."),
+    "db2_dummy": ("fixed", "FROM SYSIBM.SYSDUMMY1 removed: a SELECT without FROM does the same here.",
+                  "FROM SYSIBM.SYSDUMMY1 removido: aqui um SELECT sem FROM faz o mesmo."),
+    "db2_duration": ("fixed", "Db2 labeled duration ({expr}) rewritten as an INTERVAL.",
+                     "Duração rotulada do Db2 ({expr}) reescrita como INTERVAL."),
+    "db2_cast_fn": ("fixed", "Db2 cast function {name}(...) rewritten as CAST.", "Função de conversão do Db2 {name}(...) reescrita como CAST."),
+    "db2_decimal": ("warning", "DECIMAL({expr}) rewritten as CAST: Db2 truncates the extra decimal places, a CAST on {dst} may round them. Use TRUNC/FLOOR first if the cents matter.",
+                    "DECIMAL({expr}) reescrito como CAST: o Db2 corta as casas decimais a mais, um CAST no {dst} pode arredondar. Use TRUNC/FLOOR antes se os centavos importam."),
+    "db2_char": ("warning", "CHAR({expr}) rewritten as CAST to text: Db2 formats dates as ISO (YYYY-MM-DD) and pads decimals; {dst} may use another text format.",
+                 "CHAR({expr}) reescrito como CAST para texto: o Db2 formata datas como ISO (AAAA-MM-DD) e completa decimais; o {dst} pode usar outro formato."),
+    "db2_days": ("warning", "DAYS() counts days since year 1 in Db2 and has no direct equivalent; DAYS(a) - DAYS(b) is a date difference in days (DATEDIFF).",
+                 "DAYS() conta dias desde o ano 1 no Db2 e não tem equivalente direto; DAYS(a) - DAYS(b) é uma diferença de datas em dias (DATEDIFF)."),
+    "cobol_host_vars": ("info", "Host variables kept as they are: {vars}.", "Variáveis de host mantidas como estão: {vars}."),
+    "cobol_into": ("info", "SELECT ... INTO {vars}: converted without INTO and put back in the program. Db2 returns SQLCODE -811 when more than one row comes back; check what {dst} does.",
+                   "SELECT ... INTO {vars}: convertido sem o INTO e recolocado no programa. O Db2 devolve SQLCODE -811 quando volta mais de uma linha; confira o que o {dst} faz."),
+    "cobol_cursor_clause": ("info", "Cursor clause kept: {clause}.", "Cláusula do cursor mantida: {clause}."),
+    "cobol_blocks": ("info", "{n} EXEC SQL block(s) found: {sql} converted, {ctl} control statement(s) kept as they are ({kinds}).",
+                     "{n} bloco(s) EXEC SQL encontrados: {sql} convertidos, {ctl} comando(s) de controle mantidos ({kinds})."),
+    "cobol_sqlcode": ("warning", "The program tests SQLCODE {codes}. Error codes differ outside Db2{extra}: review each test.",
+                      "O programa testa SQLCODE {codes}. Os códigos de erro mudam fora do Db2{extra_pt}: revise cada teste."),
+    "cobol_precompiler": ("info", "Embedded SQL needs a precompiler for {dst}: {how}", "O SQL embutido precisa de um pré-compilador para {dst}: {how_pt}"),
+    "cobol_none": ("error", "No EXEC SQL ... END-EXEC blocks found in this program.", "Nenhum bloco EXEC SQL ... END-EXEC encontrado neste programa."),
     "parse_error": ("error", "Could not read this statement as {src} SQL: {detail}",
                     "Não foi possível ler este comando como SQL de {src}: {detail}"),
     "int_div_literal": ("fixed", "Integer division {expr}: {src} truncates it, {dst} would not. Rewritten to keep the integer result.",
@@ -211,10 +253,13 @@ T = {
 
 class Ctx:
     def __init__(self, src, dst):
+        self.origin = src  # what the user picked (db2 / cobol stay visible here)
+        src = PARSE_AS.get(src, src)
         self.src, self.dst = src, dst
-        self.sname, self.dname = DIALECTS.get(src, src), DIALECTS.get(dst, dst)
+        self.sname, self.dname = LEGACY.get(self.origin) or DIALECTS.get(src, src), DIALECTS.get(dst, dst)
         self.S, self.D = Dialect.get_or_raise(src), Dialect.get_or_raise(dst)
-        self.cross = fam(src) != fam(dst)
+        self.cross = self.origin in LEGACY or fam(src) != fam(dst)
+        self.legacy = self.origin in LEGACY
 
     def f(self, code, **kw):
         level, en, pt = T[code]
@@ -233,11 +278,32 @@ def _short(node, dialect, limit=60):
 
 # ---------------------------------------------------------------- splitting
 
+PROC_START = re.compile(r"^\s*(CREATE\s+(OR\s+(REPLACE|ALTER)\s+)?(EDITIONABLE\s+|NONEDITIONABLE\s+)?"
+                        r"(PROCEDURE|PROC|FUNCTION|TRIGGER|PACKAGE(\s+BODY)?|MACRO|TYPE\s+BODY)\b|BEGIN\b|DECLARE\b(?!\s+\w+\s+CURSOR))", re.I)
+_OPEN = re.compile(r"\b(BEGIN|CASE)\b", re.I)
+_CLOSE = re.compile(r"\bEND\b(?!\s*(IF|LOOP|WHILE|REPEAT|FOR|CASE)\b)", re.I)
+_SEP_LINE = re.compile(r"^[ \t]*(GO|/)[ \t]*$", re.I | re.M)
+
+
+def _strip_comments(t):
+    return re.sub(r"--[^\n]*|/\*.*?\*/|'(?:[^']|'')*'", " ", t, flags=re.S)
+
+
 def split_statements(text, dialect):
     """Split on top-level semicolons with sqlglot's tokenizer, so semicolons inside strings and
-    comments are safe. Returns a list of (start_line, statement_text)."""
+    comments are safe. Lines with only GO (SQL Server) or / (Oracle) also end a statement, and a
+    procedure, function, trigger or anonymous block is kept whole: its inner semicolons do not split
+    it. Returns a list of (start_line, statement_text)."""
+    seps = set()
+
+    def sep(m):
+        seps.add(m.start())
+        return ";" + " " * (len(m.group(0)) - 1)
+    text = _SEP_LINE.sub(sep, text)
+    # PostgreSQL / Snowflake dollar-quoted bodies: hide their semicolons from the splitter
+    masked = re.sub(r"(\$\w*\$)(.*?)\1", lambda m: m.group(1) + m.group(2).replace(";", " ") + m.group(1), text, flags=re.S)
     try:
-        tokens = Tokenizer(dialect=dialect).tokenize(text)
+        tokens = Tokenizer(dialect=dialect).tokenize(masked)
     except TokenError:
         return [(1, text.strip())] if text.strip() else []
     out, start = [], 0
@@ -246,13 +312,270 @@ def split_statements(text, dialect):
             out.append((start, tok.start))
             start = tok.end + 1
     out.append((start, len(text)))
+    # Glue procedural blocks back together. A block goes on while BEGIN/END are open, through an
+    # Oracle declaration section (IS/AS before BEGIN), or, on SQL Server, until the next GO line.
+    merged, i = [], 0
+    while i < len(out):
+        a, b = out[i]
+        chunk = text[a:b]
+        if PROC_START.match(_strip_comments(chunk).lstrip()):
+            j = i
+            later_sep = any(p >= b for p in seps)
+            while j + 1 < len(out) and out[j][1] not in seps:
+                body = _strip_comments(text[a:out[j][1]])
+                seen_begin = bool(re.search(r"\bBEGIN\b", body, re.I))
+                depth = len(_OPEN.findall(body)) - len(_CLOSE.findall(body))
+                if seen_begin and depth > 0:
+                    pass
+                elif not seen_begin and dialect == "oracle" and re.search(r"\b(IS|AS)\b", body, re.I) and "$$" not in chunk:
+                    pass
+                elif dialect == "tsql" and later_sep and not (seen_begin and depth <= 0):
+                    pass
+                else:
+                    break
+                j += 1
+            b = out[j][1]
+            i = j + 1
+        else:
+            i += 1
+        merged.append((a, b))
     result = []
-    for a, b in out:
+    for a, b in merged:
         chunk = text[a:b]
         if chunk.strip() and re.search(r"\w", re.sub(r"--[^\n]*|/\*.*?\*/", "", chunk, flags=re.S)):
             lead = len(chunk) - len(chunk.lstrip())
             result.append((text.count("\n", 0, a + lead) + 1, chunk.strip()))
     return result
+
+
+# ---------------------------------------------------------------- legacy: Teradata BTEQ, Db2, COBOL
+
+BTEQ_LINE = re.compile(r"^[ \t]*\.(\w+)[^\n]*$", re.M)
+
+
+def strip_bteq(text):
+    """BTEQ scripts mix dot commands (.LOGON, .IF ERRORCODE, .QUIT) with SQL. Blank them out,
+    keeping line numbers, and report which ones were there."""
+    cmds = {}
+
+    def blank(m):
+        cmds[m.group(1).upper()] = cmds.get(m.group(1).upper(), 0) + 1
+        return ""
+    return BTEQ_LINE.sub(blank, text), cmds
+
+
+_DB2_DUR = re.compile(r"([+-])\s*(\d+)\s+(YEARS?|MONTHS?|DAYS?|HOURS?|MINUTES?|SECONDS?)\b", re.I)
+
+
+def _db2_normalize(sql):
+    """Db2 syntax that sqlglot does not read, rewritten to standard SQL. Returns (sql, notes)."""
+    notes = []
+    sql = re.sub(r"\bCURRENT\s+(DATE|TIMESTAMP|TIME)\b", lambda m: "CURRENT_" + m.group(1).upper(), sql, flags=re.I)
+    sql = re.sub(r"\bCURRENT\s+(SCHEMA|SQLID|USER)\b", "CURRENT_USER", sql, flags=re.I)
+    m = re.search(r"\bWITH\s+(UR|CS|RS|RR)\s*$", sql, re.I)
+    if m:
+        notes.append(("db2_isolation", {"lvl": m.group(1).upper()}))
+        sql = sql[:m.start()].rstrip()
+    if re.search(r"\bFROM\s+SYSIBM\.SYSDUMMY1\b", sql, re.I):
+        notes.append(("db2_dummy", {}))
+        sql = re.sub(r"\s*\bFROM\s+SYSIBM\.SYSDUMMY1\b", "", sql, flags=re.I)
+    for m in list(_DB2_DUR.finditer(sql)):
+        notes.append(("db2_duration", {"expr": m.group(0).strip()}))
+    sql = _DB2_DUR.sub(lambda m: f"{m.group(1)} INTERVAL '{m.group(2)}' {m.group(3).upper().rstrip('S')}", sql)
+    sql = re.sub(r"\bVALUE\s*\(", "COALESCE(", sql, flags=re.I)
+    sql = re.sub(r"\bOPTIMIZE\s+FOR\s+\d+\s+ROWS?\b", "", sql, flags=re.I)
+    return sql, notes
+
+
+DB2_CASTS = {"decimal": "DECIMAL", "dec": "DECIMAL", "integer": "INT", "int": "INT", "smallint": "SMALLINT",
+             "bigint": "BIGINT", "double": "DOUBLE", "char": "CHAR", "varchar": "VARCHAR", "digits": "VARCHAR"}
+
+_HOSTVAR = re.compile(r"(?<![\w:]):([A-Za-z][\w-]*(?:\.[A-Za-z][\w-]*)*)(\s*(?:INDICATOR\s*)?:[A-Za-z][\w-]*)?")
+_EXEC = re.compile(r"\bEXEC\s+SQL\b(.*?)\bEND-EXEC\b", re.I | re.S)
+CONTROL = re.compile(r"^\s*(INCLUDE|BEGIN\s+DECLARE|END\s+DECLARE|WHENEVER|OPEN|CLOSE|FETCH|COMMIT|ROLLBACK|CONNECT|"
+                     r"DISCONNECT|SET\s+CONNECTION|PREPARE|EXECUTE|DESCRIBE|SAVEPOINT|RELEASE|LOCK|CALL|GET\s+DIAGNOSTICS)\b", re.I)
+
+
+def _cobol_lines(code):
+    """(line_no, text) for COBOL code lines. Fixed format (sequence area in columns 1-6, indicator in
+    column 7) is detected and comment lines are dropped; free format is read as it is."""
+    lines = code.split("\n")
+    body = [l for l in lines if l.strip()]
+    fixed = body and sum(1 for l in body if len(l) > 6 and re.fullmatch(r"[\d ]{6}", l[:6])) >= 0.6 * len(body)
+    out = []
+    for n, l in enumerate(lines, 1):
+        if fixed:
+            if len(l) > 6 and l[6] in "*/":
+                out.append((n, ""))
+                continue
+            out.append((n, l[7:72] if len(l) > 7 else ""))
+        else:
+            out.append((n, "" if l.lstrip().startswith("*>") else l))
+    return out, bool(fixed)
+
+
+def extract_cobol(code):
+    """Pull the embedded SQL out of a COBOL program. Returns (statements, notes, blocks):
+    statements as (line, name, sql, placeholders) like extract_pyspark, and blocks with what is
+    needed to put the converted SQL back into the program."""
+    lines, fixed = _cobol_lines(code)
+    joined, starts, pos = [], [], 0
+    for n, t in lines:
+        starts.append((pos, n))
+        joined.append(t)
+        pos += len(t) + 1
+    text = "\n".join(joined)
+
+    def line_at(off):
+        lo, hi = 0, len(starts) - 1
+        while lo < hi:
+            mid = (lo + hi + 1) // 2
+            if starts[mid][0] <= off:
+                lo = mid
+            else:
+                hi = mid - 1
+        return starts[lo][1]
+
+    stmts, blocks, kinds, hv_all = [], [], {}, []
+    for k, m in enumerate(_EXEC.finditer(text), 1):
+        raw = " ".join(m.group(1).split())
+        first, last = line_at(m.start()), line_at(m.end() - 1)
+        tail = text[m.end():].split("\n", 1)[0]
+        block = {"first": first, "last": last, "raw": raw, "period": tail.strip().startswith("."), "sql_index": None}
+        blocks.append(block)
+        if not raw or CONTROL.match(raw):
+            kw = (re.match(r"\s*(\w+(?:\s+DECLARE)?)", raw) or [None, "?"])[1].upper()
+            kinds[kw] = kinds.get(kw, 0) + 1
+            continue
+        sql, name, prefix, suffix, into = raw, f"stmt_{first}", "", "", []
+        cur = re.match(r"DECLARE\s+([\w-]+)\s+(?:(?:SENSITIVE|INSENSITIVE|ASENSITIVE|NO\s+SCROLL|SCROLL)\s+)*CURSOR\s+"
+                       r"(?:WITH(?:OUT)?\s+(?:HOLD|RETURN)\s+)*FOR\s+(.*)$", sql, re.I | re.S)
+        if cur:
+            name, prefix, sql = f"cursor {cur.group(1)}", raw[:cur.start(2)], cur.group(2)
+            if not re.match(r"\s*(SELECT|WITH|\()", sql, re.I):  # DECLARE c CURSOR FOR stmt_name
+                kinds["DECLARE CURSOR"] = kinds.get("DECLARE CURSOR", 0) + 1
+                continue
+        elif re.match(r"DECLARE\b", sql, re.I):  # DECLARE TABLE / STATEMENT: documentation only
+            kinds["DECLARE"] = kinds.get("DECLARE", 0) + 1
+            continue
+        tc = re.search(r"\s+(FOR\s+(UPDATE(\s+OF\s+[\w\s,.-]+)?|READ\s+ONLY|FETCH\s+ONLY)|WHERE\s+CURRENT\s+OF\s+[\w-]+)\s*$", sql, re.I)
+        if tc:
+            suffix, sql = " " + tc.group(1).strip(), sql[:tc.start()]
+        mi = re.match(r"(SELECT\b.*?)\bINTO\s+(.*?)\s+(FROM\b.*)$", sql, re.I | re.S)
+        if mi and re.match(r"\s*:", mi.group(2)):
+            into, sql = [v.strip() for v in mi.group(2).split(",")], mi.group(1) + mi.group(3)
+            name = f"select into, line {first}" if name.startswith("stmt_") else name
+        ph = []
+
+        def hv(mm, ph=ph):
+            key = f"__hv{len(ph) + 1}__"
+            ph.append((key, mm.group(0).strip()))
+            return key
+        sql = _HOSTVAR.sub(hv, sql)
+        hv_all += [p[1] for p in ph] + into
+        block.update(sql_index=len(stmts), prefix=prefix, suffix=suffix, into=into)
+        stmts.append((first, name, sql.strip(), ph))
+    notes = []
+    if not blocks:
+        notes.append(("cobol_none", {}))
+    else:
+        notes.append(("cobol_blocks", {"n": len(blocks), "sql": len(stmts), "ctl": sum(kinds.values()),
+                                       "kinds": ", ".join(f"{k} ×{v}" for k, v in sorted(kinds.items())) or "-"}))
+    codes = sorted(set(re.findall(r"SQLCODE\s*(?:NOT\s*)?(?:=|<|>|EQUAL(?:\s+TO)?|<>)\s*([+-]?\d+)", text, re.I)), key=lambda x: int(x))
+    if codes:
+        notes.append(("cobol_sqlcode", {"codes": ", ".join(codes)}))
+    return stmts, notes, {"blocks": blocks, "fixed": fixed}
+
+
+PRECOMPILER = {
+    "oracle": ("Oracle Pro*COBOL. Note: without MODE=ANSI, Pro*COBOL returns SQLCODE +1403 for no rows, not +100.",
+               "Oracle Pro*COBOL. Atenção: sem MODE=ANSI, o Pro*COBOL devolve SQLCODE +1403 para nenhuma linha, e não +100."),
+    "postgres": ("for example the open-source ocesql (GnuCOBOL) or a commercial one such as Micro Focus OpenESQL.",
+                 "por exemplo o ocesql, de código aberto (GnuCOBOL), ou um comercial como o Micro Focus OpenESQL."),
+    "tsql": ("for example Micro Focus OpenESQL (through ODBC).", "por exemplo o Micro Focus OpenESQL (via ODBC)."),
+}
+NO_PRECOMPILER = ("{dst} has no COBOL precompiler. These blocks usually become calls to a service or a batch job; use the converted SQL as its specification.",
+                  "O {dst} não tem pré-compilador para COBOL. Esses blocos costumam virar chamadas a um serviço ou a um job em lote; use o SQL convertido como especificação.")
+
+
+def _wrap_sql(sql, width):
+    """Split one-line SQL at spaces outside quotes so each piece fits in width."""
+    words, cur, q = [], "", False
+    for ch in sql:
+        if ch == "'":
+            q = not q
+        if ch == " " and not q:
+            words.append(cur)
+            cur = ""
+        else:
+            cur += ch
+    words.append(cur)
+    lines, line = [], ""
+    for w in words:
+        if line and len(line) + 1 + len(w) > width:
+            lines.append(line)
+            line = w
+        else:
+            line = (line + " " + w) if line else w
+    if line:
+        lines.append(line)
+    return lines
+
+
+def _top_level_from(sql):
+    depth, q = 0, False
+    for i, ch in enumerate(sql):
+        if ch == "'":
+            q = not q
+        elif not q:
+            if ch == "(":
+                depth += 1
+            elif ch == ")":
+                depth -= 1
+            elif depth == 0 and sql[i:i + 6].upper() == " FROM ":
+                return i
+    return -1
+
+
+def rebuild_cobol(code, meta, items_by_index, c):
+    """The original program with each converted EXEC SQL block put back in place (Area B,
+    columns 12-72 in fixed format) and a comment line above it."""
+    lines = code.split("\n")
+    fixed = meta["fixed"]
+    out, skip_to = [], 0
+    by_first = {b["first"]: b for b in meta["blocks"]}
+    pad, width = ("       " + "    ", 72 - 11) if fixed else ("           ", 100)
+    for n, l in enumerate(lines, 1):
+        if n <= skip_to:
+            continue
+        b = by_first.get(n)
+        it = items_by_index.get(b["sql_index"]) if b and b["sql_index"] is not None else None
+        if not b or it is None:
+            out.append(l)
+            continue
+        if it["kind"] == "error":
+            out.append(("      *" if fixed else "      *>") + " SQLPARITY: could not convert the block below, check it by hand")
+            out.append(l)
+            continue
+        sql = it.get("flat_sql") or " ".join(it["target_sql"].split())
+        if b["into"]:
+            at = _top_level_from(sql)
+            if at > 0:
+                sql = sql[:at] + " INTO " + ", ".join(b["into"]) + sql[at:]
+        sql = b["prefix"] + sql + b["suffix"]
+        head = l[:7] if fixed else ""
+        before = l[7:72] if fixed else l
+        k = re.search(r"\bEXEC\s+SQL\b", before, re.I)
+        lead = before[:k.start()] if k else ""
+        if lead.strip():
+            out.append(head + lead.rstrip())
+        out.append(("      *" if fixed else "      *>") + f" SQLPARITY: {c.sname} -> {c.dname}"[:65])
+        out.append(pad + "EXEC SQL")
+        for piece in _wrap_sql(sql, width - 2):
+            out.append(pad + "  " + piece)
+        out.append(pad + "END-EXEC" + ("." if b["period"] else ""))
+        skip_to = b["last"]
+    return "\n".join(out)
 
 
 # ---------------------------------------------------------------- PySpark / Glue scripts
@@ -359,6 +682,45 @@ _SRC_TEXT = {}
 
 def _rewrite(tree, c, findings, flags):
     S, D = c.S, c.D
+    # 0. legacy sources
+    if c.legacy:
+        for ch in list(tree.find_all(exp.Chr)):  # sqlglot reads CHAR(x) as CHR(x); in Db2 it is a cast
+            if ch.expressions:
+                findings.append(c.f("db2_char", expr=_short(ch.expressions[0], c.src)))
+                ch.replace(exp.Cast(this=ch.expressions[0].copy(), to=exp.DataType.build("VARCHAR")))
+        for fn in list(tree.find_all(exp.Anonymous)):
+            n = fn.name.lower()
+            if n in DB2_CASTS and fn.expressions:
+                args = fn.expressions
+                t = DB2_CASTS[n]
+                if t == "DECIMAL" and len(args) >= 2:
+                    t += "(" + ", ".join(a.sql() for a in args[1:3]) + ")"
+                fn.replace(exp.Cast(this=args[0].copy(), to=exp.DataType.build(t)))
+                if t.startswith("DECIMAL"):
+                    findings.append(c.f("db2_decimal", expr=_short(args[0], c.src)))
+                elif n in ("char", "varchar", "digits"):
+                    findings.append(c.f("db2_char", expr=_short(args[0], c.src)))
+                else:
+                    findings.append(c.f("db2_cast_fn", name=fn.name.upper()))
+            elif n == "days":
+                findings.append(c.f("db2_days"))
+    if c.src == "teradata" and c.dst not in ("teradata", "snowflake"):
+        for fn in list(tree.find_all(exp.Anonymous)):
+            n, args = fn.name.lower(), fn.expressions
+            new = None
+            if n == "zeroifnull" and len(args) == 1:
+                new = exp.Coalesce(this=args[0].copy(), expressions=[exp.Literal.number(0)])
+            elif n == "nullifzero" and len(args) == 1:
+                new = exp.Nullif(this=args[0].copy(), expression=exp.Literal.number(0))
+            if new is not None:
+                findings.append(c.f("rewritten_function", name=fn.name, target=new.sql(c.dst)))
+                fn.replace(new)
+    if c.src == "teradata" and c.cross:
+        for op in list(tree.find_all(exp.Add, exp.Sub)):
+            l, r = op.this, op.expression
+            if isinstance(l, (exp.CurrentDate,)) or (isinstance(l, exp.Cast) and l.to.is_type(exp.DataType.Type.DATE)):
+                if isinstance(r, exp.Literal) and not r.is_string:
+                    findings.append(c.f("td_date_int", expr=_short(op, c.src)))
     # 1. Athena catalog prefix
     if c.src == "athena" and c.dst != "athena":
         for t in list(tree.find_all(exp.Table)):
@@ -489,8 +851,23 @@ def _anonymous_names(tree):
 
 # ---------------------------------------------------------------- one statement
 
+def _procedure(text, index, c, name_hint):
+    m = re.match(r"\s*CREATE\s+(?:OR\s+(?:REPLACE|ALTER)\s+)?(?:(?:NON)?EDITIONABLE\s+)?(PROCEDURE|PROC|FUNCTION|TRIGGER|PACKAGE\s+BODY|PACKAGE|MACRO|TYPE\s+BODY)\s+([\w.\"\[\]`]+)",
+                 _strip_comments(text), re.I)
+    what = (m.group(1).upper().replace("PROC", "PROCEDURE") if m.group(1).upper() == "PROC" else m.group(1).upper()) if m else "BLOCK"
+    name = re.sub(r"[\"\[\]`]", "", m.group(2)) if m else (name_hint or f"block_{index}")
+    lines = text.count("\n") + 1
+    return {"name": name, "kind": "procedure", "source": text, "target_sql": text, "select_sql": "", "deps": [],
+            "findings": [c.f("procedural", what=what.lower(), lines=lines)], "error": None, "proc": what.lower(), "loc": lines}
+
+
 def convert_statement(text, index, c, name_hint=None):
     findings, flags = [], set()
+    if PROC_START.match(_strip_comments(text).lstrip()) and not re.match(r"\s*DECLARE\s+\w+\s+CURSOR", text, re.I):
+        return _procedure(text, index, c, name_hint)
+    if c.legacy:
+        text, notes = _db2_normalize(text)
+        findings += [c.f(code, **kw) for code, kw in notes]
     try:
         tree = sqlglot.parse_one(text, read=c.src)
     except (ParseError, TokenError) as e:
@@ -499,6 +876,11 @@ def convert_statement(text, index, c, name_hint=None):
                 "deps": [], "findings": [c.f("parse_error", detail=detail)], "error": detail}
     if tree is None:
         return None
+    if isinstance(tree, exp.Command):
+        if c.cross:
+            findings.append(c.f("not_portable", what=_short(tree, c.src, 50)))
+        return {"name": name_hint or f"query_{index}", "kind": "command", "source": text, "target_sql": text, "select_sql": "",
+                "deps": [], "findings": findings, "error": None}
     src_unknown = set(_anonymous_names(tree))
 
     kind, name, body = "query", name_hint or f"query_{index}", tree
@@ -648,9 +1030,10 @@ def _restore_placeholders(text, placeholders, python_fstring=False):
 
 
 def build_outputs(items, order, deps, c, opts):
-    fmt = opts.get("output") or outputs_for(c.dst)[0]
-    if fmt not in outputs_for(c.dst):
-        fmt = outputs_for(c.dst)[0]
+    allowed = outputs_for(c.dst, c.origin)
+    fmt = opts.get("output") or allowed[0]
+    if fmt not in allowed:
+        fmt = allowed[0]
     by = {it["name"]: it for it in items}
     head = f"generated by SQLParity {ENGINE_VERSION} (https://telpe.ai/sqlparity/) from {c.sname} to {c.dname}"
     files = []
@@ -764,8 +1147,106 @@ def build_outputs(items, order, deps, c, opts):
         for f in files:
             for it in items:
                 for key, expr in it.get("placeholders") or []:
-                    f["content"] = re.sub(r"[`\"\[]?" + re.escape(key) + r"[`\"\]]?", "{{ " + expr + " }}", f["content"])
+                    f["content"] = re.sub(r"[`\"\[]?" + re.escape(key) + r"[`\"\]]?",
+                                          (lambda m, e=expr: e) if c.origin == "cobol" else "{{ " + expr + " }}", f["content"])
     return fmt, files
+
+
+def _restore_hostvars(text, placeholders):
+    for key, src in placeholders:
+        text = re.sub(r"[`\"\[]?" + re.escape(key) + r"[`\"\]]?", lambda m, e=src: e, text)
+    return text
+
+
+# ---------------------------------------------------------------- assessment
+
+# Rough effort per statement, in hours, by what the report says about it. Plain numbers on purpose:
+# teams replace them with their own after the first sprint.
+EFFORT = {"clean": 0.1, "fixed": 0.25, "warning": 1.0, "error": 3.0, "procedure": 4.0, "command": 0.5}
+
+
+def _status(it):
+    if it["kind"] == "procedure":
+        return "procedure"
+    if it["kind"] == "command":
+        return "command"
+    levels = {f["level"] for f in it["findings"]}
+    for lv in ("error", "warning"):
+        if lv in levels:
+            return lv
+    return "fixed" if "fixed" in levels else "clean"
+
+
+def assessment(result, lang="en"):
+    """Inventory, readiness and a rough effort estimate for the whole input. Returns (markdown, csv)."""
+    r = json.loads(result) if isinstance(result, str) else result
+    pt = lang == "pt"
+    items = r["items"]
+    rows, by_status, codes, funcs, external = [], {}, {}, {}, []
+    defined = {it["name"].lower() for it in items}
+    for it in items:
+        st = _status(it)
+        loc = it.get("loc") or (it["source"].count("\n") + 1)
+        hours = EFFORT[st] + (0.5 * (loc // 20) if st == "procedure" else 0)
+        by_status[st] = by_status.get(st, 0) + 1
+        for f in it["findings"]:
+            codes[f["code"]] = codes.get(f["code"], 0) + 1
+        own = it["name"].split(".")[-1].upper()
+        for fn in re.findall(r"\b([A-Za-z_][\w]*)\s*\(", _strip_comments(it["source"])):
+            u = fn.upper()
+            if u != own and u not in ("SELECT", "FROM", "IN", "AS", "VALUES", "EXISTS", "OVER", "AND", "OR", "ON", "USING", "INTO", "TABLE", "VIEW", "WHERE", "JOIN", "NOT"):
+                funcs[u] = funcs.get(u, 0) + 1
+        for d in it.get("deps") or []:
+            if d.lower() not in defined and d not in external:
+                external.append(d)
+        rows.append((it["name"], it["kind"], it.get("line", ""), loc, st,
+                     sum(1 for f in it["findings"] if f["level"] == "error"), sum(1 for f in it["findings"] if f["level"] == "warning"),
+                     " ".join(dict.fromkeys(f["code"] for f in it["findings"])), round(hours, 2)))
+    n = len(items) or 1
+    auto = by_status.get("clean", 0) + by_status.get("fixed", 0)
+    review = by_status.get("warning", 0) + by_status.get("command", 0)
+    manual = by_status.get("error", 0) + by_status.get("procedure", 0)
+    readiness = round(100 * (auto + 0.5 * review) / n)
+    total_h = round(sum(x[-1] for x in rows), 1)
+    src = LEGACY.get(r["source"]) or DIALECTS.get(r["source"], r["source"])
+    if r["source"] == PYSPARK:
+        src = "PySpark"
+    dst = DIALECTS.get(r["target"], r["target"])
+    W = (lambda en, ptx: ptx if pt else en)
+    L = [f"# {W('Migration assessment', 'Avaliação de migração')}: {src} → {dst}", "",
+         W(f"Generated by SQLParity {ENGINE_VERSION}. Every statement was converted and checked; nothing left this machine.",
+           f"Gerado pelo SQLParity {ENGINE_VERSION}. Cada comando foi convertido e conferido; nada saiu desta máquina."), "",
+         f"## {W('Summary', 'Resumo')}", "",
+         f"| | |", "|---|---|",
+         f"| {W('Statements', 'Comandos')} | {len(items)} |",
+         f"| {W('Lines of SQL', 'Linhas de SQL')} | {sum(x[3] for x in rows)} |",
+         f"| {W('Converted automatically', 'Convertidos automaticamente')} | {auto} ({round(100 * auto / n)}%) |",
+         f"| {W('Converted, need a check', 'Convertidos, precisam de conferência')} | {review} ({round(100 * review / n)}%) |",
+         f"| {W('Need manual work (errors, procedures)', 'Precisam de trabalho manual (erros, procedures)')} | {manual} ({round(100 * manual / n)}%) |",
+         f"| {W('Readiness score', 'Prontidão')} | **{readiness}%** |",
+         f"| {W('Rough effort', 'Esforço aproximado')} | **{total_h} h** |", "",
+         W("Effort uses fixed rates per statement (clean 0.1 h, fixed 0.25 h, to check 1 h, error 3 h, procedure 4 h + 0.5 h per 20 lines). Replace them with your team's numbers.",
+           "O esforço usa valores fixos por comando (limpo 0,1 h, corrigido 0,25 h, conferir 1 h, erro 3 h, procedure 4 h + 0,5 h a cada 20 linhas). Troque pelos números da sua equipe."), ""]
+    if codes:
+        L += [f"## {W('Most frequent findings', 'Achados mais frequentes')}", "", f"| {W('Finding', 'Achado')} | {W('Count', 'Quantidade')} |", "|---|---|"]
+        L += [f"| `{k}` | {v} |" for k, v in sorted(codes.items(), key=lambda x: -x[1])[:12]] + [""]
+    if funcs:
+        L += [f"## {W('Functions used', 'Funções usadas')}", "", ", ".join(f"`{k}` ×{v}" for k, v in sorted(funcs.items(), key=lambda x: (-x[1], x[0]))[:40]), ""]
+    if external:
+        L += [f"## {W('Tables and views read but not defined here', 'Tabelas e views lidas mas não definidas aqui')}", "",
+              W("These must exist on the target before the migrated code runs:", "Precisam existir no destino antes do código migrado rodar:"), "",
+              ", ".join(f"`{x}`" for x in external[:200]), ""]
+    order = {"procedure": 0, "error": 1, "warning": 2, "command": 3, "fixed": 4, "clean": 5}
+    L += [f"## {W('Statements, hardest first', 'Comandos, do mais difícil para o mais fácil')}", "",
+          f"| {W('Name', 'Nome')} | {W('Kind', 'Tipo')} | {W('Line', 'Linha')} | {W('Lines', 'Linhas')} | Status | h |", "|---|---|---|---|---|---|"]
+    L += [f"| `{x[0]}` | {x[1]} | {x[2]} | {x[3]} | {x[4]} | {x[8]} |" for x in sorted(rows, key=lambda x: (order[x[4]], -x[3]))] + [""]
+    head = "name,kind,line,lines,status,errors,warnings,findings,est_hours"
+
+    def q(v):
+        v = str(v)
+        return '"' + v.replace('"', '""') + '"' if any(ch in v for ch in ',"\n') else v
+    csv = "\n".join([head] + [",".join(q(v) for v in x) for x in rows]) + "\n"
+    return "\n".join(L), csv
 
 
 def _output_columns(select_sql, dialect):
@@ -810,6 +1291,13 @@ def parity_checks(items, order, c, head):
     for n in order:
         it = by[n]
         try:
+            is_query = isinstance(sqlglot.parse_one(it["select_sql"], read=c.dst), exp.Query)
+        except Exception:
+            is_query = False
+        if not is_query:
+            L += [f"-- {n}: not a query (INSERT / UPDATE / DELETE): compare the tables it changes instead.", ""]
+            continue
+        try:
             src_q, cols = fingerprint(n, it["select_sql"], it["kind"], c.dst, c.src)
             dst_q, _ = fingerprint(n, it["select_sql"], it["kind"], c.dst, c.dst)
         except Exception as e:  # pragma: no cover
@@ -836,7 +1324,7 @@ def report_markdown(result, lang="en"):
     lang = lang if lang in REPORT_WORDS else "en"
     w = REPORT_WORDS[lang]
     icon = {"error": "🔴", "warning": "🟠", "fixed": "🟢", "info": "🔵"}
-    src, dst = DIALECTS.get(r["source"], r["source"]), DIALECTS.get(r["target"], r["target"])
+    src, dst = LEGACY.get(r["source"]) or DIALECTS.get(r["source"], r["source"]), DIALECTS.get(r["target"], r["target"])
     if r["source"] == PYSPARK:
         src = "PySpark"
     L = [f"## {w['head']}: {src} → {dst}", "", w["summary"].format(n=len(r["items"]), **r["counts"]), ""]
@@ -919,20 +1407,43 @@ def convert(text, options_json="{}"):
     dst = opts.get("target") or "spark"
     if dst not in DIALECTS:
         dst = "spark"
-    from_py = src == PYSPARK
-    c = Ctx("spark" if from_py else (src if src in DIALECTS else "athena"), dst)
+    if src not in DIALECTS and src not in LEGACY and src != PYSPARK:
+        src = "athena"
+    from_py, from_cobol = src == PYSPARK, src == "cobol"
+    c = Ctx("spark" if from_py else src, dst)
+    c.origin = src
     if from_py:
         c.sname = "PySpark (Spark SQL)"
-    limit = int(opts.get("limit") or 0)
-    batch_findings = []
+    fmt_req = opts.get("output")
+    # The assessment is about the whole codebase, so the free per-run limit does not apply to it.
+    limit = 0 if fmt_req == "assessment" else int(opts.get("limit") or 0)
+    batch_findings, cobol_meta = [], None
+    text = text or ""
 
     if from_py:
-        stmts, notes = extract_pyspark(text or "")
+        stmts, notes = extract_pyspark(text)
         for code, kw in notes:
             batch_findings.append(c.f(code, **kw))
         raw = [(line, s, name, ph) for line, name, s, ph in stmts]
+    elif from_cobol:
+        stmts, notes, cobol_meta = extract_cobol(text)
+        for code, kw in notes:
+            if code == "cobol_sqlcode":
+                extra = " (Oracle Pro*COBOL: +1403 for no rows unless MODE=ANSI)" if dst == "oracle" else ""
+                extra_pt = " (Oracle Pro*COBOL: +1403 para nenhuma linha, a não ser com MODE=ANSI)" if dst == "oracle" else ""
+                kw = dict(kw, extra=extra, extra_pt=extra_pt)
+            batch_findings.append(c.f(code, **kw))
+        if stmts:
+            how = PRECOMPILER.get(dst)
+            en, ptx = how if how else (NO_PRECOMPILER[0].format(dst=c.dname), NO_PRECOMPILER[1].format(dst=c.dname))
+            batch_findings.append(c.f("cobol_precompiler", how=en, how_pt=ptx))
+        raw = [(line, s, name, ph) for line, name, s, ph in stmts]
     else:
-        raw = [(line, s, None, []) for line, s in split_statements(text or "", c.src)]
+        if src == "teradata":
+            text, cmds = strip_bteq(text)
+            if cmds:
+                batch_findings.append(c.f("bteq", cmds=", ".join(f".{k} ×{v}" for k, v in sorted(cmds.items()))))
+        raw = [(line, s, None, []) for line, s in split_statements(text, c.src)]
 
     total = len(raw)
     truncated = bool(limit and total > limit)
@@ -944,36 +1455,72 @@ def convert(text, options_json="{}"):
         if it is None:
             continue
         it["line"] = line
+        it["index"] = i - 1
         if ph:
             it["placeholders"] = ph
-            it["findings"].insert(0, c.f("py_fstring", vars=", ".join("{" + p[1] + "}" for p in ph)))
+            if from_cobol:
+                it["findings"].insert(0, c.f("cobol_host_vars", vars=", ".join(dict.fromkeys(p[1] for p in ph))))
+            else:
+                it["findings"].insert(0, c.f("py_fstring", vars=", ".join("{" + p[1] + "}" for p in ph)))
         if from_py:
             it["from_py"] = True
         key = it["name"].lower()
-        if key in seen and it["kind"] != "error":
+        if key in seen and it["kind"] not in ("error", "procedure", "command"):
             batch_findings.append(c.f("dup_view", name=it["name"]))
             items[seen[key]]["superseded"] = True
         seen[key] = len(items)
         items.append(it)
+    if from_cobol:
+        by_index = {it["index"]: it for it in items}
+        for b in cobol_meta["blocks"]:
+            it = by_index.get(b["sql_index"]) if b["sql_index"] is not None else None
+            if it is not None:
+                if b.get("into"):
+                    it["findings"].append(c.f("cobol_into", vars=", ".join(b["into"])))
+                if b.get("suffix"):
+                    it["findings"].append(c.f("cobol_cursor_clause", clause=b["suffix"].strip()))
+                if it["kind"] != "error" and it.get("target_sql"):
+                    try:
+                        flat, _ = _generate(sqlglot.parse_one(it["target_sql"], read=c.dst), c, pretty=False)
+                    except Exception:
+                        flat = " ".join(it["target_sql"].split())
+                    it["flat_sql"] = _restore_hostvars(flat, it.get("placeholders") or [])
     items = [it for it in items if not it.get("superseded")]
-    live = [it for it in items if it["kind"] != "error"]
+    live = [it for it in items if it["kind"] not in ("error", "procedure", "command")]
     order, deps = _order(live, c, batch_findings) if live else ([], {})
-    fmt, files = build_outputs(live, order, deps, c, opts) if live else (opts.get("output"), [])
-    if from_py:
-        for it in items:  # show f-string placeholders as they were written
+    files = []
+    allowed = outputs_for(dst, src)
+    fmt = fmt_req if fmt_req in allowed else allowed[0]
+    if fmt in ("assessment", "cobol"):
+        pass
+    elif live:
+        fmt, files = build_outputs(live, order, deps, c, dict(opts, output=fmt))
+    if from_py or from_cobol:
+        for it in items:  # show placeholders as they were written
             if it.get("placeholders"):
-                it["target_sql"] = _restore_placeholders(it["target_sql"], it["placeholders"])
+                it["target_sql"] = (_restore_hostvars(it["target_sql"], it["placeholders"]) if from_cobol
+                                    else _restore_placeholders(it["target_sql"], it["placeholders"]))
     counts = {"error": 0, "warning": 0, "fixed": 0, "info": 0}
     for f in [f for it in items for f in it["findings"]] + batch_findings:
         counts[f["level"]] += 1
-    return json.dumps({
+    result = {
         "engine": ENGINE_VERSION, "sqlglot": sqlglot.__version__,
-        "source": src, "target": dst, "output": fmt, "outputs": outputs_for(dst),
+        "source": src, "target": dst, "output": fmt, "outputs": allowed,
         "items": items, "order": order, "deps": deps, "batch_findings": batch_findings,
         "files": files, "counts": counts, "total_statements": total, "truncated": truncated,
-    })
+    }
+    if fmt == "assessment":
+        md, csv = assessment(result, opts.get("lang") or "en")
+        result["files"] = [{"path": "sqlparity_assessment.md", "content": md}, {"path": "sqlparity_assessment.csv", "content": csv}]
+    elif fmt == "cobol":
+        name = re.sub(r"[^\w.-]", "_", opts.get("filename") or "program.cbl")
+        result["files"] = [{"path": name if "." in name else name + ".cbl",
+                            "content": rebuild_cobol(text, cobol_meta, {it["index"]: it for it in items}, c)}] if cobol_meta["blocks"] else []
+    for it in items:
+        it.pop("flat_sql", None)
+    return json.dumps(result)
 
 
 def meta():
-    return json.dumps({"dialects": DIALECTS, "outputs": OUTPUTS,
+    return json.dumps({"dialects": DIALECTS, "legacy": LEGACY, "outputs": OUTPUTS,
                        "outputs_for": {d: outputs_for(d) for d in DIALECTS}, "engine": ENGINE_VERSION})

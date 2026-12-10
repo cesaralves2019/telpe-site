@@ -7,6 +7,8 @@ function system(source, target, output) {
 You receive the original code, the ${target} SQL produced by an automatic converter, and the converter's own findings.
 Your job: find anything that would make the converted version fail or return different results from the original, beyond what the findings already say.
 Check in particular: integer vs decimal division and division by zero, NULL ordering, array indexing, unnest/explode semantics, regexp group defaults, JSON functions, date/time patterns and time zones, CAST failure semantics, functions that do not exist on the target, implicit type coercions, string/date comparisons, identifier quoting and case, window frames, and aggregate ordering.
+Statements marked "procedure" (stored procedures, functions, triggers, PL/SQL or T-SQL blocks) were NOT converted by the rules: rewrite each one completely for ${target}, using its procedural language if it has one (PL/pgSQL, Snowflake Scripting, T-SQL, PL/SQL) or, if it has none (Spark, Athena, BigQuery without scripting), the closest idiomatic form, and say which.
+If the original is a COBOL program with embedded SQL, keep host variables (:WS-NAME) and the EXEC SQL structure, and check SQLCODE handling for ${target}.
 If the original is a PySpark or AWS Glue script, also translate the DataFrame API steps (select, filter, groupBy, join, withColumn, write, ...) into ${target} SQL, so the whole job can move.
 Answer in this shape, with short headings:
 1. Verdict: one line (safe to run / needs changes / will fail).
@@ -18,10 +20,11 @@ Be concrete and brief. Do not repeat findings that are already handled unless th
 export async function review({ apiKey, items, script, source, target, output, lang, onText }) {
   const client = new Anthropic({ apiKey, dangerouslyAllowBrowser: true });
   const parts = [];
-  if (script && script.trim()) parts.push(`### Original script\n\`\`\`python\n${script}\n\`\`\``);
+  if (script && script.trim()) parts.push(`### Original script\n\`\`\`${/EXEC\s+SQL/i.test(script) ? "cobol" : "python"}\n${script}\n\`\`\``);
   items.forEach((it, i) => {
     const f = it.findings.map((x) => `- [${x.level}] ${x.en}`).join("\n") || "- none";
-    parts.push(`### Statement ${i + 1}: ${it.name}\n\nOriginal (${source}):\n\`\`\`sql\n${it.source}\n\`\`\`\n\nConverted (${target}):\n\`\`\`sql\n${it.target_sql}\n\`\`\`\n\nConverter findings:\n${f}`);
+    const conv = it.kind === "procedure" ? "(not converted: procedural code, rewrite it)" : `\`\`\`sql\n${it.target_sql}\n\`\`\``;
+    parts.push(`### Statement ${i + 1}: ${it.name} (${it.kind})\n\nOriginal (${source}):\n\`\`\`sql\n${it.source}\n\`\`\`\n\nConverted (${target}):\n${conv}\n\nConverter findings:\n${f}`);
   });
   const user = parts.join("\n\n") + `\n\n${lang === "pt" ? "Answer in Brazilian Portuguese." : "Answer in English."}`;
   const stream = client.beta.messages.stream({

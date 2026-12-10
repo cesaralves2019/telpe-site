@@ -1,12 +1,16 @@
 # SQLParity
 
-Translate SQL between 16 engines and prove it returns the same answer. Live at https://telpe.ai/sqlparity/.
+Translate SQL between 17 engines and prove it returns the same answer. Live at https://telpe.ai/sqlparity/.
 
 Engines (source and target): Athena, Presto, Trino, Spark SQL, Databricks, Hive, BigQuery, Snowflake, Redshift,
 PostgreSQL, MySQL, SQL Server, Oracle, DuckDB, ClickHouse, SQLite. PySpark / AWS Glue `.py` scripts as a source.
 
+Legacy sources: IBM Db2, COBOL programs with EXEC SQL (the program is written back with the converted SQL),
+Teradata BTEQ scripts; stored procedures are kept whole and flagged.
+
 Outputs: SQL script in dependency order, dbt models (`ref()` / `source()`), AWS Glue job, PySpark script,
-Databricks notebook, Athena deploy script (boto3), parity checks.
+Databricks notebook, Athena deploy script (boto3), parity checks, migration assessment (Markdown + CSV, no
+statement limit), COBOL program.
 
 ## Command line
 
@@ -19,6 +23,8 @@ python cli.py engines
 python cli.py check   --from athena --to spark views/ --fail-on warning   # exit 1 when something needs a look
 python cli.py convert --from bigquery --to snowflake --output dbt --checks models/ --out build/
 python cli.py report  --from snowflake --to databricks models/ --lang pt > report.md
+python cli.py assess  --from teradata --to snowflake bteq/ --csv inventory.csv
+python cli.py convert --from cobol --to oracle src/*.cbl --out migrated/
 ```
 
 Exit codes: 0 ok, 1 findings at or above `--fail-on`, 2 usage or input error.

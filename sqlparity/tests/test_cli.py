@@ -84,3 +84,19 @@ def test_report_languages(lang, word):
     r = cli("report", "--from", "athena", "--to", "spark", "--lang", lang, "-",
             stdin="CREATE VIEW s.v AS SELECT a FROM awsdatacatalog.s.t")
     assert r.returncode == 0 and word in r.stdout
+
+
+def test_assess_writes_csv(tmp_path):
+    csv = tmp_path / "inv.csv"
+    r = cli("assess", "--from", "teradata", "--to", "snowflake", os.path.join(FIX, "teradata_to_snowflake.sql"), "--csv", str(csv))
+    assert r.returncode == 0 and "Readiness score" in r.stdout and r.stderr == ""
+    assert csv.read_text().startswith("name,kind,line")
+
+
+def test_convert_cobol_program_per_file(tmp_path):
+    out = tmp_path / "m"
+    r = cli("convert", "--from", "cobol", "--to", "postgres", os.path.join(FIX, "cobol_to_oracle.cbl"), "--out", str(out))
+    assert r.returncode == 0, r.stderr
+    prog = (out / "cobol_to_oracle.cbl").read_text()
+    assert "EXEC SQL" in prog and "COALESCE(BALANCE, 0)" in prog
+    assert (out / "cobol_to_oracle_report.md").exists()

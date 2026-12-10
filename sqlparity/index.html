@@ -3,17 +3,17 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>SQLParity · Translate SQL between 16 engines and prove it returns the same answer</title>
+<title>SQLParity · Translate SQL between 17 engines and prove it returns the same answer</title>
 <meta name="description" content="Convert SQL between Athena, Spark, AWS Glue, Databricks, Snowflake, BigQuery, Redshift, Postgres and 8 more engines, with a risk report for every statement and parity checks that prove both sides return the same data. Browser, CLI and GitHub Action. Your SQL never leaves your machine.">
 <meta name="theme-color" content="#0a0c10">
-<meta property="og:title" content="SQLParity · Translate SQL between 16 engines. Prove it returns the same answer.">
+<meta property="og:title" content="SQLParity · Translate SQL between 17 engines. Prove it returns the same answer.">
 <meta property="og:description" content="Any engine to any engine, a risk report per statement, parity checks, CLI and GitHub Action. Free, local, deterministic.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://telpe.ai/sqlparity/">
 <link rel="canonical" href="https://telpe.ai/sqlparity/">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%233ee6a8'/%3E%3Crect x='8' y='11' width='16' height='3.2' rx='1.6' fill='%2306120d'/%3E%3Crect x='8' y='18' width='16' height='3.2' rx='1.6' fill='%2306120d'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="assets/sp.css?b=20261210c">
-<script src="assets/i18n.js?b=20261210b"></script>
+<link rel="stylesheet" href="assets/sp.css?b=20261210d">
+<script src="assets/i18n.js?b=20261210c"></script>
 <script type="application/ld+json">
 {"@context":"https://schema.org","@type":"SoftwareApplication","name":"SQLParity","applicationCategory":"DeveloperApplication","operatingSystem":"Web browser, Linux, macOS, Windows","url":"https://telpe.ai/sqlparity/","description":"Converts SQL between Athena, Presto, Trino, Spark, Databricks, Hive, BigQuery, Snowflake, Redshift, PostgreSQL, MySQL, SQL Server, Oracle, DuckDB, ClickHouse and SQLite, with a migration risk report, parity checks, dbt models, AWS Glue jobs, PySpark scripts and Databricks notebooks. Browser, CLI and GitHub Action.","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"publisher":{"@type":"Organization","name":"Telpe AI","url":"https://telpe.ai/"}}
 </script>
@@ -25,6 +25,7 @@
     <nav>
       <a class="hide-sm" href="#engines" data-i18n="nav.engines">Engines</a>
       <a class="hide-sm" href="#parity" data-i18n="nav.parity">Parity</a>
+      <a class="hide-sm" href="#legacy" data-i18n="nav.legacy">Legacy</a>
       <a class="hide-sm" href="#integrate" data-i18n="nav.integrate">Integrations</a>
       <a class="hide-sm" href="#pricing" data-i18n="nav.pricing">Pricing</a>
       <span class="lang" role="group" aria-label="Language"><button data-lang="en" aria-pressed="true">EN</button><button data-lang="pt" aria-pressed="false">PT</button></span>
@@ -37,8 +38,8 @@
   <section class="hero">
     <div class="wrap hero-grid">
       <div>
-        <span class="kicker" data-i18n="hero.kicker">v1.0 · 16 engines · runs locally</span>
-        <h1 data-i18n="hero.title">Translate SQL between 16 engines. Prove it returns the same answer.</h1>
+        <span class="kicker" data-i18n="hero.kicker">v1.0 · 17 engines · runs locally</span>
+        <h1 data-i18n="hero.title">Translate SQL between 17 engines. Prove it returns the same answer.</h1>
         <p class="lead" data-i18n="hero.lead"></p>
         <div class="ctas">
           <a class="btn primary" href="app.html" data-i18n="hero.cta">Open the converter</a>
@@ -72,8 +73,8 @@ sqlparity_out/sqlparity_report.md</span></pre>
 
   <section class="block" id="engines">
     <div class="wrap">
-      <h2 data-i18n="eng.title">16 engines, any direction</h2>
-      <div class="engines"><span>Amazon Athena</span><span>Presto</span><span>Trino</span><span>Spark SQL</span><span>AWS Glue</span><span>Databricks</span><span>Hive</span><span>BigQuery</span><span>Snowflake</span><span>Amazon Redshift</span><span>PostgreSQL</span><span>MySQL</span><span>SQL Server</span><span>Oracle</span><span>DuckDB</span><span>ClickHouse</span><span>SQLite</span><span>PySpark</span></div>
+      <h2 data-i18n="eng.title">17 engines, any direction</h2>
+      <div class="engines"><span>Amazon Athena</span><span>Presto</span><span>Trino</span><span>Spark SQL</span><span>AWS Glue</span><span>Databricks</span><span>Hive</span><span>BigQuery</span><span>Snowflake</span><span>Amazon Redshift</span><span>PostgreSQL</span><span>MySQL</span><span>SQL Server</span><span>Oracle</span><span>DuckDB</span><span>ClickHouse</span><span>SQLite</span><span>Teradata</span><span>IBM Db2 *</span><span>COBOL + EXEC SQL *</span><span>PySpark *</span></div>
       <p class="sub" data-i18n="eng.sub">Pick any source and any target. Popular routes:</p>
       <div class="routes">
         <a href="app.html?from=athena&amp;to=spark">Athena → AWS Glue / Spark</a>
@@ -88,6 +89,10 @@ sqlparity_out/sqlparity_report.md</span></pre>
         <a href="app.html?from=athena&amp;to=bigquery">Athena → BigQuery</a>
         <a href="app.html?from=oracle&amp;to=postgres">Oracle → PostgreSQL</a>
         <a href="app.html?from=mysql&amp;to=postgres">MySQL → PostgreSQL</a>
+        <a href="app.html?from=teradata&amp;to=snowflake">Teradata → Snowflake</a>
+        <a href="app.html?from=cobol&amp;to=oracle">COBOL + Db2 → Oracle</a>
+        <a href="app.html?from=db2&amp;to=postgres">Db2 → PostgreSQL</a>
+        <a href="app.html?from=teradata&amp;to=databricks">Teradata → Databricks</a>
       </div>
     </div>
   </section>
@@ -177,6 +182,33 @@ FROM sales.daily;</span>
     </div>
   </section>
 
+  <section class="block" id="legacy">
+    <div class="wrap">
+      <h2 data-i18n="leg.title">Legacy too</h2>
+      <p class="sub" data-i18n="leg.sub"></p>
+      <div class="cards">
+        <div class="card"><span class="tag">mainframe</span><h3 data-i18n="leg.cobol">COBOL + Db2</h3><p data-i18n="leg.cobolp"></p>
+<pre><span class="d">      * SQLPARITY: COBOL + embedded SQL (Db2) -> Oracle</span>
+           EXEC SQL
+             SELECT CAST(SUM(BALANCE) AS NUMBER(15, 2))
+             INTO <span class="k">:WS-BALANCE</span> FROM BANK.ACCOUNTS
+             WHERE BRANCH_ID = <span class="k">:WS-BRANCH</span>
+           END-EXEC.</pre></div>
+        <div class="card"><span class="tag">teradata</span><h3 data-i18n="leg.td">Teradata and BTEQ</h3><p data-i18n="leg.tdp"></p>
+<pre><span class="d">.LOGON tdprod/etl_user,;          -- ignored, reported</span>
+SEL acct_id, ZEROIFNULL(fee) ...  <span class="d">-- converted</span>
+COLLECT STATISTICS ON tx ...      <span class="d">-- flagged</span></pre></div>
+        <div class="card"><span class="tag">plsql · t-sql</span><h3 data-i18n="leg.proc">Stored procedures</h3><p data-i18n="leg.procp"></p></div>
+        <div class="card"><span class="tag">assessment</span><h3 data-i18n="leg.assess">Migration assessment</h3><p data-i18n="leg.assessp"></p>
+<pre><span class="k">python</span> cli.py assess --from teradata --to snowflake \
+  bteq/ --csv inventory.csv
+<span class="d">| Readiness score | 71%    |
+| Rough effort    | 312 h  |</span></pre></div>
+      </div>
+      <p class="sub" style="margin-top:16px;font-size:13px">* source only</p>
+    </div>
+  </section>
+
   <section class="block" id="integrate">
     <div class="wrap">
       <h2 data-i18n="int.title">Fits where you already work</h2>
@@ -219,7 +251,7 @@ r = json.loads(sqlparity.convert(sql, json.dumps(
             <tr><td data-i18n="why.r1"></td><td class="no" data-i18n="why.no"></td><td class="yes" data-i18n="why.yes"></td><td class="yes hl" data-i18n="why.yes"></td></tr>
             <tr><td data-i18n="why.r2"></td><td class="yes" data-i18n="why.yes"></td><td class="some" data-i18n="why.into"></td><td class="yes hl" data-i18n="why.yes"></td></tr>
             <tr><td data-i18n="why.r3"></td><td class="some" data-i18n="why.some"></td><td class="some" data-i18n="why.some"></td><td class="yes hl" data-i18n="why.yes"></td></tr>
-            <tr><td data-i18n="why.r4"></td><td class="no" data-i18n="why.no"></td><td class="some" data-i18n="why.some"></td><td class="yes hl" data-i18n="why.yes"></td></tr>
+            <tr><td data-i18n="why.r4"></td><td class="no" data-i18n="why.no"></td><td class="yes" data-i18n="why.yes"></td><td class="yes hl" data-i18n="why.yes"></td></tr>
             <tr><td data-i18n="why.r5"></td><td class="no" data-i18n="why.no"></td><td class="some" data-i18n="why.some"></td><td class="yes hl" data-i18n="why.yes"></td></tr>
             <tr><td data-i18n="why.r6"></td><td class="no" data-i18n="why.no"></td><td class="some" data-i18n="why.some"></td><td class="yes hl" data-i18n="why.yes"></td></tr>
           </tbody>

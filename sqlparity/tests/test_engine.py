@@ -247,3 +247,97 @@ def test_all_pairs_do_not_crash():
             r = run(sql, source=src, target=dst)
             assert r["items"][0]["kind"] in ("view", "error"), (src, dst)
             assert r["items"][0]["kind"] == "view", (src, dst, r["items"][0].get("error"))
+
+
+# ---------------------------------------------------------------- legacy, procedures, assessment
+
+def test_procedures_kept_whole_and_flagged():
+    sql = """CREATE OR REPLACE PROCEDURE bump(p_id NUMBER) IS
+  v NUMBER;
+BEGIN
+  SELECT x INTO v FROM t WHERE id = p_id;
+  IF v > 0 THEN UPDATE t SET x = CASE WHEN x > 1 THEN 1 ELSE 2 END WHERE id = p_id; END IF;
+END;
+/
+CREATE VIEW v1 AS SELECT NVL(a, 0) AS a FROM t;"""
+    r = run(sql, source="oracle", target="postgres")
+    kinds = [(it["kind"], it["name"]) for it in r["items"]]
+    assert kinds == [("procedure", "bump"), ("view", "v1")]
+    assert codes(r["items"][0]) == ["procedural"]
+    assert r["order"] == ["v1"]
+
+
+def test_tsql_go_separator_and_procedure_without_begin():
+    sql = "CREATE PROC dbo.p2 AS\n  SET NOCOUNT ON;\n  SELECT 2;\nGO\nCREATE VIEW dbo.v AS SELECT ISNULL(a, 0) AS a FROM t\nGO\n"
+    r = run(sql, source="tsql", target="databricks")
+    assert [it["kind"] for it in r["items"]] == ["procedure", "view"]
+    assert "COALESCE(a, 0)" in r["items"][1]["target_sql"]
+
+
+def test_postgres_dollar_quoted_function_is_one_statement():
+    sql = "CREATE FUNCTION add1(x int) RETURNS int AS $$ BEGIN RETURN x + 1; END; $$ LANGUAGE plpgsql;\nCREATE VIEW v AS SELECT add1(a) AS b FROM t;"
+    r = run(sql, source="postgres", target="snowflake")
+    assert [it["kind"] for it in r["items"]] == ["procedure", "view"]
+
+
+def test_teradata_bteq_and_functions():
+    sql = ".LOGON x/y,;\nSEL ZEROIFNULL(a) AS a, NULLIFZERO(b) AS b FROM db.t WHERE d > CURRENT_DATE - 7;\n.QUIT 0;"
+    r = run(sql, source="teradata", target="postgres")
+    assert [f["code"] for f in r["batch_findings"]] == ["bteq"]
+    it = r["items"][0]
+    assert it["line"] == 2
+    assert "COALESCE(a, 0)" in it["target_sql"] and "NULLIF(b, 0)" in it["target_sql"]
+    assert "td_date_int" in codes(it) and "rewritten_function" in codes(it)
+
+
+def test_teradata_is_a_target_too():
+    r = run("CREATE VIEW s.v AS SELECT a FROM s.t LIMIT 5", source="postgres", target="teradata")
+    assert "TOP 5" in r["items"][0]["target_sql"]
+
+
+def test_db2_normalisation():
+    r = run("SELECT DECIMAL(a, 9, 2), INTEGER(b), CURRENT DATE - 3 MONTHS FROM s.t WITH UR", source="db2", target="snowflake")
+    it = r["items"][0]
+    for code in ("db2_decimal", "db2_cast_fn", "db2_duration", "db2_isolation"):
+        assert code in codes(it)
+    assert "CAST(a AS DECIMAL(9, 2))" in it["target_sql"] and "WITH UR" not in it["target_sql"]
+
+
+def test_cobol_rebuild_fits_area_b_and_keeps_controls():
+    src = open(os.path.join(os.path.dirname(__file__), "fixtures", "cobol_to_oracle.cbl")).read()
+    r = run(src, source="cobol", target="oracle", output="cobol", filename="acct.cbl")
+    assert r["output"] == "cobol" and r["files"][0]["path"] == "acct.cbl"
+    out = r["files"][0]["content"]
+    assert max(len(l) for l in out.splitlines()) <= 72
+    assert "EXEC SQL OPEN C-ACCT END-EXEC." in out and "EXEC SQL INCLUDE SQLCA END-EXEC." in out
+    assert "INTO :WS-BALANCE" in out and "WITH UR" not in out
+    assert out.count("END-EXEC") == src.count("END-EXEC")
+    # every original non-SQL line survives
+    for line in src.splitlines():
+        if "SQL" not in line and line[6:7] != "*" and not line[7:].strip().startswith(("SELECT", "FROM", "WHERE", "AND", "FETCH", "FOR", "DECLARE", "INTO", "UPDATE", "SET", ":", "END-EXEC", "WITH")):
+            assert line in out, line
+
+
+def test_cobol_free_format_and_no_sql():
+    r = run("       IDENTIFICATION DIVISION.\n       PROCEDURE DIVISION.\n           STOP RUN.", source="cobol", target="postgres")
+    assert [f["code"] for f in r["batch_findings"]] == ["cobol_none"] and r["files"] == []
+    free = "PROCEDURE DIVISION.\n  EXEC SQL SELECT NAME INTO :W-NAME FROM CUST WHERE ID = :W-ID END-EXEC.\n  STOP RUN."
+    r = run(free, source="cobol", target="postgres", output="cobol")
+    assert "INTO :W-NAME FROM CUST WHERE ID = :W-ID" in r["files"][0]["content"]
+
+
+def test_assessment_ignores_free_limit_and_scores():
+    sql = ";\n".join(f"CREATE VIEW s.v{i} AS SELECT a / b AS x FROM s.t" for i in range(6))
+    sql += ";\nCREATE PROCEDURE p AS BEGIN SELECT 1; END"
+    r = run(sql, source="tsql", target="spark", output="assessment", limit=3)
+    assert not r["truncated"] and len(r["items"]) == 7
+    md, csv = r["files"][0]["content"], r["files"][1]["content"]
+    assert "Readiness score" in md and "| Statements | 7 |" in md
+    assert csv.splitlines()[0].startswith("name,kind,line") and len(csv.strip().splitlines()) == 8
+    pt = run(sql, source="tsql", target="spark", output="assessment", lang="pt")["files"][0]["content"]
+    assert "Prontidão" in pt
+
+
+def test_assessment_and_cobol_outputs_listed():
+    assert sqlparity.outputs_for("snowflake")[-1] == "assessment"
+    assert sqlparity.outputs_for("oracle", "cobol") == ["cobol", "sql", "assessment", "parity"]
