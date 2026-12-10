@@ -154,6 +154,29 @@ def _copy(args):
     return 0 if all(r["ok"] for r in results) else 1
 
 
+def _pr(args):
+    import license as LIC
+    import prcomment
+    lic = LIC.current(args.license)
+    files = _collect(args.paths, args.source)
+    r = _run(files, args, output="sql")
+    base = None
+    if args.baseline and os.path.exists(args.baseline):
+        with open(args.baseline, encoding="utf-8") as fh:
+            base = json.load(fh)
+    ver = None
+    if args.verify_json and os.path.exists(args.verify_json):
+        with open(args.verify_json, encoding="utf-8") as fh:
+            ver = json.load(fh)
+    md = prcomment.comment(r, base, ver, lang=args.lang, pro=lic["ok"], files=[p for p, _ in files])
+    if args.out == "-":
+        print(md)
+    else:
+        with open(args.out, "w", encoding="utf-8") as fh:
+            fh.write(md)
+    return 0
+
+
 def _verify(args):
     import verify as V
     # a shiftproof_checks.sql is used as written; anything else is SQL to build the checks from
@@ -164,9 +187,12 @@ def _verify(args):
             pairs += V.parse_checks(open(p, encoding="utf-8").read())
         else:
             rest.append(p)
+    hashes = {}
     if rest:
-        r = _run(_collect(rest, args.source), args, output="parity")
+        files = _collect(rest, args.source)
+        r = _run(files, args, output="parity")
         pairs += V.parse_checks(r["files"][0]["content"] if r["files"] else "")
+        hashes = {it["name"]: V.sql_hash(it["source"]) for it in _run(files, args, output="sql")["items"]}
     if not pairs:
         print("shiftproof: no queries to compare (views and SELECTs are compared; INSERT/UPDATE are not)", file=sys.stderr)
         return 2
@@ -210,7 +236,7 @@ def _verify(args):
             with open(args.baseline, encoding="utf-8") as fh:
                 prev = json.load(fh)
         with open(args.baseline, "w", encoding="utf-8") as fh:
-            json.dump(V.baseline(results, prev, args.source, args.target), fh, indent=2, ensure_ascii=False)
+            json.dump(V.baseline(results, prev, args.source, args.target, hashes), fh, indent=2, ensure_ascii=False)
             fh.write("\n")
     return 0 if all(r["status"] == "matched" for r in results) else 1
 
@@ -266,6 +292,13 @@ def main(argv=None):
     p.add_argument("--license", default=None, help="Shiftproof Pro key (or set SHIFTPROOF_LICENSE)")
     p.add_argument("--lang", default="en", choices=["en", "pt"])
 
+    p = sub.add_parser("pr", help="write the pull request comment: conversion report plus what is already verified (Pro)")
+    common(p)
+    p.add_argument("--baseline", default="shiftproof_verified.json", help="the verified list kept by verify")
+    p.add_argument("--verify-json", default=None, help="results of a verify run in this pull request (its --json)")
+    p.add_argument("--out", default="-", help="file to write the comment into ('-' = print)")
+    p.add_argument("--license", default=None, help="Shiftproof Pro key (or set SHIFTPROOF_LICENSE)")
+
     p = sub.add_parser("verify", help="run the parity checks on both databases and report what matched")
     common(p)
     p.add_argument("--source-url", required=True, help="connection to the old engine, e.g. postgres://user:${PGPASSWORD}@host/db")
@@ -292,6 +325,8 @@ def main(argv=None):
         return _dbt(args)
     if args.cmd == "copy":
         return _copy(args)
+    if args.cmd == "pr":
+        return _pr(args)
 
     files = _collect(args.paths, args.source)
 

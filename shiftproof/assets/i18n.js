@@ -127,7 +127,7 @@
       "int.cli": "Command line",
       "int.clip": "Convert whole folders, write dbt models or a Glue job, and get a Markdown report. Exit code 1 when something needs a look.",
       "int.ci": "GitHub Actions",
-      "int.cip": "Check every pull request that touches SQL. The report lands in the job summary; the build fails on errors or warnings, your choice.",
+      "int.cip": "Check every pull request that touches SQL; the build fails on errors or warnings, your choice. With Pro, one comment per pull request shows what changed, what to look at and what is already proven on both databases.",
       "int.py": "Python and dbt",
       "int.pyp": "Import the engine in your own scripts, or generate dbt models with ref() and source() already wired.",
       "why.title": "Why not just ask a chatbot?",
@@ -361,7 +361,8 @@
       "pj.copyNone": "The code reads no outside tables: nothing to copy.",
       "pj.stage": "Cloud folder for the bulk copy (optional)",
       "pj.dlKit": "Data copy kit (.zip)",
-      "pr.n4": "Copy the data with the kit in copy/ (bulk scripts or cli.py copy)."
+      "pr.n4": "Copy the data with the kit in copy/ (bulk scripts or cli.py copy).",
+      "price.p7": "Pull request comments for teams: what changed and what is already proven"
     },
     pt: {
       "nav.engines": "Bancos",
@@ -487,7 +488,7 @@
       "int.cli": "Linha de comando",
       "int.clip": "Converta pastas inteiras, gere modelos dbt ou um job do Glue e receba um relatório em Markdown. Sai com código 1 quando algo precisa de atenção.",
       "int.ci": "GitHub Actions",
-      "int.cip": "Confira cada pull request que mexe em SQL. O relatório aparece no resumo do job; o build falha em erro ou em aviso, você escolhe.",
+      "int.cip": "Confira cada pull request que mexe em SQL; o build falha em erro ou em aviso, você escolhe. Com o Pro, um comentário por pull request mostra o que mudou, o que olhar e o que já está provado nos dois bancos.",
       "int.py": "Python e dbt",
       "int.pyp": "Importe o motor nos seus scripts, ou gere modelos dbt com ref() e source() já ligados.",
       "why.title": "Por que não pedir para um chatbot?",
@@ -724,7 +725,8 @@
       "pj.copyNone": "O código não lê tabelas de fora: nada para copiar.",
       "pj.stage": "Pasta na nuvem para a cópia em lote (opcional)",
       "pj.dlKit": "Kit de cópia dos dados (.zip)",
-      "pr.n4": "Copie os dados com o kit em copy/ (scripts em lote ou cli.py copy)."
+      "pr.n4": "Copie os dados com o kit em copy/ (scripts em lote ou cli.py copy).",
+      "price.p7": "Comentários em pull request para equipes: o que mudou e o que já está provado"
     }
   };
 

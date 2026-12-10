@@ -53,7 +53,7 @@ Reads in batches, creates each table from the values it sees, writes, then compa
 
 ```bash
 pip install sqlglot==30.40.0
-curl -sO "https://telpe.ai/shiftproof/engine/{shiftproof,cli,verify,license,copydata}.py"
+curl -sO "https://telpe.ai/shiftproof/engine/{shiftproof,cli,verify,license,copydata,prcomment}.py"
 
 python cli.py engines
 python cli.py check   --from athena --to spark views/ --fail-on warning   # exit 1 when something needs a look
@@ -96,6 +96,36 @@ Exit codes: 0 ok, 1 findings at or above `--fail-on`, 2 usage or input error.
 ```
 
 The report is written to the job summary.
+
+### Pull request comments for teams (Pro)
+
+```yaml
+on: pull_request
+permissions:
+  contents: read
+  pull-requests: write
+jobs:
+  shiftproof:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: cesaralves2019/telpe-site/shiftproof/action@main
+        with:
+          from: snowflake
+          to: databricks
+          paths: models/
+          comment: true
+          license: ${{ secrets.SHIFTPROOF_LICENSE }}
+          # optional: prove the changed objects on both databases in every pull request
+          drivers: snowflake-connector-python databricks-sql-connector
+          source-url: ${{ secrets.SHIFTPROOF_SOURCE_URL }}
+          target-url: ${{ secrets.SHIFTPROOF_TARGET_URL }}
+```
+
+One comment per pull request, updated on every push: each changed object with its conversion status and
+its parity status, read from `shiftproof_verified.json` (verified, verified but changed since, not yet
+verified) or from the verify run in this pull request. Commit `shiftproof_verified.json` after a verify
+run so the team keeps the list of what is already proven.
 
 ## Python
 

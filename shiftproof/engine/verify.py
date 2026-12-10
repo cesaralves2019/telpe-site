@@ -374,14 +374,23 @@ def markdown(results, source_name, target_name, lang="en"):
     return "\n".join(L) + "\n"
 
 
-def baseline(results, previous=None, source=None, target=None):
-    """shiftproof_verified.json: every object that matched, with when and the fingerprint hash.
-    Objects that matched before and were not run now are kept, so the list only grows."""
+def sql_hash(sql):
+    """The object's SQL, whitespace, case and comments aside: tells a later pull request whether the
+    code changed since it was verified."""
+    s = re.sub(r"--[^\n]*|/\*.*?\*/", " ", sql or "", flags=re.S)
+    return hashlib.sha256(re.sub(r"\s+", " ", s).strip().rstrip(";").lower().encode()).hexdigest()[:16]
+
+
+def baseline(results, previous=None, source=None, target=None, sql_hashes=None):
+    """shiftproof_verified.json: every object that matched, with when, the fingerprint hash and the hash
+    of its SQL. Objects that matched before and were not run now are kept, so the list only grows."""
     now = _dt.datetime.now(_dt.timezone.utc).replace(microsecond=0).isoformat()
     objs = dict((previous or {}).get("objects", {}))
     for r in results:
         if r["status"] == "matched":
             objs[r["name"]] = {"verified_at": now, "hash": r["hash"], "rows": r.get("rows")}
+            if sql_hashes and r["name"] in sql_hashes:
+                objs[r["name"]]["sql"] = sql_hashes[r["name"]]
         else:
             objs.pop(r["name"], None)
     return {"tool": "shiftproof", "engine": shiftproof.ENGINE_VERSION, "source": source, "target": target,

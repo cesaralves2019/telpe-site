@@ -1,5 +1,5 @@
 name: Shiftproof check
-description: Convert SQL to another engine and fail the build when the migration report has errors (or warnings).
+description: Convert SQL to another engine, fail the build on errors, and (Pro) comment on pull requests with what is already proven on both databases.
 author: Telpe AI
 branding:
   icon: check-circle
@@ -22,6 +22,34 @@ inputs:
     description: "Report language: en or pt"
     required: false
     default: en
+  comment:
+    description: "Pro: keep one comment on the pull request with the conversion and the verified list (true/false). Needs permissions: pull-requests: write"
+    required: false
+    default: "false"
+  license:
+    description: "Shiftproof Pro key (store it as a secret)"
+    required: false
+    default: ""
+  source-url:
+    description: "Optional, Pro: connection to the old database (a secret) to verify the changed objects in this pull request"
+    required: false
+    default: ""
+  target-url:
+    description: "Optional, Pro: connection to the new database (a secret)"
+    required: false
+    default: ""
+  drivers:
+    description: "pip packages for the two connections, e.g. pyathena databricks-sql-connector"
+    required: false
+    default: ""
+  baseline:
+    description: "The verified list kept by verify"
+    required: false
+    default: shiftproof_verified.json
+  github-token:
+    description: Token used to read the pull request and write the comment
+    required: false
+    default: ${{ github.token }}
 runs:
   using: composite
   steps:
@@ -31,6 +59,28 @@ runs:
     - name: Install sqlglot
       shell: bash
       run: python -m pip install --quiet sqlglot==30.40.0
+    - name: Database drivers
+      if: inputs.drivers != ''
+      shell: bash
+      env:
+        SP_DRIVERS: ${{ inputs.drivers }}
+      run: |
+        read -r -a D <<< "$SP_DRIVERS"
+        python -m pip install --quiet -- "${D[@]}"
+    - name: Shiftproof pull request comment
+      if: inputs.comment == 'true' && github.event_name == 'pull_request'
+      shell: bash
+      env:
+        GITHUB_TOKEN: ${{ inputs.github-token }}
+        SHIFTPROOF_LICENSE: ${{ inputs.license }}
+        SP_FROM: ${{ inputs.from }}
+        SP_TO: ${{ inputs.to }}
+        SP_PATHS: ${{ inputs.paths }}
+        SP_LANG: ${{ inputs.lang }}
+        SP_BASELINE: ${{ inputs.baseline }}
+        SP_SOURCE_URL: ${{ inputs.source-url }}
+        SP_TARGET_URL: ${{ inputs.target-url }}
+      run: python "$GITHUB_ACTION_PATH/comment.py"
     - name: Shiftproof check
       shell: bash
       # Inputs go through env, never straight into the script, so a path cannot inject shell code.
