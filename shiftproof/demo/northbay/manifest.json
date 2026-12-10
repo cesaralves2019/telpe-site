@@ -1,0 +1,19 @@
+{
+ "name": "northbay",
+ "source": "postgres",
+ "target": "databricks",
+ "files": [
+  "marts/category_sales.sql",
+  "marts/coupon_rank.sql",
+  "marts/customer_value.sql",
+  "marts/daily_revenue.sql",
+  "marts/units_per_order.sql",
+  "marts/weekday_sales.sql",
+  "procedures/refresh_snapshot.sql",
+  "reports/monthly_channel.sql",
+  "reports/segment_mix.sql",
+  "staging/stg_customers.sql",
+  "staging/stg_order_items.sql",
+  "staging/stg_orders.sql"
+ ]
+}

@@ -39,7 +39,8 @@ function saveBlob(name, blob) {
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1500);
 }
-const pro = () => ws.account.state().pro;
+// the demo project (sample code, nobody's data) shows every Pro deliverable without a key
+const pro = () => ws.account.state().pro || !!(project && project.demo);
 const slug = (s) => (s || "project").replace(/[^\w.-]+/g, "_").slice(0, 60) || "project";
 
 // ------------------------------------------------------------------ selects
@@ -115,7 +116,7 @@ async function fromFileList(list) {
   return out;
 }
 // One folder at the top of everything is the project's name; it is taken off the paths.
-function load(files, name) {
+function load(files, name, demo = false) {
   if (files.length > MAX_FILES) throw new Error(t("pj.tooMany", { n: MAX_FILES }));
   const tops = new Set(files.map((f) => f.path.split("/")[0]));
   if (tops.size === 1 && files.every((f) => f.path.includes("/"))) {
@@ -125,14 +126,24 @@ function load(files, name) {
   const dbt = isDbt(files);
   if (!dbt) files = files.filter((f) => CODE.test(f.path));
   files.sort((a, b) => a.path.localeCompare(b.path));
-  project = { name: name || "project", files, dbt };
+  project = { name: name || "project", files, dbt, demo };
   fillOutputs();
   last = null;
-  const g = dbt ? null : guessSource(files);
+  const g = dbt || demo ? null : guessSource(files);
   if (g && g !== $("#from").value) { $("#from").value = g; if (g === "cobol" && $("#to").value === "spark") $("#to").value = "oracle"; fillOutputs(); }
   renderFiles(); render();
   if (!files.length) { status(t("pj.none"), true); return; }
   run();
+}
+// The Northbay sample warehouse from the demo page (demo/northbay), PostgreSQL to Databricks.
+async function loadDemo() {
+  status(t("pj.reading"));
+  try {
+    const m = await (await fetch("demo/northbay/manifest.json")).json();
+    const files = await Promise.all(m.files.map(async (p) => ({ path: p, text: await (await fetch("demo/northbay/" + p)).text() })));
+    $("#from").value = m.source; $("#to").value = m.target; fillOutputs();
+    load(files, m.name, true);
+  } catch (err) { status(t("pj.readFail") + String(err.message || err), true); }
 }
 async function take(promise, name) {
   status(t("pj.reading"));
@@ -191,6 +202,7 @@ function render() {
   if (!last) { out.innerHTML = `<div class="empty">${esc(t(project ? "pj.waiting" : "pj.empty"))}</div>`; return; }
   const s = last.summary, lang = window.SP.lang;
   let h = verdict(last.executive) + figures(s);
+  if (project && project.demo) h += `<p class="pj-dbt">${t("pj.demoNote")}</p>`;
   if (last.dbt) h += `<p class="pj-dbt">${esc(t("pj.dbtLine", { p: last.dbt.project, m: s.models, k: s.macros, a: last.dbt.adapter }))}</p>`;
   const lock = pro() ? "" : ` <span class="tag">Pro</span>`;
   h += `<div class="pj-acts">
@@ -356,5 +368,6 @@ document.addEventListener("DOMContentLoaded", () => {
     if (r.ok) { booted = true; $("#convert").disabled = false; status(t("app.ready")); }
     else status(t("app.failed") + r.error, true);
   });
+  if (new URLSearchParams(location.search).get("demo") === "northbay") loadDemo();
   render();
 });
