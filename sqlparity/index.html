@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SQLParity · Translate SQL between 16 engines and prove it returns the same answer</title>
+<meta name="description" content="Convert SQL between Athena, Spark, AWS Glue, Databricks, Snowflake, BigQuery, Redshift, Postgres and 8 more engines, with a risk report for every statement and parity checks that prove both sides return the same data. Browser, CLI and GitHub Action. Your SQL never leaves your machine.">
+<meta name="theme-color" content="#0a0c10">
+<meta property="og:title" content="SQLParity · Translate SQL between 16 engines. Prove it returns the same answer.">
+<meta property="og:description" content="Any engine to any engine, a risk report per statement, parity checks, CLI and GitHub Action. Free, local, deterministic.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://telpe.ai/sqlparity/">
+<link rel="canonical" href="https://telpe.ai/sqlparity/">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%233ee6a8'/%3E%3Crect x='8' y='11' width='16' height='3.2' rx='1.6' fill='%2306120d'/%3E%3Crect x='8' y='18' width='16' height='3.2' rx='1.6' fill='%2306120d'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="assets/sp.css?b=20261210c">
+<script src="assets/i18n.js?b=20261210b"></script>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"SoftwareApplication","name":"SQLParity","applicationCategory":"DeveloperApplication","operatingSystem":"Web browser, Linux, macOS, Windows","url":"https://telpe.ai/sqlparity/","description":"Converts SQL between Athena, Presto, Trino, Spark, Databricks, Hive, BigQuery, Snowflake, Redshift, PostgreSQL, MySQL, SQL Server, Oracle, DuckDB, ClickHouse and SQLite, with a migration risk report, parity checks, dbt models, AWS Glue jobs, PySpark scripts and Databricks notebooks. Browser, CLI and GitHub Action.","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"publisher":{"@type":"Organization","name":"Telpe AI","url":"https://telpe.ai/"}}
+</script>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="./"><span class="mark">=</span>sqlparity <small>by Telpe AI</small></a>
+    <nav>
+      <a class="hide-sm" href="#engines" data-i18n="nav.engines">Engines</a>
+      <a class="hide-sm" href="#parity" data-i18n="nav.parity">Parity</a>
+      <a class="hide-sm" href="#integrate" data-i18n="nav.integrate">Integrations</a>
+      <a class="hide-sm" href="#pricing" data-i18n="nav.pricing">Pricing</a>
+      <span class="lang" role="group" aria-label="Language"><button data-lang="en" aria-pressed="true">EN</button><button data-lang="pt" aria-pressed="false">PT</button></span>
+      <a class="btn primary small" href="app.html" data-i18n="nav.app">Open the converter</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <section class="hero">
+    <div class="wrap hero-grid">
+      <div>
+        <span class="kicker" data-i18n="hero.kicker">v1.0 · 16 engines · runs locally</span>
+        <h1 data-i18n="hero.title">Translate SQL between 16 engines. Prove it returns the same answer.</h1>
+        <p class="lead" data-i18n="hero.lead"></p>
+        <div class="ctas">
+          <a class="btn primary" href="app.html" data-i18n="hero.cta">Open the converter</a>
+          <a class="btn ghost" href="#integrate" data-i18n="hero.cta2">Use the CLI</a>
+        </div>
+        <p class="trust">$ <span data-i18n="hero.trust">Deterministic. Your SQL never leaves your machine.</span></p>
+      </div>
+      <div class="term" aria-label="Terminal example">
+        <div class="bar"><i></i><i></i><i></i><span>~/warehouse</span></div>
+<pre><span class="p">$</span> <span class="c">python cli.py check --from athena --to spark views/ --fail-on warning</span>
+<span class="c">## SQLParity report: Amazon Athena → Spark SQL</span>
+<span class="d">2 statement(s) · 0 error · 1 to check · 2 fixed · 1 notes</span>
+
+<span class="c">### sales.daily</span> <span class="d">(line 1)</span>
+<span class="w">● check</span>  SUM(amount) / COUNT(*): Athena truncates
+         integers (7/2 = 3), Spark returns 3.5
+<span class="g">● fixed</span>  removed catalog prefix awsdatacatalog.
+<span class="g">● fixed</span>  array_agg(... ORDER BY ts) kept in order
+<span class="c">### query_2</span> <span class="d">(line 5)</span>
+<span class="b">● note</span>   not a CREATE VIEW: converted as a query
+
+<span class="p">$</span> <span class="c">echo $?</span>
+<span class="r">1</span>
+<span class="p">$</span> <span class="c">python cli.py convert --from athena --to spark --output glue --checks views/</span>
+<span class="d">sqlparity_out/sqlparity_glue_job.py
+sqlparity_out/sqlparity_checks.sql
+sqlparity_out/sqlparity_report.md</span></pre>
+      </div>
+    </div>
+  </section>
+
+  <section class="block" id="engines">
+    <div class="wrap">
+      <h2 data-i18n="eng.title">16 engines, any direction</h2>
+      <div class="engines"><span>Amazon Athena</span><span>Presto</span><span>Trino</span><span>Spark SQL</span><span>AWS Glue</span><span>Databricks</span><span>Hive</span><span>BigQuery</span><span>Snowflake</span><span>Amazon Redshift</span><span>PostgreSQL</span><span>MySQL</span><span>SQL Server</span><span>Oracle</span><span>DuckDB</span><span>ClickHouse</span><span>SQLite</span><span>PySpark</span></div>
+      <p class="sub" data-i18n="eng.sub">Pick any source and any target. Popular routes:</p>
+      <div class="routes">
+        <a href="app.html?from=athena&amp;to=spark">Athena → AWS Glue / Spark</a>
+        <a href="app.html?from=spark&amp;to=athena">Spark SQL / Glue → Athena</a>
+        <a href="app.html?from=pyspark&amp;to=athena">Glue job (.py) → Athena</a>
+        <a href="app.html?from=snowflake&amp;to=databricks">Snowflake → Databricks</a>
+        <a href="app.html?from=bigquery&amp;to=snowflake">BigQuery → Snowflake</a>
+        <a href="app.html?from=redshift&amp;to=snowflake">Redshift → Snowflake</a>
+        <a href="app.html?from=redshift&amp;to=postgres">Redshift → PostgreSQL</a>
+        <a href="app.html?from=tsql&amp;to=databricks">SQL Server → Databricks</a>
+        <a href="app.html?from=postgres&amp;to=duckdb">PostgreSQL → DuckDB</a>
+        <a href="app.html?from=athena&amp;to=bigquery">Athena → BigQuery</a>
+        <a href="app.html?from=oracle&amp;to=postgres">Oracle → PostgreSQL</a>
+        <a href="app.html?from=mysql&amp;to=postgres">MySQL → PostgreSQL</a>
+      </div>
+    </div>
+  </section>
+
+  <section class="block" id="example">
+    <div class="wrap">
+      <h2 data-i18n="ex.title">Before and after</h2>
+      <div class="code-pair">
+        <div>
+          <p class="label" data-i18n="ex.in">Athena</p>
+<pre>CREATE VIEW sales.daily AS
+SELECT customer_id,
+  sum(qty) / count(*) AS avg_qty,
+  array_agg(sku ORDER BY ts) AS skus,
+  url_extract_host(ref) AS host
+FROM sales.orders
+GROUP BY 1, 4
+ORDER BY 2</pre>
+        </div>
+        <div>
+          <p class="label" data-i18n="ex.out">Spark SQL from SQLParity</p>
+<pre>SELECT
+  customer_id,
+  SUM(qty) / COUNT(*) AS avg_qty,   -- ⚠ check: integer division
+  TRANSFORM(ARRAY_SORT(COLLECT_LIST(
+    STRUCT(ts AS k, sku AS v))), s -> s.v) AS skus,
+  PARSE_URL(ref, 'HOST') AS host
+FROM sales.orders
+GROUP BY 1, 4
+ORDER BY 2 NULLS LAST</pre>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="block" id="parity">
+    <div class="wrap par">
+      <div>
+        <h2 data-i18n="par.title">Don't hope it matches. Check.</h2>
+        <p class="sub" data-i18n="par.sub"></p>
+        <ul>
+          <li class="m" data-i18n="par.p1"></li>
+          <li class="x" data-i18n="par.p2"></li>
+          <li class="a" data-i18n="par.p3"></li>
+        </ul>
+      </div>
+      <div class="term">
+        <div class="bar"><i></i><i></i><i></i><span>sqlparity_checks.sql</span></div>
+<pre><span class="d">-- ==== sales.daily
+-- on Amazon Athena:</span>
+<span class="c">SELECT COUNT(*) AS row_count,
+  COUNT("avg_amt") AS avg_amt__non_null,
+  COUNT(DISTINCT "avg_amt") AS avg_amt__distinct
+FROM sales.daily;</span>
+<span class="d">-- on Spark SQL:</span>
+<span class="c">SELECT COUNT(*) AS row_count,
+  COUNT(`avg_amt`) AS avg_amt__non_null,
+  COUNT(DISTINCT `avg_amt`) AS avg_amt__distinct
+FROM sales.daily;</span>
+
+<span class="d">-- example run:
+  athena  row_count=1204  avg_amt__distinct=</span><span class="g">311</span>
+<span class="d">  spark   row_count=1204  avg_amt__distinct=</span><span class="w">1187</span>  <span class="w">← look here</span></pre>
+      </div>
+    </div>
+  </section>
+
+  <section class="block" id="catches">
+    <div class="wrap">
+      <h2 data-i18n="catch.title">The differences a plain transpiler lets through</h2>
+      <p class="sub" data-i18n="catch.sub">These queries run on both engines. They just don't return the same thing.</p>
+      <div class="table-scroll">
+        <table class="compare">
+          <thead><tr><th data-i18n="catch.th1">In Athena</th><th data-i18n="catch.th2">Naively in Spark</th><th data-i18n="catch.th3">What SQLParity does</th></tr></thead>
+          <tbody>
+            <tr><td data-i18n-html="catch.r1a"></td><td data-i18n-html="catch.r1b"></td><td data-i18n-html="catch.r1c"></td></tr>
+            <tr><td data-i18n-html="catch.r2a"></td><td data-i18n-html="catch.r2b"></td><td data-i18n-html="catch.r2c"></td></tr>
+            <tr><td data-i18n-html="catch.r3a"></td><td data-i18n-html="catch.r3b"></td><td data-i18n-html="catch.r3c"></td></tr>
+            <tr><td data-i18n-html="catch.r4a"></td><td data-i18n-html="catch.r4b"></td><td data-i18n-html="catch.r4c"></td></tr>
+            <tr><td data-i18n-html="catch.r5a"></td><td data-i18n-html="catch.r5b"></td><td data-i18n-html="catch.r5c"></td></tr>
+            <tr><td data-i18n-html="catch.r6a"></td><td data-i18n-html="catch.r6b"></td><td data-i18n-html="catch.r6c"></td></tr>
+            <tr><td data-i18n-html="catch.r7a"></td><td data-i18n-html="catch.r7b"></td><td data-i18n-html="catch.r7c"></td></tr>
+            <tr><td data-i18n-html="catch.r8a"></td><td data-i18n-html="catch.r8b"></td><td data-i18n-html="catch.r8c"></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section class="block" id="integrate">
+    <div class="wrap">
+      <h2 data-i18n="int.title">Fits where you already work</h2>
+      <p class="sub" data-i18n="int.sub"></p>
+      <div class="cards">
+        <div class="card"><span class="tag">web</span><h3 data-i18n="int.web">Browser</h3><p data-i18n="int.webp"></p>
+<pre><span class="d"># any route, as a link</span>
+<a href="app.html?from=snowflake&amp;to=databricks">telpe.ai/sqlparity/app.html?from=snowflake&amp;to=databricks</a></pre></div>
+        <div class="card"><span class="tag">cli</span><h3 data-i18n="int.cli">Command line</h3><p data-i18n="int.clip"></p>
+<pre><span class="k">pip install</span> sqlglot==30.40.0
+<span class="k">curl</span> -sO https://telpe.ai/sqlparity/engine/sqlparity.py
+<span class="k">curl</span> -sO https://telpe.ai/sqlparity/engine/cli.py
+<span class="k">python</span> cli.py convert --from bigquery --to snowflake \
+  --output dbt --checks models/</pre></div>
+        <div class="card"><span class="tag">ci</span><h3 data-i18n="int.ci">GitHub Actions</h3><p data-i18n="int.cip"></p>
+<pre><span class="d"># .github/workflows/sql.yml</span>
+- <span class="k">uses</span>: cesaralves2019/telpe-site/sqlparity/action@main
+  <span class="k">with</span>:
+    from: athena
+    to: spark
+    paths: views/
+    fail-on: warning</pre></div>
+        <div class="card"><span class="tag">python</span><h3 data-i18n="int.py">Python and dbt</h3><p data-i18n="int.pyp"></p>
+<pre><span class="k">import</span> json, sqlparity
+r = json.loads(sqlparity.convert(sql, json.dumps(
+    {"source": "redshift", "target": "bigquery", "output": "dbt"})))
+<span class="k">for</span> f <span class="k">in</span> r["files"]: print(f["path"])</pre></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="block" id="why">
+    <div class="wrap">
+      <h2 data-i18n="why.title">Why not just ask a chatbot?</h2>
+      <p class="sub" data-i18n="why.sub"></p>
+      <div class="table-scroll">
+        <table class="compare why">
+          <thead><tr><th data-i18n="why.th0"></th><th data-i18n="why.th1">Chat assistant</th><th data-i18n="why.th2">Vendor converters</th><th class="hl" data-i18n="why.th3">SQLParity</th></tr></thead>
+          <tbody>
+            <tr><td data-i18n="why.r1"></td><td class="no" data-i18n="why.no"></td><td class="yes" data-i18n="why.yes"></td><td class="yes hl" data-i18n="why.yes"></td></tr>
+            <tr><td data-i18n="why.r2"></td><td class="yes" data-i18n="why.yes"></td><td class="some" data-i18n="why.into"></td><td class="yes hl" data-i18n="why.yes"></td></tr>
+            <tr><td data-i18n="why.r3"></td><td class="some" data-i18n="why.some"></td><td class="some" data-i18n="why.some"></td><td class="yes hl" data-i18n="why.yes"></td></tr>
+            <tr><td data-i18n="why.r4"></td><td class="no" data-i18n="why.no"></td><td class="some" data-i18n="why.some"></td><td class="yes hl" data-i18n="why.yes"></td></tr>
+            <tr><td data-i18n="why.r5"></td><td class="no" data-i18n="why.no"></td><td class="some" data-i18n="why.some"></td><td class="yes hl" data-i18n="why.yes"></td></tr>
+            <tr><td data-i18n="why.r6"></td><td class="no" data-i18n="why.no"></td><td class="some" data-i18n="why.some"></td><td class="yes hl" data-i18n="why.yes"></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="sub" style="margin-top:18px" data-i18n="why.note"></p>
+    </div>
+  </section>
+
+  <section class="block" id="how">
+    <div class="wrap">
+      <h2 data-i18n="how.title">How it works</h2>
+      <p class="sub" data-i18n="how.sub"></p>
+      <div class="steps">
+        <div class="step"><div class="n">01</div><h3 data-i18n="how.s1t"></h3><p data-i18n="how.s1p"></p></div>
+        <div class="step"><div class="n">02</div><h3 data-i18n="how.s2t"></h3><p data-i18n="how.s2p"></p></div>
+        <div class="step"><div class="n">03</div><h3 data-i18n="how.s3t"></h3><p data-i18n="how.s3p"></p></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="block" id="pricing">
+    <div class="wrap">
+      <h2 data-i18n="price.title">Pricing</h2>
+      <p class="sub" data-i18n="price.sub"></p>
+      <div class="plans">
+        <div class="plan">
+          <h3 data-i18n="price.free">Free</h3>
+          <div class="price">$0</div>
+          <p class="note" data-i18n="price.freeNote"></p>
+          <ul>
+            <li data-i18n="price.f1"></li><li data-i18n="price.f2"></li><li data-i18n="price.f3"></li><li data-i18n="price.f4"></li>
+          </ul>
+          <a class="btn ghost" href="app.html" data-i18n="price.freeCta">Open the converter</a>
+        </div>
+        <div class="plan pro">
+          <h3><span data-i18n="price.pro">Pro</span><span class="badge" data-i18n="price.proBadge">Launching soon</span></h3>
+          <div class="price"><span data-i18n="price.proPrice">$29</span><small data-i18n="price.per">/month</small></div>
+          <p class="note" data-i18n="price.proNote"></p>
+          <ul>
+            <li data-i18n="price.p1"></li><li data-i18n="price.p2"></li><li data-i18n="price.p3"></li><li data-i18n="price.p4"></li>
+          </ul>
+          <a class="btn primary" href="https://github.com/cesaralves2019/telpe-site/issues/1" target="_blank" rel="noopener" data-i18n="price.proCta">Get notified at launch</a>
+          <p class="note" style="margin:10px 0 0" data-i18n="price.proHow"></p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="block faq" id="faq">
+    <div class="wrap">
+      <h2 data-i18n="faq.title">Questions</h2>
+      <details><summary data-i18n="faq.q1"></summary><p data-i18n="faq.a1"></p></details>
+      <details><summary data-i18n="faq.q2"></summary><p data-i18n="faq.a2"></p></details>
+      <details><summary data-i18n="faq.q3"></summary><p data-i18n="faq.a3"></p></details>
+      <details><summary data-i18n="faq.q4"></summary><p data-i18n="faq.a4"></p></details>
+      <details><summary data-i18n="faq.q5"></summary><p data-i18n="faq.a5"></p></details>
+    </div>
+  </section>
+</main>
+
+<footer class="foot">
+  <div class="wrap"><span data-i18n="foot.made">SQLParity is made by Telpe AI.</span> <span data-i18n="foot.tm"></span> · <a href="https://github.com/cesaralves2019/telpe-site/tree/main/sqlparity" target="_blank" rel="noopener">GitHub</a> · <a href="https://github.com/cesaralves2019/telpe-site/issues/1" target="_blank" rel="noopener">Pro</a></div>
+</footer>
+</body>
+</html>

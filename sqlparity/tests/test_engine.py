@@ -1,17 +1,17 @@
-"""Tests for the SparkPort engine. Run: python3 -m pytest sparkport/tests -q  (needs sqlglot==30.40.0)"""
+"""Tests for the SQLParity engine. Run: python3 -m pytest sqlparity/tests -q  (needs sqlglot==30.40.0)"""
 import ast
 import json
 import os
 import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "engine"))
-import sparkport  # noqa: E402
+import sqlparity  # noqa: E402
 
 
 def run(sql, **opts):
     opts.setdefault("source", "athena")
     opts.setdefault("target", "spark")
-    return json.loads(sparkport.convert(sql, json.dumps(opts)))
+    return json.loads(sqlparity.convert(sql, json.dumps(opts)))
 
 
 def codes(item):
@@ -242,8 +242,8 @@ def test_passthrough_and_unsupported_on_other_targets():
 
 def test_all_pairs_do_not_crash():
     sql = "CREATE VIEW v AS SELECT a, COUNT(*) AS n, SUM(b) / 2 AS h FROM s.t WHERE c > 1 GROUP BY a ORDER BY n DESC"
-    for src in sparkport.DIALECTS:
-        for dst in sparkport.DIALECTS:
+    for src in sqlparity.DIALECTS:
+        for dst in sqlparity.DIALECTS:
             r = run(sql, source=src, target=dst)
             assert r["items"][0]["kind"] in ("view", "error"), (src, dst)
             assert r["items"][0]["kind"] == "view", (src, dst, r["items"][0].get("error"))

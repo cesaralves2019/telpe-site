@@ -1,0 +1,61 @@
+# SQLParity
+
+Translate SQL between 16 engines and prove it returns the same answer. Live at https://telpe.ai/sqlparity/.
+
+Engines (source and target): Athena, Presto, Trino, Spark SQL, Databricks, Hive, BigQuery, Snowflake, Redshift,
+PostgreSQL, MySQL, SQL Server, Oracle, DuckDB, ClickHouse, SQLite. PySpark / AWS Glue `.py` scripts as a source.
+
+Outputs: SQL script in dependency order, dbt models (`ref()` / `source()`), AWS Glue job, PySpark script,
+Databricks notebook, Athena deploy script (boto3), parity checks.
+
+## Command line
+
+```bash
+pip install sqlglot==30.40.0
+curl -sO https://telpe.ai/sqlparity/engine/sqlparity.py
+curl -sO https://telpe.ai/sqlparity/engine/cli.py
+
+python cli.py engines
+python cli.py check   --from athena --to spark views/ --fail-on warning   # exit 1 when something needs a look
+python cli.py convert --from bigquery --to snowflake --output dbt --checks models/ --out build/
+python cli.py report  --from snowflake --to databricks models/ --lang pt > report.md
+```
+
+Exit codes: 0 ok, 1 findings at or above `--fail-on`, 2 usage or input error.
+
+## GitHub Action
+
+```yaml
+- uses: actions/checkout@v4
+- uses: cesaralves2019/telpe-site/sqlparity/action@main
+  with:
+    from: athena
+    to: spark
+    paths: views/ jobs/*.sql
+    fail-on: warning   # error (default), warning or never
+```
+
+The report is written to the job summary.
+
+## Python
+
+```python
+import json, sqlparity
+r = json.loads(sqlparity.convert(sql, json.dumps({"source": "redshift", "target": "bigquery", "output": "dbt"})))
+print(sqlparity.report_markdown(r))
+for f in r["files"]:
+    print(f["path"])
+```
+
+## Parity checks
+
+`--output parity` (or `--checks` on `convert`) writes `sqlparity_checks.sql`: for every object, one query per engine
+with the row count and the non-NULL and distinct counts of each column. Run both after the migration; every number
+must match.
+
+## Layout
+
+- `engine/sqlparity.py`: the engine (rules, report, outputs). `engine/cli.py`: the command line.
+- `engine/sqlglot-30.40.0-py3-none-any.whl`: vendored for the browser (Pyodide).
+- `assets/`: the web page (no build step). `action/`: the GitHub Action.
+- `tests/`: `python3 -m pytest sqlparity/tests -q`; `tests/fixtures/` holds one real-world case per route.

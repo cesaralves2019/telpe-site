@@ -1,4 +1,4 @@
-// Runs the SparkPort engine (Python, via Pyodide) off the main thread.
+// Runs the SQLParity engine (Python, via Pyodide) off the main thread.
 const PYODIDE = "https://cdn.jsdelivr.net/npm/pyodide@314.0.8/";
 const ENGINE = new URL("../engine/", self.location.href).href;
 const WHEEL = "sqlglot-30.40.0-py3-none-any.whl";
@@ -10,23 +10,27 @@ async function boot() {
   const py = await loadPyodide({ indexURL: PYODIDE });
   const [whl, src] = await Promise.all([
     fetch(ENGINE + WHEEL).then((r) => { if (!r.ok) throw new Error("engine " + r.status); return r.arrayBuffer(); }),
-    fetch(ENGINE + "sparkport.py?b=" + BUILD).then((r) => { if (!r.ok) throw new Error("engine " + r.status); return r.text(); }),
+    fetch(ENGINE + "sqlparity.py?b=" + BUILD).then((r) => { if (!r.ok) throw new Error("engine " + r.status); return r.text(); }),
   ]);
   py.unpackArchive(new Uint8Array(whl), "wheel");
-  py.FS.writeFile("/home/pyodide/sparkport.py", src);
+  py.FS.writeFile("/home/pyodide/sqlparity.py", src);
   py.runPython("import sys; sys.path.insert(0, '/home/pyodide')");
-  return py.pyimport("sparkport").convert;
+  const mod = py.pyimport("sqlparity");
+  return { convert: mod.convert, report: mod.report_markdown };
 }
 
 self.onmessage = async (e) => {
   const { id, type, sql, options } = e.data;
   try {
     if (!ready) ready = boot();
-    const convert = await ready;
+    const eng = await ready;
     if (type === "boot") return self.postMessage({ id, ok: true });
     const t0 = performance.now();
-    const out = convert(sql, JSON.stringify(options || {}));
-    self.postMessage({ id, ok: true, result: JSON.parse(out), ms: Math.round(performance.now() - t0) });
+    const out = eng.convert(sql, JSON.stringify(options || {}));
+    const ms = Math.round(performance.now() - t0);
+    // The Markdown report in both languages, for "Copy as Markdown" (pull requests, tickets).
+    const md = { en: eng.report(out, "en"), pt: eng.report(out, "pt") };
+    self.postMessage({ id, ok: true, result: JSON.parse(out), md, ms });
   } catch (err) {
     ready = null;
     self.postMessage({ id, ok: false, error: String((err && err.message) || err).slice(0, 400) });

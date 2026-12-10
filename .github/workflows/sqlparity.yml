@@ -1,0 +1,30 @@
+name: SQLParity
+on:
+  push:
+    branches: [main]
+    paths: ["sqlparity/**", ".github/workflows/sqlparity.yml"]
+  pull_request:
+    paths: ["sqlparity/**", ".github/workflows/sqlparity.yml"]
+permissions:
+  contents: read
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install --quiet sqlglot==30.40.0 pytest
+      - run: python -m pytest sqlparity/tests -q
+  action:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: The action itself, on a real fixture
+        uses: ./sqlparity/action
+        with:
+          from: trino
+          to: spark
+          paths: sqlparity/tests/fixtures/trino_to_spark.sql
+          fail-on: error

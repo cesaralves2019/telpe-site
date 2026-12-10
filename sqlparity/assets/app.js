@@ -1,6 +1,6 @@
-// SparkPort converter page.
+// SQLParity converter page.
 const FREE_LIMIT = 3;
-const BUILD = "20261210";
+const BUILD = "20261210b";
 const $ = (s) => document.querySelector(s);
 const t = (k, v) => window.SP.t(k, v);
 
@@ -15,12 +15,12 @@ function outputsFor(target) {
   let out = ["sql", "dbt"];
   if (SPARKISH.has(target)) out = (target === "hive" ? ["glue", "pyspark"] : ["glue", "pyspark", "databricks"]).concat(out);
   if (target === "athena") out = ["athena_deploy"].concat(out);
-  return out;
+  return out.concat(["parity"]);
 }
 const PRESETS = [
   ["athena", "spark", "glue"], ["spark", "athena", "athena_deploy"], ["pyspark", "athena", "sql"],
   ["snowflake", "databricks", "databricks"], ["bigquery", "snowflake", "dbt"], ["redshift", "postgres", "sql"],
-  ["tsql", "databricks", "sql"], ["spark", "spark", "glue"],
+  ["tsql", "databricks", "sql"], ["spark", "spark", "glue"], ["mysql", "postgres", "parity"], ["oracle", "postgres", "sql"],
 ];
 
 const SAMPLES = {
@@ -173,7 +173,7 @@ function call(msg) {
 }
 
 // ------------------------------------------------------------------ state
-let last = null;
+let last = null, lastMd = null;
 let tab = "report";
 
 function status(text, err) { const s = $("#status"); s.textContent = text; s.classList.toggle("err", !!err); }
@@ -203,7 +203,7 @@ function remember() {
   const u = new URL(location.href);
   u.searchParams.set("from", $("#from").value); u.searchParams.set("to", $("#to").value);
   history.replaceState(null, "", u);
-  document.title = `${SOURCES[$("#from").value]} → ${DIALECTS[$("#to").value]} · SparkPort`;
+  document.title = `${SOURCES[$("#from").value]} → ${DIALECTS[$("#to").value]} · SQLParity`;
 }
 
 async function run() {
@@ -219,6 +219,7 @@ async function run() {
   if (!r.ok) { status(t("app.failed") + r.error, true); return; }
   booted = true;
   last = r.result;
+  lastMd = r.md || null;
   status(t("app.done", { n: last.items.length, ms: r.ms }));
   render();
 }
@@ -233,7 +234,7 @@ function render() {
   let html = "";
   if (last.truncated) html += `<div class="limit">${t("app.limit", { n: last.items.length, total: last.total_statements })}</div>`;
   const c = last.counts;
-  html += `<div class="chips">${["error", "warning", "fixed", "info"].filter((k) => c[k]).map((k) => `<span class="chip ${k}">${esc(t("app.cnt." + k, { n: c[k] }))}</span>`).join("")}</div>`;
+  html += `<div class="chips">${["error", "warning", "fixed", "info"].filter((k) => c[k]).map((k) => `<span class="chip ${k}">${esc(t("app.cnt." + k, { n: c[k] }))}</span>`).join("")}${lastMd ? `<button class="btn ghost small" id="copy-md">${esc(t("app.copyMd"))}</button>` : ""}</div>`;
 
   if (tab === "report") {
     if (last.batch_findings.length) html += `<div class="view-card">${last.batch_findings.map(lvl).join("")}</div>`;
@@ -246,7 +247,6 @@ function render() {
       html += fs.length ? fs.map(lvl).join("") : `<div class="finding none">${esc(t("app.noFindings"))}</div>`;
       html += `</div>`;
     }
-    html += `<button class="btn ghost small" id="export">${esc(t("app.exportPro"))} <span class="badge">Pro</span></button>`;
   } else if (tab === "sql") {
     last.items.forEach((it, i) => {
       if (it.kind === "error") return;
@@ -293,7 +293,7 @@ export function zip(files) {
 function downloadFiles() {
   const files = last.files || [];
   if (files.length === 1) saveBlob(files[0].path.split("/").pop(), new Blob([files[0].content], { type: "text/plain" }));
-  else if (files.length > 1) saveBlob(`sparkport_${last.output}.zip`, zip(files));
+  else if (files.length > 1) saveBlob(`sqlparity_${last.output}.zip`, zip(files));
 }
 
 // ------------------------------------------------------------------ AI review
@@ -377,7 +377,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const c = e.target.closest("[data-copy]");
     if (c) { const [kind, i] = c.dataset.copy.split(":"); copy(kind === "file" ? last.files[+i].content : last.items[+i].target_sql + ";"); }
     if (e.target.closest("#dl")) downloadFiles();
-    if (e.target.closest("#export")) { toast(t("proModal"), 2200); window.open(window.SP.WAITLIST, "_blank", "noopener"); }
+    if (e.target.closest("#copy-md") && lastMd) copy(lastMd[window.SP.lang] || lastMd.en);
   });
   $("#ai-run").addEventListener("click", aiReview);
   ["#mode", "#db", "#s3"].forEach((s) => $(s).addEventListener("change", () => { if (last) run(); }));

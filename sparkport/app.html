@@ -2,89 +2,11 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>SparkPort converter · SQL between Athena, Spark, Glue, Databricks, Snowflake, BigQuery and more</title>
-<meta name="description" content="Convert SQL between 16 engines and get a risk report plus a SQL script, dbt models, an AWS Glue job, a PySpark script or a Databricks notebook. Runs in your browser.">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23e8590c'/%3E%3Ctext x='16' y='22' font-size='17' font-family='Arial' font-weight='bold' fill='white' text-anchor='middle'%3ESP%3C/text%3E%3C/svg%3E">
-<link rel="stylesheet" href="assets/sp.css?b=20261210">
-<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
-<script src="assets/i18n.js?b=20261210"></script>
-<script type="module" src="assets/app.js?b=20261210"></script>
+<title>SQLParity (formerly SparkPort)</title>
+<link rel="canonical" href="https://telpe.ai/sqlparity/app.html">
+<meta name="robots" content="noindex">
+<meta http-equiv="refresh" content="0; url=../sqlparity/app.html">
+<script>location.replace("../sqlparity/app.html" + location.search + location.hash);</script>
 </head>
-<body>
-<header class="top">
-  <div class="wrap">
-    <a class="brand" href="./"><span class="mark">SP</span>SparkPort <small>by Telpe AI</small></a>
-    <nav>
-      <a class="hide-sm" href="./#catches" data-i18n="nav.catches">What it catches</a>
-      <a class="hide-sm" href="./#pricing" data-i18n="nav.pricing">Pricing</a>
-      <span class="lang" role="group" aria-label="Language"><button data-lang="en" aria-pressed="true">EN</button><button data-lang="pt" aria-pressed="false">PT</button></span>
-    </nav>
-  </div>
-</header>
-
-<main class="wrap app">
-  <section class="panel" aria-labelledby="in-h">
-    <div class="panel-head">
-      <h2 id="in-h" data-i18n="app.input">Source</h2>
-      <button class="btn ghost small" id="sample" data-i18n="app.sample">Load example</button>
-      <label class="btn ghost small" for="files"><span data-i18n="app.upload">Open .sql files</span></label>
-      <input id="files" type="file" accept=".sql,.py,.txt,text/plain" multiple hidden>
-      <button class="btn ghost small" id="clear" data-i18n="app.clear">Clear</button>
-    </div>
-    <div class="panel-body">
-      <div class="route">
-        <label><span data-i18n="app.from">From</span><select id="from"></select></label>
-        <button class="btn ghost small swap" id="swap" type="button" title="Swap" aria-label="Swap">⇄</button>
-        <label><span data-i18n="app.to">To</span><select id="to"></select></label>
-        <label><span data-i18n="app.output">Output</span><select id="output"></select></label>
-      </div>
-      <div class="presets-row"><span data-i18n="app.presets">Popular:</span><span id="presets"></span></div>
-      <textarea id="sql" spellcheck="false" autocomplete="off" autocapitalize="off" data-i18n-ph="app.ph" aria-label="SQL"></textarea>
-      <div class="opts">
-        <label class="job-opt"><span data-i18n="app.mode">Glue job output</span>
-          <select id="mode">
-            <option value="materialize" data-i18n="app.modeMat">Write tables to the Data Catalog</option>
-            <option value="tempviews" data-i18n="app.modeTemp">Temp views only</option>
-          </select>
-        </label>
-        <label class="job-opt"><span data-i18n="app.db">Target database</span><input id="db" value="analytics" spellcheck="false"></label>
-        <label class="job-opt"><span data-i18n="app.s3">Target S3 path</span><input id="s3" value="s3://your-bucket/warehouse" spellcheck="false"></label>
-      </div>
-      <div class="run-row">
-        <button class="btn primary" id="convert" data-i18n="app.convert">Convert</button>
-        <span class="kbd">Ctrl</span><span class="kbd">Enter</span>
-        <span class="status" id="status" role="status" aria-live="polite"></span>
-      </div>
-    </div>
-  </section>
-
-  <section class="panel" aria-labelledby="out-h">
-    <div class="panel-head">
-      <h2 id="out-h" data-i18n="app.results">Results</h2>
-      <div class="tabs" role="tablist">
-        <button role="tab" data-tab="report" aria-selected="true" data-i18n="app.tabReport">Report</button>
-        <button role="tab" data-tab="sql" aria-selected="false" data-i18n="app.tabSql">Spark SQL</button>
-        <button role="tab" data-tab="files" aria-selected="false" data-i18n="app.tabJob">Glue job</button>
-      </div>
-    </div>
-    <div class="panel-body" id="out"></div>
-    <div class="ai">
-      <h3 data-i18n="ai.h">AI review with Claude</h3>
-      <p class="small" data-i18n="ai.p">Optional.</p>
-      <div class="ai-row">
-        <input id="ai-key" type="password" autocomplete="off" spellcheck="false" data-i18n-ph="ai.key" aria-label="Anthropic API key">
-        <button class="btn ghost" id="ai-run" data-i18n="ai.run">Review with Claude</button>
-      </div>
-      <div class="ai-row" style="margin-top:6px"><label><input type="checkbox" id="ai-remember"> <span data-i18n="ai.remember">Remember on this device</span></label></div>
-      <div class="ai-out" id="ai-out" aria-live="polite"></div>
-    </div>
-  </section>
-</main>
-
-<footer class="foot">
-  <div class="wrap"><span data-i18n="foot.made">SparkPort is made by Telpe AI.</span> <span data-i18n="foot.tm">Not affiliated with Amazon Web Services or the Apache Software Foundation.</span></div>
-</footer>
-<div class="toast" id="toast" role="status"></div>
-</body>
+<body><p>SparkPort is now SQLParity: <a href="../sqlparity/app.html">telpe.ai/sqlparity</a></p></body>
 </html>
