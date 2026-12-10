@@ -31,10 +31,10 @@
   // Lê os pixels de um texto desenhado fora da tela e devolve pontos onde há tinta
   function sample(txt) {
     const c = document.createElement("canvas"), g = c.getContext("2d"); c.width = W; c.height = H;
-    let fs = Math.min(H * 0.66, 320); g.font = `700 ${fs}px Geist, sans-serif`;
+    let fs = Math.min(H * 0.7, 420); g.font = `700 ${fs}px Geist, sans-serif`;
     while (g.measureText(txt).width > W * 0.9 && fs > 20) { fs -= 4; g.font = `700 ${fs}px Geist, sans-serif`; }
     g.textAlign = "center"; g.textBaseline = "middle"; g.fillStyle = "#000"; g.fillText(txt, W / 2, H / 2);
-    const d = g.getImageData(0, 0, W, H).data, step = Math.max(4, Math.round(Math.sqrt(W * H / 11000))), out = [];
+    const d = g.getImageData(0, 0, W, H).data, step = Math.max(4, Math.round(Math.sqrt(W * H / 14000))), out = [];
     for (let y = 0; y < H; y += step) for (let x = 0; x < W; x += step) if (d[(y * W + x) * 4 + 3] > 128) out.push([x, y]);
     return out;
   }
@@ -50,7 +50,7 @@
     dpr = Math.min(2, devicePixelRatio || 1); W = box.clientWidth; H = box.clientHeight;
     cv.width = W * dpr; cv.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     seed = 3;
-    P = Array.from({ length: Math.round(Math.min(9000, W * H / 55)) }, () => ({ x: rnd() * W, y: rnd() * H, vx: 0, vy: 0, tx: 0, ty: 0, heat: 0, dust: true }));
+    P = Array.from({ length: Math.round(Math.min(11000, W * H / 50)) }, () => ({ x: rnd() * W, y: rnd() * H, vx: 0, vy: 0, tx: 0, ty: 0, heat: 0, dust: true }));
     show(stage, true);
   }
   function words() { const R = ROUTES[r]; return [R.a, "=", R.b]; }
