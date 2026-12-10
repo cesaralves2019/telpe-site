@@ -341,3 +341,13 @@ def test_assessment_ignores_free_limit_and_scores():
 def test_assessment_and_cobol_outputs_listed():
     assert shiftproof.outputs_for("snowflake")[-1] == "assessment"
     assert shiftproof.outputs_for("oracle", "cobol") == ["cobol", "sql", "assessment", "parity"]
+
+
+def test_dbt_output_survives_sql_the_target_cannot_read_back():
+    # found by trying every source, target and output: tsql has no array index, so the
+    # converted SELECT cannot be parsed again; the dbt model must still be written
+    import json as _j
+    import shiftproof as _S
+    sql = "CREATE VIEW v AS SELECT tags[0] AS first_tag, COUNT(*) AS n FROM web.hits GROUP BY 1"
+    r = _j.loads(_S.convert(sql, _j.dumps({"source": "athena", "target": "tsql", "output": "dbt"})))
+    assert any(f["path"].startswith("models/") for f in r["files"])

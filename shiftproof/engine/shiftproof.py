@@ -1151,11 +1151,21 @@ def build_outputs(items, order, deps, c, opts):
             it = by[n]
             ph_keys = {k for k, _ in (it.get("placeholders") or [])}
             local = deps.get(n, [])
-            tree = sqlglot.parse_one(it["select_sql"], read=c.dst)
+            try:
+                tree = sqlglot.parse_one(it["select_sql"], read=c.dst)
+            except Exception:
+                tree = None
+            if tree is None:
+                # the converted SQL cannot be read back (a construct the target lacks): keep it as is
+                mat = "table" if it["kind"] == "table" else "view"
+                files.append({"path": f"models/{model[n]}.sql",
+                              "content": f"-- {n}, {head}\n-- Review: references were not turned into ref()/source(); see the report.\n"
+                                         f"{{{{ config(materialized='{mat}') }}}}\n\n{it['select_sql'] or it['target_sql']}\n"})
+                continue
             ctes = {x.alias_or_name.lower() for x in tree.find_all(exp.CTE)}
             for t in list(tree.find_all(exp.Table)):
                 tn = _table_name(t)
-                if not tn or tn.lower() in ctes:
+                if not tn or not t.name or tn.lower() in ctes:
                     continue
                 hit = next((d for d in local if tn.lower() in (d.lower(), d.split(".")[-1].lower())), None)
                 db = t.args.get("db").name if t.args.get("db") is not None else "main"
