@@ -274,7 +274,21 @@
       "lv.fixed": "Fixed",
       "lv.warning": "Check",
       "lv.info": "Note",
-      "lv.error": "Error"
+      "lv.error": "Error",
+      "b.navHow": "How it works",
+      "b.h1": "Move your SQL to any engine. <em>Land with proof.</em>",
+      "b.lead": "SQLParity translates queries between 17 engines, shows every place where the answer could change, and writes the checks that prove it didn't.",
+      "b.cta2": "Watch it work",
+      "b.board": "Departures",
+      "b.status": "Status",
+      "b.boardFoot": "Tap a route to open it in the converter.",
+      "b.engines": "17 engines",
+      "b.scroll": "Scroll",
+      "b.tripT": "Watch one query make the trip.",
+      "b.tripS": "The same query on two engines. The lines that changed light up, and every change comes with its reason.",
+      "b.howT": "Three steps. No install, no sign-up.",
+      "b.engSub": "Pick any source and any target.",
+      "b.closeT": "Your next migration, <em>without surprises.</em>"
     },
     pt: {
       "nav.engines": "Bancos",
@@ -549,6 +563,21 @@
       "lv.warning": "Confira",
       "lv.info": "Nota",
       "lv.error": "Erro"
+ ,
+      "b.navHow": "Como funciona",
+      "b.h1": "Leve seu SQL para qualquer banco. <em>Chegue com prova.</em>",
+      "b.lead": "O SQLParity traduz consultas entre 17 bancos, mostra cada lugar em que a resposta pode mudar e escreve as consultas que provam que ela não mudou.",
+      "b.cta2": "Ver funcionando",
+      "b.board": "Partidas",
+      "b.status": "Situação",
+      "b.boardFoot": "Toque numa rota para abri-la no conversor.",
+      "b.engines": "17 bancos",
+      "b.scroll": "Role",
+      "b.tripT": "Veja uma consulta fazer a viagem.",
+      "b.tripS": "A mesma consulta em dois bancos. As linhas que mudaram acendem, e cada mudança vem com o motivo.",
+      "b.howT": "Três passos. Sem instalar, sem cadastro.",
+      "b.engSub": "Escolha qualquer origem e qualquer destino.",
+      "b.closeT": "Sua próxima migração, <em>sem surpresas.</em>"
     }
   };
 

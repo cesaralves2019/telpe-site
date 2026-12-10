@@ -1,7 +1,7 @@
 // SQLParity converter page.
-import * as ws from "./workspace-ui.js?b=20261210f";
+import * as ws from "./workspace-ui.js?b=20261210g";
 const FREE_LIMIT = 3;
-const BUILD = "20261210f";
+const BUILD = "20261210g";
 const $ = (s) => document.querySelector(s);
 const t = (k, v) => window.SP.t(k, v);
 
