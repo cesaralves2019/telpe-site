@@ -1,4 +1,4 @@
-// SQLParity license issuer: a Cloudflare Worker (free plan is enough) that turns a paid Stripe
+// Shiftproof license issuer: a Cloudflare Worker (free plan is enough) that turns a paid Stripe
 // Checkout into a signed license token. It never sees SQL; it only asks Stripe whether a checkout
 // session was paid. Not deployed yet: see README.md in this folder.
 //

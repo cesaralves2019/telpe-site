@@ -10,7 +10,7 @@ HERE = os.path.dirname(__file__)
 CLI = os.path.join(HERE, "..", "engine", "cli.py")
 FIX = os.path.join(HERE, "fixtures")
 sys.path.insert(0, os.path.join(HERE, "..", "engine"))
-import sqlparity  # noqa: E402
+import shiftproof  # noqa: E402
 
 
 def cli(*args, stdin=None, env=None):
@@ -22,7 +22,7 @@ def cli(*args, stdin=None, env=None):
 def test_engines_lists_all():
     r = cli("engines")
     assert r.returncode == 0
-    for k in list(sqlparity.DIALECTS) + ["pyspark"]:
+    for k in list(shiftproof.DIALECTS) + ["pyspark"]:
         assert k in r.stdout
 
 
@@ -30,7 +30,7 @@ def test_check_exit_codes(tmp_path):
     f = tmp_path / "v.sql"
     f.write_text("CREATE VIEW s.v AS SELECT SUM(a) / COUNT(*) AS x FROM s.t")
     ok = cli("check", "--from", "athena", "--to", "spark", str(f))
-    assert ok.returncode == 0 and "SQLParity report" in ok.stdout
+    assert ok.returncode == 0 and "Shiftproof report" in ok.stdout
     strict = cli("check", "--from", "athena", "--to", "spark", "--fail-on", "warning", str(f))
     assert strict.returncode == 1
     never = cli("check", "--from", "athena", "--to", "spark", "--fail-on", "never", str(f))
@@ -64,14 +64,14 @@ def test_convert_writes_files_and_checks(tmp_path):
             os.path.join(FIX, "snowflake_to_databricks.sql"), "--out", str(out))
     assert r.returncode == 0, r.stderr
     names = {os.path.relpath(os.path.join(d, f), out) for d, _, fs in os.walk(out) for f in fs}
-    assert {"models/latest_orders.sql", "models/sources.yml", "sqlparity_checks.sql", "sqlparity_report.md"} <= names
+    assert {"models/latest_orders.sql", "models/sources.yml", "shiftproof_checks.sql", "shiftproof_report.md"} <= names
 
 
 def test_convert_folder_glob_pyspark(tmp_path):
     out = tmp_path / "o"
     r = cli("convert", "--from", "pyspark", "--to", "athena", FIX, "--out", str(out))
     assert r.returncode == 0, r.stderr
-    assert (out / "sqlparity_athena_deploy.py").exists()
+    assert (out / "shiftproof_athena_deploy.py").exists()
 
 
 def test_missing_input_is_usage_error(tmp_path):

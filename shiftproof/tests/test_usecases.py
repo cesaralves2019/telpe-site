@@ -12,7 +12,7 @@ import pytest
 import sqlglot
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "engine"))
-import sqlparity  # noqa: E402
+import shiftproof  # noqa: E402
 
 FIX = os.path.join(os.path.dirname(__file__), "fixtures")
 
@@ -52,7 +52,7 @@ def route(fname):
 def convert(fname, output="sql"):
     src, dst = route(fname)
     text = open(os.path.join(FIX, fname), encoding="utf-8").read()
-    return json.loads(sqlparity.convert(text, json.dumps({"source": src, "target": dst, "output": output})))
+    return json.loads(shiftproof.convert(text, json.dumps({"source": src, "target": dst, "output": output})))
 
 
 def test_every_fixture_has_expectations():
@@ -82,7 +82,7 @@ def test_fixture_converts_and_reparses(fname):
 @pytest.mark.parametrize("fname", fixtures())
 def test_fixture_every_output(fname):
     src, dst = route(fname)
-    for out in sqlparity.outputs_for(dst, src):
+    for out in shiftproof.outputs_for(dst, src):
         r = convert(fname, out)
         assert r["output"] == out
         assert r["files"] and all(f["content"].strip() for f in r["files"])
@@ -96,13 +96,13 @@ def test_fixture_parity_checks_run_on_both_sides(fname):
     src, dst = route(fname)
     r = convert(fname, "parity")
     text = r["files"][0]["content"]
-    assert r["files"][0]["path"] == "sqlparity_checks.sql"
+    assert r["files"][0]["path"] == "shiftproof_checks.sql"
     body = "\n".join(l for l in text.splitlines() if not l.startswith("--"))
-    stmts = [t for _, t in sqlparity.split_statements(re.sub(r":[A-Z][\w-]*", "1", body).replace("{{ region }}", "eu"), dst)]
+    stmts = [t for _, t in shiftproof.split_statements(re.sub(r":[A-Z][\w-]*", "1", body).replace("{{ region }}", "eu"), dst)]
     # one fingerprint per object on each engine: source first, then target
     live = [it for it in r["items"] if it["kind"] not in ("procedure", "command", "error")]
     assert len(stmts) == 2 * text.count("-- ==== ")
-    read_src = dst if src == sqlparity.PYSPARK else sqlparity.PARSE_AS.get(src, src)
+    read_src = dst if src == shiftproof.PYSPARK else shiftproof.PARSE_AS.get(src, src)
     for i, stmt in enumerate(stmts):
         sqlglot.parse_one(stmt, read=read_src if i % 2 == 0 else dst)
     assert "row_count" in text

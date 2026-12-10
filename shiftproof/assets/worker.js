@@ -1,4 +1,4 @@
-// Runs the SQLParity engine (Python, via Pyodide) off the main thread.
+// Runs the Shiftproof engine (Python, via Pyodide) off the main thread.
 const PYODIDE = "https://cdn.jsdelivr.net/npm/pyodide@314.0.8/";
 const ENGINE = new URL("../engine/", self.location.href).href;
 const WHEEL = "sqlglot-30.40.0-py3-none-any.whl";
@@ -10,12 +10,12 @@ async function boot() {
   const py = await loadPyodide({ indexURL: PYODIDE });
   const [whl, src] = await Promise.all([
     fetch(ENGINE + WHEEL).then((r) => { if (!r.ok) throw new Error("engine " + r.status); return r.arrayBuffer(); }),
-    fetch(ENGINE + "sqlparity.py?b=" + BUILD).then((r) => { if (!r.ok) throw new Error("engine " + r.status); return r.text(); }),
+    fetch(ENGINE + "shiftproof.py?b=" + BUILD).then((r) => { if (!r.ok) throw new Error("engine " + r.status); return r.text(); }),
   ]);
   py.unpackArchive(new Uint8Array(whl), "wheel");
-  py.FS.writeFile("/home/pyodide/sqlparity.py", src);
+  py.FS.writeFile("/home/pyodide/shiftproof.py", src);
   py.runPython("import sys; sys.path.insert(0, '/home/pyodide')");
-  const mod = py.pyimport("sqlparity");
+  const mod = py.pyimport("shiftproof");
   return { convert: mod.convert, report: mod.report_markdown };
 }
 

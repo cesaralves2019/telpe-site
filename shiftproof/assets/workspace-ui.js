@@ -102,7 +102,7 @@ async function act(a, id) {
     if (a === "export") {
       const blob = new Blob([await acct.exportBackup()], { type: "application/json" });
       const el = document.createElement("a");
-      el.href = URL.createObjectURL(blob); el.download = `sqlparity-backup-${new Date().toISOString().slice(0, 10)}.json`; el.click();
+      el.href = URL.createObjectURL(blob); el.download = `shiftproof-backup-${new Date().toISOString().slice(0, 10)}.json`; el.click();
       setTimeout(() => URL.revokeObjectURL(el.href), 1500);
     }
     if (a === "lic-set") {

@@ -1,4 +1,4 @@
-// SQLParity licenses from the command line (Node 20+, no dependencies).
+// Shiftproof licenses from the command line (Node 20+, no dependencies).
 //
 //   node issue.mjs keygen <private-key-file>      new key pair; prints the public key for assets/account.js
 //   node issue.mjs issue <private-key-file> [--days 35 | --lifetime] [--sub ref]

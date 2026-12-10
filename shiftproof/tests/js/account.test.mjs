@@ -1,4 +1,4 @@
-// node --test sqlparity/tests/js  — license and workspace crypto, as the browser runs them.
+// node --test shiftproof/tests/js  — license and workspace crypto, as the browser runs them.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { generateKeyPairSync } from "node:crypto";

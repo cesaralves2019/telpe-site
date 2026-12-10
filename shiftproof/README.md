@@ -1,6 +1,6 @@
-# SQLParity
+# Shiftproof
 
-Translate SQL between 17 engines and prove it returns the same answer. Live at https://telpe.ai/sqlparity/.
+Translate SQL between 17 engines and prove it returns the same answer. Live at https://telpe.ai/shiftproof/.
 
 Engines (source and target): Athena, Presto, Trino, Spark SQL, Databricks, Hive, BigQuery, Snowflake, Redshift,
 PostgreSQL, MySQL, SQL Server, Oracle, DuckDB, ClickHouse, SQLite. PySpark / AWS Glue `.py` scripts as a source.
@@ -16,8 +16,8 @@ statement limit), COBOL program.
 
 ```bash
 pip install sqlglot==30.40.0
-curl -sO https://telpe.ai/sqlparity/engine/sqlparity.py
-curl -sO https://telpe.ai/sqlparity/engine/cli.py
+curl -sO https://telpe.ai/shiftproof/engine/shiftproof.py
+curl -sO https://telpe.ai/shiftproof/engine/cli.py
 
 python cli.py engines
 python cli.py check   --from athena --to spark views/ --fail-on warning   # exit 1 when something needs a look
@@ -33,7 +33,7 @@ Exit codes: 0 ok, 1 findings at or above `--fail-on`, 2 usage or input error.
 
 ```yaml
 - uses: actions/checkout@v4
-- uses: cesaralves2019/telpe-site/sqlparity/action@main
+- uses: cesaralves2019/telpe-site/shiftproof/action@main
   with:
     from: athena
     to: spark
@@ -46,22 +46,22 @@ The report is written to the job summary.
 ## Python
 
 ```python
-import json, sqlparity
-r = json.loads(sqlparity.convert(sql, json.dumps({"source": "redshift", "target": "bigquery", "output": "dbt"})))
-print(sqlparity.report_markdown(r))
+import json, shiftproof
+r = json.loads(shiftproof.convert(sql, json.dumps({"source": "redshift", "target": "bigquery", "output": "dbt"})))
+print(shiftproof.report_markdown(r))
 for f in r["files"]:
     print(f["path"])
 ```
 
 ## Parity checks
 
-`--output parity` (or `--checks` on `convert`) writes `sqlparity_checks.sql`: for every object, one query per engine
+`--output parity` (or `--checks` on `convert`) writes `shiftproof_checks.sql`: for every object, one query per engine
 with the row count and the non-NULL and distinct counts of each column. Run both after the migration; every number
 must match.
 
 ## Layout
 
-- `engine/sqlparity.py`: the engine (rules, report, outputs). `engine/cli.py`: the command line.
+- `engine/shiftproof.py`: the engine (rules, report, outputs). `engine/cli.py`: the command line.
 - `engine/sqlglot-30.40.0-py3-none-any.whl`: vendored for the browser (Pyodide).
 - `assets/`: the web page (no build step). `action/`: the GitHub Action.
-- `tests/`: `python3 -m pytest sqlparity/tests -q`; `tests/fixtures/` holds one real-world case per route.
+- `tests/`: `python3 -m pytest shiftproof/tests -q`; `tests/fixtures/` holds one real-world case per route.

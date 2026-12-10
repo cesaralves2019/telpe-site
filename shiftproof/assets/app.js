@@ -1,4 +1,4 @@
-// SQLParity converter page.
+// Shiftproof converter page.
 import * as ws from "./workspace-ui.js?b=20261210g";
 const FREE_LIMIT = 3;
 const BUILD = "20261210g";
@@ -278,7 +278,7 @@ function remember() {
   const u = new URL(location.href);
   u.searchParams.set("from", $("#from").value); u.searchParams.set("to", $("#to").value);
   history.replaceState(null, "", u);
-  document.title = `${SOURCES[$("#from").value]} → ${DIALECTS[$("#to").value]} · SQLParity`;
+  document.title = `${SOURCES[$("#from").value]} → ${DIALECTS[$("#to").value]} · Shiftproof`;
 }
 
 async function run() {
@@ -371,7 +371,7 @@ export function zip(files) {
 function downloadFiles() {
   const files = last.files || [];
   if (files.length === 1) saveBlob(files[0].path.split("/").pop(), new Blob([files[0].content], { type: "text/plain" }));
-  else if (files.length > 1) saveBlob(`sqlparity_${last.output}.zip`, zip(files));
+  else if (files.length > 1) saveBlob(`shiftproof_${last.output}.zip`, zip(files));
 }
 
 // ------------------------------------------------------------------ AI review

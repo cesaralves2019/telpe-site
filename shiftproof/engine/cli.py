@@ -1,11 +1,11 @@
-"""SQLParity command line: convert, check and write parity checks from a terminal or CI.
+"""Shiftproof command line: convert, check and write parity checks from a terminal or CI.
 
     pip install sqlglot==30.40.0
-    python sqlparity/engine/cli.py convert --from athena --to spark --output glue views/*.sql --out build/
-    python sqlparity/engine/cli.py check   --from athena --to spark views/ --fail-on warning
-    python sqlparity/engine/cli.py report  --from snowflake --to databricks models/ > report.md
-    python sqlparity/engine/cli.py assess  --from teradata --to snowflake bteq/ --csv inventory.csv
-    python sqlparity/engine/cli.py convert --from cobol --to oracle src/*.cbl --out migrated/
+    python shiftproof/engine/cli.py convert --from athena --to spark --output glue views/*.sql --out build/
+    python shiftproof/engine/cli.py check   --from athena --to spark views/ --fail-on warning
+    python shiftproof/engine/cli.py report  --from snowflake --to databricks models/ > report.md
+    python shiftproof/engine/cli.py assess  --from teradata --to snowflake bteq/ --csv inventory.csv
+    python shiftproof/engine/cli.py convert --from cobol --to oracle src/*.cbl --out migrated/
 
 Exit codes: 0 ok, 1 findings at or above --fail-on, 2 usage or input error.
 No limits here: the free 3-statement limit only applies to the web page.
@@ -19,12 +19,12 @@ import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import sqlparity  # noqa: E402
+import shiftproof  # noqa: E402
 
 LEVELS = ["info", "fixed", "warning", "error"]
 
 
-EXT = {sqlparity.PYSPARK: (".py",), "cobol": (".cbl", ".cob", ".cpy", ".pco", ".sqb", ".CBL", ".COB")}
+EXT = {shiftproof.PYSPARK: (".py",), "cobol": (".cbl", ".cob", ".cpy", ".pco", ".sqb", ".CBL", ".COB")}
 
 
 def _collect(paths, source):
@@ -45,14 +45,14 @@ def _collect(paths, source):
             elif os.path.isfile(m):
                 files.append((m, open(m, encoding="utf-8").read()))
             else:
-                raise SystemExit(f"sqlparity: no such file or folder: {m}")
+                raise SystemExit(f"shiftproof: no such file or folder: {m}")
     if not files:
-        raise SystemExit("sqlparity: no input files")
+        raise SystemExit("shiftproof: no input files")
     return files
 
 
 def _run(files, args, output=None, filename=None):
-    if args.source in (sqlparity.PYSPARK, "cobol"):
+    if args.source in (shiftproof.PYSPARK, "cobol"):
         text = "\n\n".join(t for _, t in files)
     else:
         text = "\n\n".join(t.strip().rstrip(";") + ";" for _, t in files)
@@ -60,7 +60,7 @@ def _run(files, args, output=None, filename=None):
             "mode": getattr(args, "mode", "materialize"), "target_db": getattr(args, "target_db", ""),
             "s3_path": getattr(args, "s3_path", ""), "lang": getattr(args, "lang", "en"),
             "filename": filename or ""}
-    return json.loads(sqlparity.convert(text, json.dumps(opts)))
+    return json.loads(shiftproof.convert(text, json.dumps(opts)))
 
 
 def _worst(result):
@@ -69,20 +69,20 @@ def _worst(result):
 
 
 def main(argv=None):
-    ap = argparse.ArgumentParser(prog="sqlparity", description="Move SQL between data engines and prove it returns the same answer.")
+    ap = argparse.ArgumentParser(prog="shiftproof", description="Move SQL between data engines and prove it returns the same answer.")
     sub = ap.add_subparsers(dest="cmd", required=True)
-    engines = sorted(sqlparity.DIALECTS) + [sqlparity.PYSPARK] + sorted(sqlparity.LEGACY)
+    engines = sorted(shiftproof.DIALECTS) + [shiftproof.PYSPARK] + sorted(shiftproof.LEGACY)
 
     def common(p):
         p.add_argument("paths", nargs="+", help="files, folders or globs ('-' for stdin)")
         p.add_argument("--from", dest="source", required=True, choices=engines)
-        p.add_argument("--to", dest="target", required=True, choices=sorted(sqlparity.DIALECTS))
+        p.add_argument("--to", dest="target", required=True, choices=sorted(shiftproof.DIALECTS))
         p.add_argument("--lang", default="en", choices=["en", "pt"])
 
     p = sub.add_parser("convert", help="write the converted output files")
     common(p)
-    p.add_argument("--output", default=None, choices=sorted(sqlparity.OUTPUTS), help="default: the first output for the target")
-    p.add_argument("--out", default="sqlparity_out", help="folder to write into")
+    p.add_argument("--output", default=None, choices=sorted(shiftproof.OUTPUTS), help="default: the first output for the target")
+    p.add_argument("--out", default="shiftproof_out", help="folder to write into")
     p.add_argument("--mode", default="materialize", choices=["materialize", "tempviews"])
     p.add_argument("--target-db", default="")
     p.add_argument("--s3-path", default="")
@@ -104,10 +104,10 @@ def main(argv=None):
 
     args = ap.parse_args(argv)
     if args.cmd == "engines":
-        for k, v in sqlparity.DIALECTS.items():
-            print(f"{k:<11} {v:<17} outputs: {', '.join(sqlparity.outputs_for(k))}")
-        print(f"{sqlparity.PYSPARK:<11} {'PySpark / Glue .py':<17} (source only)")
-        for k, v in sqlparity.LEGACY.items():
+        for k, v in shiftproof.DIALECTS.items():
+            print(f"{k:<11} {v:<17} outputs: {', '.join(shiftproof.outputs_for(k))}")
+        print(f"{shiftproof.PYSPARK:<11} {'PySpark / Glue .py':<17} (source only)")
+        for k, v in shiftproof.LEGACY.items():
             print(f"{k:<11} {v:<17} (source only)")
         return 0
 
@@ -134,7 +134,7 @@ def main(argv=None):
                 print(dest)
             rep = os.path.join(args.out, os.path.splitext(r["files"][0]["path"] if r["files"] else "program")[0] + "_report.md")
             with open(rep, "w", encoding="utf-8") as fh:
-                fh.write(sqlparity.report_markdown(r, args.lang))
+                fh.write(shiftproof.report_markdown(r, args.lang))
             print(rep)
             worst = max(worst, 0 if r["files"] else 2)
         return worst
@@ -153,25 +153,25 @@ def main(argv=None):
                 with open(dest, "w", encoding="utf-8") as fh:
                     fh.write(f["content"])
                 written.append(dest)
-        with open(os.path.join(args.out, "sqlparity_report.md"), "w", encoding="utf-8") as fh:
-            fh.write(sqlparity.report_markdown(r, args.lang))
-        written.append(os.path.join(args.out, "sqlparity_report.md"))
+        with open(os.path.join(args.out, "shiftproof_report.md"), "w", encoding="utf-8") as fh:
+            fh.write(shiftproof.report_markdown(r, args.lang))
+        written.append(os.path.join(args.out, "shiftproof_report.md"))
         for w in written:
             print(w)
         return 2 if r["counts"]["error"] and not any(it["kind"] != "error" for it in r["items"]) else 0
 
     r = _run(files, args, output="sql")
     if args.cmd == "report":
-        print(sqlparity.report_markdown(r, args.lang))
+        print(shiftproof.report_markdown(r, args.lang))
         return 0
     if args.json:
         print(json.dumps(r, indent=2, ensure_ascii=False))
     else:
-        print(sqlparity.report_markdown(r, args.lang))
+        print(shiftproof.report_markdown(r, args.lang))
     summary = os.environ.get("GITHUB_STEP_SUMMARY")
     if summary:
         with open(summary, "a", encoding="utf-8") as fh:
-            fh.write(sqlparity.report_markdown(r, args.lang) + "\n")
+            fh.write(shiftproof.report_markdown(r, args.lang) + "\n")
     if args.fail_on == "never":
         return 0
     return 1 if _worst(r) >= LEVELS.index(args.fail_on) else 0

@@ -1,4 +1,4 @@
-// SQLParity workspace and license, entirely in the browser.
+// Shiftproof workspace and license, entirely in the browser.
 //
 // There is no server and no account database. The "workspace" is a password that encrypts the
 // run history on this device (PBKDF2 + AES-GCM, Web Crypto); nobody else, Telpe AI included, can
@@ -12,6 +12,7 @@ export const LICENSE_PUBLIC_KEY = "L5orDFyg9eBvAdDODMknHzL3Hu7aB8CJJuZ6/d4NOtU="
 export const CHECKOUT_URL = "";
 export const CLAIM_URL = "";
 
+// Nomes internos ficaram do nome antigo (SQLParity) para não perder espaços de trabalho já criados.
 const DB_NAME = "sqlparity", STORE = "kv", ITER = 310000, MAX_RUNS = 200;
 const enc = new TextEncoder(), dec = new TextDecoder();
 
@@ -133,11 +134,11 @@ export async function wipe() {
 
 // Encrypted backup: the same sealed boxes, so it opens on another device with the same password.
 export async function exportBackup() {
-  return JSON.stringify({ app: "sqlparity", v: 1, meta: await get("meta"), runs: await get("runs"), license: await get("license") });
+  return JSON.stringify({ app: "shiftproof", v: 1, meta: await get("meta"), runs: await get("runs"), license: await get("license") });
 }
 export async function importBackup(text, password) {
   const b = JSON.parse(text);
-  if (b.app !== "sqlparity" || !b.meta) throw new Error("format");
+  if ((b.app !== "shiftproof" && b.app !== "sqlparity") || !b.meta) throw new Error("format");
   const k = await deriveKey(password, b64.from(b.meta.salt), b.meta.iter);
   try { await open(k, b.meta.check); } catch { throw new Error("wrong"); }
   await put("meta", b.meta);

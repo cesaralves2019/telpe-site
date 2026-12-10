@@ -1,10 +1,10 @@
-name: SQLParity
+name: Shiftproof
 on:
   push:
     branches: [main]
-    paths: ["sqlparity/**", ".github/workflows/sqlparity.yml"]
+    paths: ["shiftproof/**", ".github/workflows/shiftproof.yml"]
   pull_request:
-    paths: ["sqlparity/**", ".github/workflows/sqlparity.yml"]
+    paths: ["shiftproof/**", ".github/workflows/shiftproof.yml"]
 permissions:
   contents: read
 jobs:
@@ -19,16 +19,16 @@ jobs:
         with:
           node-version: "22"
       - run: python -m pip install --quiet sqlglot==30.40.0 pytest
-      - run: python -m pytest sqlparity/tests -q
-      - run: node --test sqlparity/tests/js/*.test.mjs
+      - run: python -m pytest shiftproof/tests -q
+      - run: node --test shiftproof/tests/js/*.test.mjs
   action:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - name: The action itself, on a real fixture
-        uses: ./sqlparity/action
+        uses: ./shiftproof/action
         with:
           from: trino
           to: spark
-          paths: sqlparity/tests/fixtures/trino_to_spark.sql
+          paths: shiftproof/tests/fixtures/trino_to_spark.sql
           fail-on: error

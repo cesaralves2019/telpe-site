@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shiftproof · Move SQL to a new engine and know exactly what changes</title>
+<meta name="description" content="Convert SQL between Athena, Spark, AWS Glue, Databricks, Snowflake, BigQuery, Redshift, Postgres, Teradata and 8 more engines. Every line whose result could change is marked, and parity checks prove both sides return the same data. Runs in your browser: your SQL never leaves your machine.">
+<meta name="theme-color" content="#0e1520">
+<meta property="og:title" content="Shiftproof · Move SQL to a new engine. Know exactly what changes.">
+<meta property="og:description" content="Any engine to any engine, a risk report per statement, parity checks, CLI and GitHub Action. Free, local, deterministic.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://telpe.ai/shiftproof/">
+<link rel="canonical" href="https://telpe.ai/shiftproof/">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23111214'/%3E%3Crect x='7' y='10' width='18' height='4' rx='1' fill='%23ffffff'/%3E%3Crect x='7' y='18' width='18' height='4' rx='1' fill='%23ff4f00'/%3E%3C/svg%3E">
+<link rel="preload" href="assets/fonts/geist-sans-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="assets/sp.css?b=20261210g">
+<script src="assets/i18n.js?b=20261210g"></script>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Shiftproof","applicationCategory":"DeveloperApplication","operatingSystem":"Web browser, Linux, macOS, Windows","url":"https://telpe.ai/shiftproof/","description":"Converts SQL between Athena, Presto, Trino, Spark, Databricks, Hive, BigQuery, Snowflake, Redshift, PostgreSQL, MySQL, SQL Server, Oracle, DuckDB, ClickHouse, SQLite and Teradata, with a migration risk report, parity checks, dbt models, AWS Glue jobs, PySpark scripts and Databricks notebooks. Browser, CLI and GitHub Action.","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"publisher":{"@type":"Organization","name":"Telpe AI","url":"https://telpe.ai/"}}
+</script>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="./"><span class="mark" aria-hidden="true"><i></i><i></i></span>Shiftproof <small>by Telpe AI</small></a>
+    <nav>
+      <a class="hide-sm" href="#trip" data-i18n="b.navHow">How it works</a>
+      <a class="hide-sm" href="#legacy" data-i18n="nav.legacy">Legacy</a>
+      <a class="hide-sm" href="#pricing" data-i18n="nav.pricing">Pricing</a>
+      <span class="lang" role="group" aria-label="Language"><button data-lang="en" aria-pressed="true">EN</button><button data-lang="pt" aria-pressed="false">PT</button></span>
+      <a class="btn signal small" href="app.html" data-i18n="nav.app">Open the converter</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <section class="intro">
+    <div class="wrap intro-grid">
+      <div>
+        <h1 class="reveal" data-i18n-html="b.h1">Move your SQL to any engine. <em>Land with proof.</em></h1>
+        <p class="lead reveal" data-i18n="b.lead"></p>
+        <div class="ctas reveal">
+          <a class="btn signal" href="app.html" data-i18n="l.cta">Convert your SQL, free</a>
+          <a class="btn ghost" href="#trip" data-i18n="b.cta2">Watch it work</a>
+        </div>
+        <p class="note reveal" data-i18n="l.ctaNote">No sign-up. Nothing to install.</p>
+      </div>
+      <div class="board reveal" id="board" aria-label="Routes">
+        <div class="board-head"><b data-i18n="b.board">Departures</b><span id="clock">--:--</span></div>
+        <div class="board-cols"><span data-i18n="l.from">From</span><span data-i18n="l.to">To</span><span data-i18n="b.status">Status</span></div>
+        <div id="rows"></div>
+        <div class="board-foot"><span data-i18n="b.boardFoot"></span><span data-i18n="b.engines">17 engines</span></div>
+      </div>
+    </div>
+    <a class="scroll-cue" href="#trip" data-i18n="b.scroll">Scroll</a>
+  </section>
+
+  <section class="band" id="trip">
+    <div class="wrap">
+      <h2 data-i18n="b.tripT">Watch one query make the trip.</h2>
+      <p class="sub" data-i18n="b.tripS"></p>
+      <div class="trip-pick" id="picks"><a id="open-route" href="app.html?from=athena&amp;to=spark" data-i18n="l.open">Open this route</a></div>
+      <div class="trip">
+        <div>
+          <div class="lbl"><span data-i18n="l.src">Your SQL</span><b id="src-name">Amazon Athena</b></div>
+          <pre id="src"></pre>
+        </div>
+        <div>
+          <div class="lbl"><span data-i18n="l.dst">Shiftproof output</span><b id="dst-name">Spark SQL</b></div>
+          <pre id="dst"></pre>
+        </div>
+        <div>
+          <div class="lbl"><span data-i18n="l.notes">What changed, and why</span></div>
+          <ul class="notes" id="notes"></ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="band white" id="how">
+    <div class="wrap">
+      <h2 data-i18n="b.howT">Three steps. No install, no sign-up.</h2>
+      <p class="sub" data-i18n="how.sub"></p>
+      <div class="steps3">
+        <div><h3 data-i18n="how.s1t"></h3><p data-i18n="how.s1p"></p></div>
+        <div><h3 data-i18n="how.s2t"></h3><p data-i18n="how.s2p"></p></div>
+        <div><h3 data-i18n="how.s3t"></h3><p data-i18n="how.s3p"></p></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="band" id="catches">
+    <div class="wrap">
+      <h2 data-i18n="catch.title">The differences a plain transpiler lets through</h2>
+      <p class="sub" data-i18n="catch.sub"></p>
+      <div class="table-scroll">
+        <table class="ruled">
+          <thead><tr><th data-i18n="catch.th1">In Athena</th><th data-i18n="catch.th2">Naively in Spark</th><th data-i18n="catch.th3">What Shiftproof does</th></tr></thead>
+          <tbody>
+            <tr><td data-i18n-html="catch.r1a"></td><td data-i18n-html="catch.r1b"></td><td data-i18n-html="catch.r1c"></td></tr>
+            <tr><td data-i18n-html="catch.r2a"></td><td data-i18n-html="catch.r2b"></td><td data-i18n-html="catch.r2c"></td></tr>
+            <tr><td data-i18n-html="catch.r3a"></td><td data-i18n-html="catch.r3b"></td><td data-i18n-html="catch.r3c"></td></tr>
+            <tr><td data-i18n-html="catch.r4a"></td><td data-i18n-html="catch.r4b"></td><td data-i18n-html="catch.r4c"></td></tr>
+            <tr><td data-i18n-html="catch.r7a"></td><td data-i18n-html="catch.r7b"></td><td data-i18n-html="catch.r7c"></td></tr>
+            <tr><td data-i18n-html="catch.r8a"></td><td data-i18n-html="catch.r8b"></td><td data-i18n-html="catch.r8c"></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section class="band white" id="parity">
+    <div class="wrap two">
+      <div>
+        <h2 data-i18n="par.title">Don't hope it matches. Check.</h2>
+        <p class="sub" data-i18n="par.sub"></p>
+        <ul class="ticklist">
+          <li data-i18n="par.p1"></li>
+          <li class="x" data-i18n="par.p2"></li>
+          <li data-i18n="par.p3"></li>
+        </ul>
+      </div>
+      <div class="sheet">
+        <table>
+          <thead><tr><th>sales.daily</th><th>Athena</th><th>Spark</th></tr></thead>
+          <tbody>
+            <tr><td>row_count</td><td>1,204</td><td>1,204</td></tr>
+            <tr><td>customer_id · distinct</td><td>388</td><td>388</td></tr>
+            <tr class="diff"><td>avg_qty · distinct</td><td>311</td><td>1,187</td></tr>
+            <tr><td>skus · non-null</td><td>1,204</td><td>1,204</td></tr>
+            <tr><td>host · non-null</td><td>1,170</td><td>1,170</td></tr>
+          </tbody>
+        </table>
+        <p class="cap" data-i18n="l.sheetCap"></p>
+      </div>
+    </div>
+  </section>
+
+  <section class="band night" id="legacy">
+    <div class="wrap">
+      <h2 data-i18n="leg.title">Legacy too</h2>
+      <p class="sub" data-i18n="leg.sub"></p>
+      <div class="legacy">
+        <div><h3 data-i18n="leg.cobol">COBOL + Db2</h3><p data-i18n="leg.cobolp"></p></div>
+        <div><h3 data-i18n="leg.td">Teradata and BTEQ</h3><p data-i18n="leg.tdp"></p></div>
+        <div><h3 data-i18n="leg.proc">Stored procedures</h3><p data-i18n="leg.procp"></p></div>
+        <div><h3 data-i18n="leg.assess">Migration assessment</h3><p data-i18n="leg.assessp"></p></div>
+      </div>
+      <div class="legacy-code">
+<pre><span class="d">      * SHIFTPROOF: COBOL + embedded SQL (Db2) -> Oracle</span>
+           EXEC SQL
+             SELECT CAST(SUM(BALANCE) AS NUMBER(15, 2))
+             INTO <span class="k">:WS-BALANCE</span> FROM BANK.ACCOUNTS
+             WHERE BRANCH_ID = <span class="k">:WS-BRANCH</span>
+               AND OPENED_ON &lt; <span class="k">CURRENT_DATE - INTERVAL '30' DAY</span>
+           END-EXEC.</pre>
+      </div>
+      <p style="margin:22px 0 0"><a class="btn signal" href="app.html?from=cobol&amp;to=oracle" data-i18n="l.legCta">Try a COBOL program</a></p>
+    </div>
+  </section>
+
+  <section class="band" id="integrate">
+    <div class="wrap">
+      <h2 data-i18n="int.title">Fits where you already work</h2>
+      <p class="sub" data-i18n="int.sub"></p>
+      <div class="cols3">
+        <div><h3 data-i18n="int.web">Browser</h3><p data-i18n="int.webp"></p>
+<pre><span class="d"># any route, as a link</span>
+app.html?from=snowflake&amp;to=databricks</pre></div>
+        <div><h3 data-i18n="int.cli">Command line</h3><p data-i18n="int.clip"></p>
+<pre><span class="k">pip install</span> sqlglot==30.40.0
+<span class="k">curl</span> -sO https://telpe.ai/shiftproof/engine/shiftproof.py
+<span class="k">curl</span> -sO https://telpe.ai/shiftproof/engine/cli.py
+<span class="k">python</span> cli.py convert --from bigquery \
+  --to snowflake --output dbt models/</pre></div>
+        <div><h3 data-i18n="int.ci">GitHub Actions</h3><p data-i18n="int.cip"></p>
+<pre>- <span class="k">uses</span>: cesaralves2019/telpe-site/shiftproof/action@main
+  <span class="k">with</span>:
+    from: athena
+    to: spark
+    paths: views/
+    fail-on: warning</pre></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="band white" id="engines">
+    <div class="wrap">
+      <h2 data-i18n="eng.title">17 engines, any direction</h2>
+      <p class="sub" data-i18n="b.engSub">Pick any source and any target.</p>
+      <div class="chips-row"><span>Amazon Athena</span><span>Presto</span><span>Trino</span><span>Spark SQL</span><span>AWS Glue</span><span>Databricks</span><span>Hive</span><span>BigQuery</span><span>Snowflake</span><span>Amazon Redshift</span><span>PostgreSQL</span><span>MySQL</span><span>SQL Server</span><span>Oracle</span><span>DuckDB</span><span>ClickHouse</span><span>SQLite</span><span>Teradata</span><span>IBM Db2 *</span><span>COBOL + EXEC SQL *</span><span>PySpark *</span></div>
+      <p class="sub" style="margin:14px 0 0;font-size:14px" data-i18n="l.srcOnly">* source only</p>
+    </div>
+  </section>
+
+  <section class="band" id="why">
+    <div class="wrap">
+      <h2 data-i18n="why.title">Why not just ask a chatbot?</h2>
+      <p class="sub" data-i18n="why.sub"></p>
+      <div class="table-scroll">
+        <table class="ruled cmp">
+          <thead><tr><th></th><th data-i18n="why.th1">Chat assistant</th><th data-i18n="why.th2">Vendor converters</th><th class="us" data-i18n="why.th3">Shiftproof</th></tr></thead>
+          <tbody>
+            <tr><td data-i18n="why.r1"></td><td class="no" data-i18n="why.no"></td><td class="yes" data-i18n="why.yes"></td><td class="yes us" data-i18n="why.yes"></td></tr>
+            <tr><td data-i18n="why.r2"></td><td class="yes" data-i18n="why.yes"></td><td class="some" data-i18n="why.into"></td><td class="yes us" data-i18n="why.yes"></td></tr>
+            <tr><td data-i18n="why.r3"></td><td class="some" data-i18n="why.some"></td><td class="some" data-i18n="why.some"></td><td class="yes us" data-i18n="why.yes"></td></tr>
+            <tr><td data-i18n="why.r4"></td><td class="no" data-i18n="why.no"></td><td class="yes" data-i18n="why.yes"></td><td class="yes us" data-i18n="why.yes"></td></tr>
+            <tr><td data-i18n="why.r5"></td><td class="no" data-i18n="why.no"></td><td class="some" data-i18n="why.some"></td><td class="yes us" data-i18n="why.yes"></td></tr>
+            <tr><td data-i18n="why.r6"></td><td class="no" data-i18n="why.no"></td><td class="some" data-i18n="why.some"></td><td class="yes us" data-i18n="why.yes"></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="sub" style="margin-top:18px" data-i18n="why.note"></p>
+    </div>
+  </section>
+
+  <section class="band white" id="pricing">
+    <div class="wrap">
+      <h2 data-i18n="price.title">Pricing</h2>
+      <p class="sub" data-i18n="price.sub"></p>
+      <div class="plans">
+        <div class="plan">
+          <h3 data-i18n="price.free">Free</h3>
+          <div class="price">$0</div>
+          <p class="note" data-i18n="price.freeNote"></p>
+          <ul><li data-i18n="price.f1"></li><li data-i18n="price.f2"></li><li data-i18n="price.f3"></li><li data-i18n="price.f4"></li></ul>
+          <a class="btn primary" href="app.html" data-i18n="price.freeCta">Open the converter</a>
+        </div>
+        <div class="plan dark">
+          <h3><span data-i18n="price.pro">Pro</span><span class="badge" data-i18n="price.proBadge">Launching soon</span></h3>
+          <div class="price"><span data-i18n="price.proPrice">$29</span><small data-i18n="price.per">/month</small></div>
+          <p class="note" data-i18n="price.proNote"></p>
+          <ul><li data-i18n="price.p1"></li><li data-i18n="price.p2"></li><li data-i18n="price.p3"></li><li data-i18n="price.p4"></li></ul>
+          <a class="btn signal" href="https://github.com/cesaralves2019/telpe-site/issues/1" target="_blank" rel="noopener" data-i18n="price.proCta">Get notified at launch</a>
+          <p class="note" style="margin:10px 0 0" data-i18n="price.proHow"></p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="band faq" id="faq">
+    <div class="wrap">
+      <h2 data-i18n="faq.title" style="margin-bottom:22px">Questions</h2>
+      <details><summary data-i18n="faq.q1"></summary><p data-i18n="faq.a1"></p></details>
+      <details><summary data-i18n="faq.q2"></summary><p data-i18n="faq.a2"></p></details>
+      <details><summary data-i18n="faq.q3"></summary><p data-i18n="faq.a3"></p></details>
+      <details><summary data-i18n="faq.q4"></summary><p data-i18n="faq.a4"></p></details>
+      <details><summary data-i18n="faq.q5"></summary><p data-i18n="faq.a5"></p></details>
+    </div>
+  </section>
+
+  <section class="band night">
+    <div class="wrap closing">
+      <h2 data-i18n-html="b.closeT">Your next migration, <em>without surprises.</em></h2>
+      <a class="btn signal" href="app.html" data-i18n="l.cta">Convert your SQL, free</a>
+    </div>
+  </section>
+</main>
+
+<footer class="foot">
+  <div class="wrap"><span data-i18n="foot.made">Shiftproof is made by Telpe AI.</span> <span data-i18n="foot.tm"></span> · <a href="privacy.html" data-i18n="foot.privacy">Privacy</a> · <a href="https://github.com/cesaralves2019/telpe-site/tree/main/shiftproof" target="_blank" rel="noopener">GitHub</a></div>
+</footer>
+
+<script src="assets/landing.js?b=20261210g"></script>
+</body>
+</html>

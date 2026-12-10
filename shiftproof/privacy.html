@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shiftproof · Privacy</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23111214'/%3E%3Crect x='7' y='10' width='18' height='4' rx='1' fill='%23ffffff'/%3E%3Crect x='7' y='18' width='18' height='4' rx='1' fill='%23ff4f00'/%3E%3C/svg%3E">
+<meta name="theme-color" content="#0e1520">
+<link rel="stylesheet" href="assets/sp.css?b=20261210g">
+<script src="assets/i18n.js?b=20261210g"></script>
+<style>.doc{max-width:760px;padding:40px 22px 60px}.doc h1{font-size:30px;letter-spacing:-.02em}.doc h2{font-size:18px;margin-top:28px}.doc p,.doc li{color:var(--ink-2)}[data-only]{display:none}html[lang=en] [data-only=en],html[lang=pt-BR] [data-only=pt]{display:block}</style>
+</head>
+<body>
+<header class="top"><div class="wrap"><a class="brand" href="./"><span class="mark" aria-hidden="true"><i></i><i></i></span>Shiftproof <small>by Telpe AI</small></a>
+<nav><span class="lang" role="group" aria-label="Language"><button data-lang="en" aria-pressed="true">EN</button><button data-lang="pt" aria-pressed="false">PT</button></span><a class="btn primary small" href="app.html" data-i18n="nav.app">Open the converter</a></nav></div></header>
+<main class="wrap doc">
+<article data-only="en">
+<h1>Privacy</h1>
+<p>Last updated: 10 December 2026.</p>
+<h2>Your SQL never reaches us</h2>
+<p>The converter runs inside your browser. The SQL, scripts and programs you paste or open are processed on your device and are not sent to Telpe AI. We have no server that receives them, and no copy.</p>
+<h2>What is stored on your device</h2>
+<ul>
+<li>Your last input, the engines you picked and the page language, in the browser's local storage, so the page opens where you left it.</li>
+<li>If you create a workspace: your run history, encrypted with your password (AES-GCM, key derived with PBKDF2), in the browser's IndexedDB. Without the password nobody can read it, and we cannot reset it.</li>
+<li>If you activate Pro: the license key. It names the plan, an expiry date and a payment reference; nothing about your SQL.</li>
+<li>If you tick "Remember on this device": your Anthropic API key.</li>
+</ul>
+<p>Clearing the site's data in your browser, or "Delete workspace", removes all of it.</p>
+<h2>Third parties your browser talks to</h2>
+<ul>
+<li><b>jsDelivr</b> (cdn.jsdelivr.net) serves the Python runtime the converter uses, the first time you open it. Like any website, it sees your IP address.</li>
+<li><b>Anthropic</b>, only if you use the optional AI review: the original SQL, the converted SQL and the report go from your browser straight to Anthropic's API with your own key, under <a href="https://www.anthropic.com/legal/privacy" target="_blank" rel="noopener">Anthropic's terms</a>. The AI client library is loaded from esm.sh.</li>
+<li><b>Stripe</b>, only when you buy Pro: payment happens on Stripe's page under <a href="https://stripe.com/privacy" target="_blank" rel="noopener">Stripe's privacy policy</a>. We receive the payment record from Stripe, not your SQL.</li>
+</ul>
+<h2>No tracking</h2>
+<p>No analytics, no advertising, no cookies are set by Shiftproof.</p>
+<h2>Command line and GitHub Action</h2>
+<p>They run on your machine or your CI runner and send nothing to Telpe AI.</p>
+<h2>Contact</h2>
+<p>Questions: open an issue at <a href="https://github.com/cesaralves2019/telpe-site/issues" target="_blank" rel="noopener">github.com/cesaralves2019/telpe-site</a>.</p>
+</article>
+<article data-only="pt">
+<h1>Privacidade</h1>
+<p>Atualizado em 10 de dezembro de 2026.</p>
+<h2>Seu SQL nunca chega até nós</h2>
+<p>O conversor roda dentro do seu navegador. O SQL, os scripts e os programas que você cola ou abre são processados no seu aparelho e não são enviados para a Telpe AI. Não temos servidor que os receba, nem cópia.</p>
+<h2>O que fica guardado no seu aparelho</h2>
+<ul>
+<li>Sua última entrada, os bancos escolhidos e o idioma da página, no armazenamento local do navegador, para a página abrir onde você parou.</li>
+<li>Se você criar um espaço: o histórico das execuções, criptografado com a sua senha (AES-GCM, chave derivada com PBKDF2), no IndexedDB do navegador. Sem a senha ninguém consegue ler, e nós não conseguimos recuperá-la.</li>
+<li>Se você ativar o Pro: a chave de licença. Ela diz o plano, a data de validade e uma referência do pagamento; nada sobre o seu SQL.</li>
+<li>Se você marcar "Lembrar neste aparelho": a sua chave da API da Anthropic.</li>
+</ul>
+<p>Limpar os dados do site no navegador, ou "Apagar o espaço", remove tudo isso.</p>
+<h2>Terceiros com quem o seu navegador fala</h2>
+<ul>
+<li><b>jsDelivr</b> (cdn.jsdelivr.net) entrega o ambiente Python que o conversor usa, na primeira vez que você abre. Como qualquer site, vê o seu endereço IP.</li>
+<li><b>Anthropic</b>, só se você usar a revisão opcional com IA: o SQL original, o convertido e o relatório vão do seu navegador direto para a API da Anthropic com a sua própria chave, sob os <a href="https://www.anthropic.com/legal/privacy" target="_blank" rel="noopener">termos da Anthropic</a>. A biblioteca do cliente de IA vem do esm.sh.</li>
+<li><b>Stripe</b>, só quando você compra o Pro: o pagamento acontece na página do Stripe, sob a <a href="https://stripe.com/privacy" target="_blank" rel="noopener">política de privacidade do Stripe</a>. Recebemos do Stripe o registro do pagamento, não o seu SQL.</li>
+</ul>
+<h2>Sem rastreamento</h2>
+<p>O Shiftproof não usa analytics, nem publicidade, nem cookies.</p>
+<h2>Linha de comando e GitHub Action</h2>
+<p>Rodam na sua máquina ou no seu runner de CI e não mandam nada para a Telpe AI.</p>
+<h2>Contato</h2>
+<p>Dúvidas: abra uma issue em <a href="https://github.com/cesaralves2019/telpe-site/issues" target="_blank" rel="noopener">github.com/cesaralves2019/telpe-site</a>.</p>
+</article>
+</main>
+<footer class="foot"><div class="wrap"><span data-i18n="foot.made">Shiftproof is made by Telpe AI.</span></div></footer>
+</body>
+</html>

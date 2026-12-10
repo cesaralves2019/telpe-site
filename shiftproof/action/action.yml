@@ -1,4 +1,4 @@
-name: SQLParity check
+name: Shiftproof check
 description: Convert SQL to another engine and fail the build when the migration report has errors (or warnings).
 author: Telpe AI
 branding:
@@ -31,7 +31,7 @@ runs:
     - name: Install sqlglot
       shell: bash
       run: python -m pip install --quiet sqlglot==30.40.0
-    - name: SQLParity check
+    - name: Shiftproof check
       shell: bash
       # Inputs go through env, never straight into the script, so a path cannot inject shell code.
       env:
