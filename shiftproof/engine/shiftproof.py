@@ -1684,7 +1684,7 @@ THEMES = [
      "Dates, JSON and conversions behave differently: some queries can fail or return empty values.",
      "Datas, JSON e conversões se comportam diferente: algumas consultas podem falhar ou devolver vazio.",
      {"cast_json", "cast_strict_to_lenient", "cast_lenient_to_strict", "json_extract", "json_scalar", "map_subscript",
-      "array_index", "datetime_pattern", "timezone", "datediff_version", "db2_days", "db2_duration", "td_date_int", "db2_cast_fn"}),
+      "array_index", "datetime_pattern", "timezone", "datediff_version", "db2_days", "db2_duration", "td_date_int", "db2_cast_fn", "dow"}),
     ("functions", "Functions without a direct equivalent", "Funções sem equivalente direto",
      "Some functions were rewritten or do not exist on the new engine; an engineer confirms each one.",
      "Algumas funções foram reescritas ou não existem no banco novo; um engenheiro confere cada uma.",
@@ -1734,10 +1734,10 @@ def executive(items, summary, per_file=None, inputs=None, src="", dst="", lang="
     split = _hours_by_status(items)
     themes = []
     for key, en, ptx, ien, ipt, codes in THEMES:
-        check = sum(1 for it in items for f in it["findings"] if f.get("code") in codes and f["level"] in ("warning", "error"))
-        fixed = sum(1 for it in items for f in it["findings"] if f.get("code") in codes and f["level"] == "fixed")
-        if key == "procedural":
-            check += sum(1 for it in items if it["kind"] == "procedure")
+        # objects, not findings: "3 views to check" is what a manager can plan with
+        check = sum(1 for it in items if any(f.get("code") in codes and f["level"] in ("warning", "error") for f in it["findings"])
+                    or (key == "procedural" and it["kind"] == "procedure"))
+        fixed = sum(1 for it in items if any(f.get("code") in codes and f["level"] == "fixed" for f in it["findings"]))
         if check or fixed:
             themes.append({"key": key, "label": W(en, ptx), "impact": W(ien, ipt), "check": check, "fixed": fixed})
     themes.sort(key=lambda x: (-x["check"], -x["fixed"]))

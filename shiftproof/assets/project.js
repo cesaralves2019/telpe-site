@@ -1,8 +1,8 @@
 // Shiftproof project page: a whole folder or .zip converted at once, in this tab.
-import * as ws from "./workspace-ui.js?b=20261210q";
-import { writeZip, readZip, decodeText } from "./zip.js?b=20261210q";
-import { DIALECTS, SOURCES, outputsFor } from "./routes.js?b=20261210q";
-const BUILD = "20261210q";
+import * as ws from "./workspace-ui.js?b=20261210r";
+import { writeZip, readZip, decodeText } from "./zip.js?b=20261210r";
+import { DIALECTS, SOURCES, outputsFor } from "./routes.js?b=20261210r";
+const BUILD = "20261210r";
 const $ = (s) => document.querySelector(s);
 const t = (k, v) => window.SP.t(k, v);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -142,6 +142,7 @@ async function loadDemo() {
     const m = await (await fetch("demo/northbay/manifest.json")).json();
     const files = await Promise.all(m.files.map(async (p) => ({ path: p, text: await (await fetch("demo/northbay/" + p)).text() })));
     $("#from").value = m.source; $("#to").value = m.target; fillOutputs();
+    if ([...$("#output").options].some((o) => o.value === "databricks")) $("#output").value = "databricks";
     load(files, m.name, true);
   } catch (err) { status(t("pj.readFail") + String(err.message || err), true); }
 }
