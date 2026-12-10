@@ -21,6 +21,24 @@ dependencies across files are respected. Free shows the readiness dashboard and 
 the converted project as a `.zip` and prints a PDF report (the browser's own Save as PDF). Engine:
 `convert_project(files_json, options_json)`; zip reader/writer: `assets/zip.js`.
 
+The PDF opens with a page for whoever decides: the verdict in one sentence, risk (low, medium, high), the
+effort in working days, the risk areas in business terms (numbers, text, dates and types, functions,
+procedures) with how many objects each touches, and the plan with hours per phase. The details for the
+engineers follow. The same summary heads `shiftproof_assessment.md` (`executive()` in the engine).
+
+## The proof (demo)
+
+`/shiftproof/demo.html`: the Northbay sample warehouse (`demo/northbay`, PostgreSQL) converted to
+Databricks by plain sqlglot and by Shiftproof, both run on real PostgreSQL and Spark with the same data
+(`demo/prove.py`, job `demo` in `.github/workflows/shiftproof-live.yml`, result in `demo/proof.json`).
+`project.html?demo=northbay` opens the same project with the Pro deliverables unlocked.
+
+## Licenses
+
+A Pro key is a signed token checked offline. With the license server on (`license/worker.js`, deployed by
+`.github/workflows/shiftproof-license.yml` once its three secrets exist), each key also needs a seat: 2
+devices by default, a 3rd is refused; see `license/README.md`.
+
 ## dbt projects
 
 A folder or `.zip` with `dbt_project.yml` (page above, or `python cli.py dbt <project> --from snowflake --to databricks --out migrated/`):

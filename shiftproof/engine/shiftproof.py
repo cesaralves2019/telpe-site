@@ -203,6 +203,8 @@ T = {
                         "Divisão {expr}: o MySQL guarda só 4 casas a mais numa divisão (div_precision_increment), o outro banco guarda todas. O resultado muda depois da 4ª casa; use ROUND se isso importar."),
     "sum_div": ("warning", "Division {expr}: in PostgreSQL, SUM of a BIGINT column is NUMERIC (keeps decimals when divided); in {other} it stays an integer and the division truncates. CAST one side to DECIMAL if you want decimals.",
                 "Divisão {expr}: no PostgreSQL, SUM de coluna BIGINT é NUMERIC (a divisão mantém decimais); em {other} continua inteiro e a divisão trunca. Faça CAST de um lado para DECIMAL se quiser decimais."),
+    "dow": ("fixed", "{expr}: day-of-week numbers differ ({src} and {dst} start the week on different days or count from 0 or 1). Rewritten to give {src}'s numbers.",
+            "{expr}: os números do dia da semana mudam ({src} e {dst} começam a semana em dias diferentes ou contam a partir de 0 ou 1). Reescrito para dar os números de {src}."),
     "like_case": ("fixed", "LIKE {expr}: {src} ignores upper/lower case here, {dst} does not. Both sides were wrapped in LOWER() to keep {src}'s result.",
                   "LIKE {expr}: {src} ignora maiúsculas e minúsculas, {dst} não. Os dois lados ganharam LOWER() para manter o resultado de {src}."),
     "like_case_warn": ("warning", "LIKE {expr}: {src} tells upper from lower case, {dst} usually does not (it depends on the collation). Check matches that differ only in case.",
@@ -771,8 +773,10 @@ def _rewrite(tree, c, findings, flags):
                 continue
             l, r = d.this, d.expression
             ints = all(isinstance(x, exp.Literal) and not x.is_string and re.fullmatch(r"\d+", x.this) for x in (l, r))
-            real = any((isinstance(x, exp.Literal) and not x.is_string and not re.fullmatch(r"\d+", x.this))
-                       or (isinstance(x, exp.Cast) and x.to.is_type(*exp.DataType.REAL_TYPES)) for x in (l, r))
+            # a side that holds a decimal literal, a cast to a decimal type or an AVG is not an integer
+            real = any(any((isinstance(y, exp.Literal) and not y.is_string and not re.fullmatch(r"\d+", y.this))
+                           or (isinstance(y, exp.Cast) and y.to.is_type(*exp.DataType.REAL_TYPES)) or isinstance(y, exp.Avg)
+                           for y in x.walk()) for x in (l, r))
             if ints:
                 findings.append(c.f("int_div_literal", expr=_short(d, c.src)))
                 d.replace(exp.IntDiv(this=l.copy(), expression=r.copy()))
@@ -829,6 +833,22 @@ def _rewrite(tree, c, findings, flags):
             if d.this.find(exp.Sum):
                 findings.append(c.f("sum_div", expr=_short(d, c.src), other=DIALECTS[c.dst if c.src in pg else c.src]))
                 break
+
+    # 2f. EXTRACT(DOW ...) means a different numbering in each engine (Sunday = 0, Sunday = 1, Monday = 1) and
+    # sqlglot passes it through as is. It becomes the source engine's own day-of-week function, which sqlglot
+    # already translates with the right offset.
+    dow = {"postgres": ("duckdb", "DAYOFWEEK"), "redshift": ("duckdb", "DAYOFWEEK"), "duckdb": ("duckdb", "DAYOFWEEK"),
+           "trino": ("trino", "DAY_OF_WEEK"), "presto": ("trino", "DAY_OF_WEEK"), "athena": ("trino", "DAY_OF_WEEK"),
+           "spark": ("spark", "DAYOFWEEK"), "databricks": ("spark", "DAYOFWEEK"), "hive": ("spark", "DAYOFWEEK")}
+    if c.src in dow and fam(c.src) != fam(c.dst) and c.src != c.dst:
+        for ex in list(tree.find_all(exp.Extract)):
+            unit = ex.this.name.upper() if isinstance(ex.this, (exp.Var, exp.Identifier, exp.Column)) else ""
+            if unit in ("DOW", "DAYOFWEEK", "ISODOW") and ex.expression is not None:
+                dia, fn = ("duckdb", "ISODOW") if unit == "ISODOW" and c.src in ("postgres", "redshift", "duckdb") else dow[c.src]
+                new = sqlglot.parse_one(f"{fn}(__dow__)", read=dia)
+                new.find(exp.Column).replace(ex.expression.copy())
+                findings.append(c.f("dow", expr=_short(ex, c.src)))
+                ex.replace(new)
 
     # 3. ordered array aggregation on Spark-family targets (collect_list has no order)
     if fam(c.dst) == "spark":
@@ -1666,7 +1686,7 @@ THEMES = [
      "Dates, JSON and conversions behave differently: some queries can fail or return empty values.",
      "Datas, JSON e conversões se comportam diferente: algumas consultas podem falhar ou devolver vazio.",
      {"cast_json", "cast_strict_to_lenient", "cast_lenient_to_strict", "json_extract", "json_scalar", "map_subscript",
-      "array_index", "datetime_pattern", "timezone", "datediff_version", "db2_days", "db2_duration", "td_date_int", "db2_cast_fn"}),
+      "array_index", "datetime_pattern", "timezone", "datediff_version", "db2_days", "db2_duration", "td_date_int", "db2_cast_fn", "dow"}),
     ("functions", "Functions without a direct equivalent", "Funções sem equivalente direto",
      "Some functions were rewritten or do not exist on the new engine; an engineer confirms each one.",
      "Algumas funções foram reescritas ou não existem no banco novo; um engenheiro confere cada uma.",
@@ -1716,10 +1736,10 @@ def executive(items, summary, per_file=None, inputs=None, src="", dst="", lang="
     split = _hours_by_status(items)
     themes = []
     for key, en, ptx, ien, ipt, codes in THEMES:
-        check = sum(1 for it in items for f in it["findings"] if f.get("code") in codes and f["level"] in ("warning", "error"))
-        fixed = sum(1 for it in items for f in it["findings"] if f.get("code") in codes and f["level"] == "fixed")
-        if key == "procedural":
-            check += sum(1 for it in items if it["kind"] == "procedure")
+        # objects, not findings: "3 views to check" is what a manager can plan with
+        check = sum(1 for it in items if any(f.get("code") in codes and f["level"] in ("warning", "error") for f in it["findings"])
+                    or (key == "procedural" and it["kind"] == "procedure"))
+        fixed = sum(1 for it in items if any(f.get("code") in codes and f["level"] == "fixed" for f in it["findings"]))
         if check or fixed:
             themes.append({"key": key, "label": W(en, ptx), "impact": W(ien, ipt), "check": check, "fixed": fixed})
     themes.sort(key=lambda x: (-x["check"], -x["fixed"]))

@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shiftproof · The proof</title>
+<meta name="description" content="A PostgreSQL warehouse converted to Databricks twice, by a plain converter and by Shiftproof, then run on real engines with the same data.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23121212'/%3E%3Cg fill='%23fff'%3E%3Ccircle cx='9' cy='9' r='2.6'/%3E%3Ccircle cx='16' cy='9' r='2.6'/%3E%3Ccircle cx='23' cy='9' r='2.6'/%3E%3Ccircle cx='9' cy='16' r='2.6'/%3E%3Ccircle cx='23' cy='16' r='2.6'/%3E%3Ccircle cx='9' cy='23' r='2.6'/%3E%3Ccircle cx='16' cy='23' r='2.6'/%3E%3Ccircle cx='23' cy='23' r='2.6'/%3E%3C/g%3E%3Ccircle cx='16' cy='16' r='2.6' fill='%23ff3d1f'/%3E%3C/svg%3E">
+<meta name="theme-color" content="#ffffff">
+<link rel="stylesheet" href="assets/sp.css?b=20261210t">
+<script src="assets/i18n.js?b=20261210t"></script>
+
+</head>
+<body>
+<header class="top"><div class="wrap"><a class="brand" href="./"><span class="mark" aria-hidden="true"><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b></span>Shiftproof <small>by Telpe AI</small></a>
+<nav><span class="lang" role="group" aria-label="Language"><button data-lang="en" aria-pressed="true">EN</button><button data-lang="pt" aria-pressed="false">PT</button></span><a class="hide-sm" href="project.html" data-i18n="pj.nav">Whole project</a><a class="btn primary small" href="app.html" data-i18n="nav.app">Open the converter</a></nav></div></header>
+<main class="wrap demo" id="demo">
+  <p class="d-kicker" data-i18n="d.kicker">Demo · real engines, same data</p>
+  <h1 data-i18n="d.title">The proof, not the promise.</h1>
+  <p class="d-lead" data-i18n="d.lead">A sample PostgreSQL warehouse, converted to Databricks twice: once by a plain converter, once by Shiftproof. Both versions then run on real engines with the same data, and every answer is compared with PostgreSQL's.</p>
+  <div class="d-score" id="d-score"></div>
+  <div class="d-acts">
+    <a class="btn primary" href="project.html?demo=northbay" data-i18n="d.open">Open this project in Shiftproof</a>
+    <a class="btn ghost" href="demo/northbay.zip" download data-i18n="d.zip">Download the project (.zip)</a>
+  </div>
+  <h2 data-i18n="d.views">View by view</h2>
+  <p class="d-sub" data-i18n="d.viewsSub">Same means every check matched on both engines: row count, non-NULL and distinct counts, sums, minimums and maximums of every column.</p>
+  <div id="d-table" class="d-table"></div>
+  <h2 data-i18n="d.howT">How this was run</h2>
+  <ol class="d-how">
+    <li data-i18n="d.how1">The four source tables (customers, products, orders, order items) are loaded into PostgreSQL and copied to Spark with Shiftproof's copy step.</li>
+    <li data-i18n="d.how2">Each view is created on PostgreSQL as written, then converted twice to Databricks SQL: by sqlglot alone (the engine most converters are built on) and by Shiftproof.</li>
+    <li data-i18n="d.how3">Both versions are created on Spark and Shiftproof's parity checks run on the three: the numbers from PostgreSQL are the truth.</li>
+    <li data-i18n="d.how4">It runs again on every change to the converter, in GitHub Actions. The script is in the repository: shiftproof/demo/prove.py.</li>
+  </ol>
+  <p class="d-meta" id="d-meta"></p>
+</main>
+<footer class="foot"><div class="wrap"><span data-i18n="foot.made">Shiftproof is made by Telpe AI.</span></div></footer>
+<script type="module" src="assets/demo.js?b=20261210t"></script>
+</body>
+</html>

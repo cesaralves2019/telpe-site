@@ -1,9 +1,9 @@
 // Shiftproof converter page.
-import * as ws from "./workspace-ui.js?b=20261210q";
-import { writeZip } from "./zip.js?b=20261210q";
-import { DIALECTS, SOURCES, outputsFor } from "./routes.js?b=20261210q";
+import * as ws from "./workspace-ui.js?b=20261210t";
+import { writeZip } from "./zip.js?b=20261210t";
+import { DIALECTS, SOURCES, outputsFor } from "./routes.js?b=20261210t";
 const FREE_LIMIT = 3;
-const BUILD = "20261210q";
+const BUILD = "20261210t";
 const $ = (s) => document.querySelector(s);
 const t = (k, v) => window.SP.t(k, v);
 
