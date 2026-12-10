@@ -94,7 +94,8 @@ jobs:
       - name: Publish the proof
         if: github.ref == 'refs/heads/main'
         run: |
-          git diff --quiet -- shiftproof/demo/proof.json && exit 0
+          git add shiftproof/demo/proof.json   # new the first time: git diff alone would not see it
+          git diff --cached --quiet && exit 0
           git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
-            commit -m "Shiftproof: demo proof from run ${{ github.run_id }}" -- shiftproof/demo/proof.json
+            commit -m "Shiftproof: demo proof from run ${{ github.run_id }} [skip ci]"
           git pull --rebase && git push
