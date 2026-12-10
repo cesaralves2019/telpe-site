@@ -3,18 +3,18 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>SparkPort · Migrate Athena SQL views to Spark and AWS Glue</title>
-<meta name="description" content="Convert Amazon Athena, Presto and Trino SQL to Spark SQL with a risk report for every view and a ready-to-run AWS Glue job. Runs in your browser; your SQL is never uploaded.">
-<meta property="og:title" content="SparkPort · Athena views to Spark, without the silent bugs">
-<meta property="og:description" content="Spark SQL, a risk report per view and a ready-to-run AWS Glue job. Free, in your browser.">
+<title>SparkPort · Convert SQL between Athena, Spark, AWS Glue, Databricks, Snowflake, BigQuery and more</title>
+<meta name="description" content="Convert SQL between 16 engines (Athena, Spark, AWS Glue, Databricks, Snowflake, BigQuery, Redshift, Postgres...) with a risk report for every statement, plus dbt models, Glue jobs, PySpark scripts and Databricks notebooks. Runs in your browser; your SQL is never uploaded.">
+<meta property="og:title" content="SparkPort · Move SQL between data engines without the silent bugs">
+<meta property="og:description" content="16 engines, any direction, with a risk report and ready-to-run outputs. Free, in your browser.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://telpe.ai/sparkport/">
 <link rel="canonical" href="https://telpe.ai/sparkport/">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23e8590c'/%3E%3Ctext x='16' y='22' font-size='17' font-family='Arial' font-weight='bold' fill='white' text-anchor='middle'%3ESP%3C/text%3E%3C/svg%3E">
-<link rel="stylesheet" href="assets/sp.css?v=1">
-<script src="assets/i18n.js?v=1"></script>
+<link rel="stylesheet" href="assets/sp.css?b=20261210">
+<script src="assets/i18n.js?b=20261210"></script>
 <script type="application/ld+json">
-{"@context":"https://schema.org","@type":"SoftwareApplication","name":"SparkPort","applicationCategory":"DeveloperApplication","operatingSystem":"Web browser","url":"https://telpe.ai/sparkport/","description":"Converts Amazon Athena, Presto and Trino SQL to Spark SQL with a migration risk report and an AWS Glue job.","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"publisher":{"@type":"Organization","name":"Telpe AI","url":"https://telpe.ai/"}}
+{"@context":"https://schema.org","@type":"SoftwareApplication","name":"SparkPort","applicationCategory":"DeveloperApplication","operatingSystem":"Web browser","url":"https://telpe.ai/sparkport/","description":"Converts SQL between Athena, Presto, Trino, Spark, Databricks, Hive, BigQuery, Snowflake, Redshift, PostgreSQL, MySQL, SQL Server, Oracle, DuckDB, ClickHouse and SQLite, with a migration risk report, dbt models, AWS Glue jobs, PySpark scripts and Databricks notebooks.","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"publisher":{"@type":"Organization","name":"Telpe AI","url":"https://telpe.ai/"}}
 </script>
 </head>
 <body>
@@ -22,6 +22,7 @@
   <div class="wrap">
     <a class="brand" href="./"><span class="mark">SP</span>SparkPort <small>by Telpe AI</small></a>
     <nav>
+      <a class="hide-sm" href="#engines" data-i18n="nav.engines">Engines</a>
       <a class="hide-sm" href="#catches" data-i18n="nav.catches">What it catches</a>
       <a class="hide-sm" href="#how" data-i18n="nav.how">How it works</a>
       <a class="hide-sm" href="#pricing" data-i18n="nav.pricing">Pricing</a>
@@ -34,14 +35,36 @@
 <main>
   <section class="hero">
     <div class="wrap">
-      <span class="kicker" data-i18n="hero.kicker">Athena → AWS Glue migration</span>
-      <h1 data-i18n="hero.title">Move your Athena views to Spark without the silent bugs.</h1>
-      <p class="lead" data-i18n="hero.lead">SparkPort converts Athena, Presto and Trino SQL to Spark SQL and writes the AWS Glue job for you.</p>
+      <span class="kicker" data-i18n="hero.kicker">SQL migration between data engines</span>
+      <h1 data-i18n="hero.title">Move SQL between data engines without the silent bugs.</h1>
+      <p class="lead" data-i18n="hero.lead"></p>
       <div class="ctas">
         <a class="btn primary" href="app.html" data-i18n="hero.cta">Convert SQL free</a>
         <a class="btn ghost" href="#catches" data-i18n="hero.cta2">See what it catches</a>
       </div>
       <p class="trust">🔒 <span data-i18n="hero.trust">Runs entirely in your browser. Your SQL is never uploaded.</span></p>
+    </div>
+  </section>
+
+  <section class="block" id="engines">
+    <div class="wrap">
+      <h2 data-i18n="eng.title">16 engines, any direction</h2>
+      <div class="engines"><span>Amazon Athena</span><span>Presto</span><span>Trino</span><span>Spark SQL</span><span>AWS Glue</span><span>Databricks</span><span>Hive</span><span>BigQuery</span><span>Snowflake</span><span>Amazon Redshift</span><span>PostgreSQL</span><span>MySQL</span><span>SQL Server</span><span>Oracle</span><span>DuckDB</span><span>ClickHouse</span><span>SQLite</span><span>PySpark</span></div>
+      <p class="sub" data-i18n="eng.sub">Pick any source and any target. Popular routes:</p>
+      <div class="routes">
+        <a href="app.html?from=athena&amp;to=spark">Athena → AWS Glue / Spark</a>
+        <a href="app.html?from=spark&amp;to=athena">Spark SQL / Glue → Athena</a>
+        <a href="app.html?from=pyspark&amp;to=athena">Glue job (.py) → Athena</a>
+        <a href="app.html?from=snowflake&amp;to=databricks">Snowflake → Databricks</a>
+        <a href="app.html?from=bigquery&amp;to=snowflake">BigQuery → Snowflake</a>
+        <a href="app.html?from=redshift&amp;to=snowflake">Redshift → Snowflake</a>
+        <a href="app.html?from=redshift&amp;to=postgres">Redshift → PostgreSQL</a>
+        <a href="app.html?from=tsql&amp;to=databricks">SQL Server → Databricks</a>
+        <a href="app.html?from=postgres&amp;to=duckdb">PostgreSQL → DuckDB</a>
+        <a href="app.html?from=athena&amp;to=bigquery">Athena → BigQuery</a>
+        <a href="app.html?from=oracle&amp;to=postgres">Oracle → PostgreSQL</a>
+        <a href="app.html?from=mysql&amp;to=postgres">MySQL → PostgreSQL</a>
+      </div>
     </div>
   </section>
 

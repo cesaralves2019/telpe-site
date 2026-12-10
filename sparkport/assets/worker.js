@@ -1,8 +1,8 @@
 // Runs the SparkPort engine (Python, via Pyodide) off the main thread.
-// Loaded as a module worker by app.js.
 const PYODIDE = "https://cdn.jsdelivr.net/npm/pyodide@314.0.8/";
 const ENGINE = new URL("../engine/", self.location.href).href;
 const WHEEL = "sqlglot-30.40.0-py3-none-any.whl";
+const BUILD = new URL(self.location.href).searchParams.get("b") || "0";
 
 let ready = null;
 async function boot() {
@@ -10,7 +10,7 @@ async function boot() {
   const py = await loadPyodide({ indexURL: PYODIDE });
   const [whl, src] = await Promise.all([
     fetch(ENGINE + WHEEL).then((r) => { if (!r.ok) throw new Error("engine " + r.status); return r.arrayBuffer(); }),
-    fetch(ENGINE + "sparkport.py?v=1.0.0").then((r) => { if (!r.ok) throw new Error("engine " + r.status); return r.text(); }),
+    fetch(ENGINE + "sparkport.py?b=" + BUILD).then((r) => { if (!r.ok) throw new Error("engine " + r.status); return r.text(); }),
   ]);
   py.unpackArchive(new Uint8Array(whl), "wheel");
   py.FS.writeFile("/home/pyodide/sparkport.py", src);

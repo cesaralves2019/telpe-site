@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>SparkPort converter · Athena SQL to Spark and AWS Glue</title>
-<meta name="description" content="Paste Athena, Presto or Trino SQL and get Spark SQL, a risk report per view and a ready-to-run AWS Glue job. Runs in your browser.">
+<title>SparkPort converter · SQL between Athena, Spark, Glue, Databricks, Snowflake, BigQuery and more</title>
+<meta name="description" content="Convert SQL between 16 engines and get a risk report plus a SQL script, dbt models, an AWS Glue job, a PySpark script or a Databricks notebook. Runs in your browser.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23e8590c'/%3E%3Ctext x='16' y='22' font-size='17' font-family='Arial' font-weight='bold' fill='white' text-anchor='middle'%3ESP%3C/text%3E%3C/svg%3E">
-<link rel="stylesheet" href="assets/sp.css?v=1">
+<link rel="stylesheet" href="assets/sp.css?b=20261210">
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
-<script src="assets/i18n.js?v=1"></script>
-<script type="module" src="assets/app.js?v=1"></script>
+<script src="assets/i18n.js?b=20261210"></script>
+<script type="module" src="assets/app.js?b=20261210"></script>
 </head>
 <body>
 <header class="top">
@@ -26,23 +26,30 @@
 <main class="wrap app">
   <section class="panel" aria-labelledby="in-h">
     <div class="panel-head">
-      <h2 id="in-h" data-i18n="app.input">Athena / Presto SQL</h2>
+      <h2 id="in-h" data-i18n="app.input">Source</h2>
       <button class="btn ghost small" id="sample" data-i18n="app.sample">Load example</button>
       <label class="btn ghost small" for="files"><span data-i18n="app.upload">Open .sql files</span></label>
-      <input id="files" type="file" accept=".sql,.txt,text/plain" multiple hidden>
+      <input id="files" type="file" accept=".sql,.py,.txt,text/plain" multiple hidden>
       <button class="btn ghost small" id="clear" data-i18n="app.clear">Clear</button>
     </div>
     <div class="panel-body">
+      <div class="route">
+        <label><span data-i18n="app.from">From</span><select id="from"></select></label>
+        <button class="btn ghost small swap" id="swap" type="button" title="Swap" aria-label="Swap">⇄</button>
+        <label><span data-i18n="app.to">To</span><select id="to"></select></label>
+        <label><span data-i18n="app.output">Output</span><select id="output"></select></label>
+      </div>
+      <div class="presets-row"><span data-i18n="app.presets">Popular:</span><span id="presets"></span></div>
       <textarea id="sql" spellcheck="false" autocomplete="off" autocapitalize="off" data-i18n-ph="app.ph" aria-label="SQL"></textarea>
       <div class="opts">
-        <label><span data-i18n="app.mode">Glue job output</span>
+        <label class="job-opt"><span data-i18n="app.mode">Glue job output</span>
           <select id="mode">
             <option value="materialize" data-i18n="app.modeMat">Write tables to the Data Catalog</option>
             <option value="tempviews" data-i18n="app.modeTemp">Temp views only</option>
           </select>
         </label>
-        <label><span data-i18n="app.db">Target database</span><input id="db" value="analytics" spellcheck="false"></label>
-        <label><span data-i18n="app.s3">Target S3 path</span><input id="s3" value="s3://your-bucket/warehouse" spellcheck="false"></label>
+        <label class="job-opt"><span data-i18n="app.db">Target database</span><input id="db" value="analytics" spellcheck="false"></label>
+        <label class="job-opt"><span data-i18n="app.s3">Target S3 path</span><input id="s3" value="s3://your-bucket/warehouse" spellcheck="false"></label>
       </div>
       <div class="run-row">
         <button class="btn primary" id="convert" data-i18n="app.convert">Convert</button>
@@ -58,7 +65,7 @@
       <div class="tabs" role="tablist">
         <button role="tab" data-tab="report" aria-selected="true" data-i18n="app.tabReport">Report</button>
         <button role="tab" data-tab="sql" aria-selected="false" data-i18n="app.tabSql">Spark SQL</button>
-        <button role="tab" data-tab="job" aria-selected="false" data-i18n="app.tabJob">Glue job</button>
+        <button role="tab" data-tab="files" aria-selected="false" data-i18n="app.tabJob">Glue job</button>
       </div>
     </div>
     <div class="panel-body" id="out"></div>

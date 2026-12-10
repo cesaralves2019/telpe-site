@@ -1,22 +1,27 @@
-// Optional AI review. The user's own Anthropic API key goes from this browser straight to the
-// Anthropic API; nothing is proxied through telpe.ai.
+// Optional AI review and conversion. The user's own Anthropic API key goes from this browser
+// straight to the Anthropic API; nothing is proxied through telpe.ai.
 import Anthropic from "https://esm.sh/@anthropic-ai/sdk@1.19.0";
 
-const SYSTEM = `You are a senior data engineer reviewing a migration of Amazon Athena (Presto/Trino) SQL views to Apache Spark SQL running in AWS Glue 4.0+ (Spark 3.3+, ANSI mode off, session time zone UTC).
-You receive the original Athena SQL, the Spark SQL produced by an automatic converter, and the converter's own findings.
-Your job: find anything that would make the Spark version fail or return different results from Athena, beyond what the findings already say.
-Check in particular: integer vs decimal division, NULL ordering, array indexing, ordinality, regexp group defaults, JSON functions, date/time patterns and time zones, CAST failure semantics, functions that do not exist in Spark, implicit type coercions, string/date comparisons, window frames, and aggregate ordering.
+function system(source, target, output) {
+  return `You are a senior data engineer reviewing a SQL migration from ${source} to ${target}. The deliverable is: ${output}.
+You receive the original code, the ${target} SQL produced by an automatic converter, and the converter's own findings.
+Your job: find anything that would make the converted version fail or return different results from the original, beyond what the findings already say.
+Check in particular: integer vs decimal division and division by zero, NULL ordering, array indexing, unnest/explode semantics, regexp group defaults, JSON functions, date/time patterns and time zones, CAST failure semantics, functions that do not exist on the target, implicit type coercions, string/date comparisons, identifier quoting and case, window frames, and aggregate ordering.
+If the original is a PySpark or AWS Glue script, also translate the DataFrame API steps (select, filter, groupBy, join, withColumn, write, ...) into ${target} SQL, so the whole job can move.
 Answer in this shape, with short headings:
 1. Verdict: one line (safe to run / needs changes / will fail).
 2. Issues: a numbered list. For each: the exact expression, what differs, and the fix.
-3. Corrected Spark SQL: only the statements you changed, complete, in a sql code block. Omit this section if nothing changes.
+3. Corrected ${target} SQL: only the statements you changed or added, complete, in a sql code block. Omit this section if nothing changes.
 Be concrete and brief. Do not repeat findings that are already handled unless the handling is wrong.`;
+}
 
-export async function review({ apiKey, items, lang, onText }) {
+export async function review({ apiKey, items, script, source, target, output, lang, onText }) {
   const client = new Anthropic({ apiKey, dangerouslyAllowBrowser: true });
-  const parts = items.map((it, i) => {
+  const parts = [];
+  if (script && script.trim()) parts.push(`### Original script\n\`\`\`python\n${script}\n\`\`\``);
+  items.forEach((it, i) => {
     const f = it.findings.map((x) => `- [${x.level}] ${x.en}`).join("\n") || "- none";
-    return `### Statement ${i + 1}: ${it.name}\n\nOriginal Athena SQL:\n\`\`\`sql\n${it.source}\n\`\`\`\n\nConverted Spark SQL:\n\`\`\`sql\n${it.spark_sql}\n\`\`\`\n\nConverter findings:\n${f}`;
+    parts.push(`### Statement ${i + 1}: ${it.name}\n\nOriginal (${source}):\n\`\`\`sql\n${it.source}\n\`\`\`\n\nConverted (${target}):\n\`\`\`sql\n${it.target_sql}\n\`\`\`\n\nConverter findings:\n${f}`);
   });
   const user = parts.join("\n\n") + `\n\n${lang === "pt" ? "Answer in Brazilian Portuguese." : "Answer in English."}`;
   const stream = client.beta.messages.stream({
@@ -25,7 +30,7 @@ export async function review({ apiKey, items, lang, onText }) {
     betas: ["server-side-fallback-2026-07-01"],
     fallbacks: "default",
     output_config: { effort: "medium" },
-    system: SYSTEM,
+    system: system(source, target, output),
     messages: [{ role: "user", content: user }],
   });
   stream.on("text", (delta) => onText(delta));
