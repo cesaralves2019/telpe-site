@@ -348,14 +348,20 @@
       "pr.next": "Next steps",
       "pr.n1": "Review the items above, starting with the files marked Manual.",
       "pr.n2": "Prove it: run cli.py verify with shiftproof_checks.sql against both engines. Matching numbers mean the same answer.",
-      "pr.n3": "Deploy the converted project from the .zip, folder by folder.",
+      "pr.n3": "Deploy the converted code from the .zip (converted/).",
       "pr.foot": "Made by Shiftproof {v}, in the browser. The code never left this device.",
       "price.p5": "Whole projects and dbt projects: drop a folder or .zip, download the converted project and a PDF report",
       "par.runT": "Or let Shiftproof run both sides for you, from your machine:",
       "par.runS": "It compares every count, plus the sum, minimum and maximum of each numeric column, prints what matched and what did not, and keeps the list of verified objects. Your credentials and data stay on your machine.",
-      "price.p6": "Parity run on both databases for every object (free: 3 per run)",
+      "price.p6": "Data copy kit and parity run on both databases for every object",
       "out.dbt_project": "dbt project",
-      "pj.dbtLine": "dbt project {p}: {m} models and {k} macros converted with their Jinja kept. Run it with dbt-{a}; a profiles.yml example is in the download."
+      "pj.dbtLine": "dbt project {p}: {m} models and {k} macros converted with their Jinja kept. Run it with dbt-{a}; a profiles.yml example is in the download.",
+      "pj.copyT": "Copy the data",
+      "pj.copyS": "{n} table(s) the code reads and does not create. The kit has the native bulk scripts (unload to Parquet, then load) and the direct copy command, which checks the row counts.",
+      "pj.copyNone": "The code reads no outside tables: nothing to copy.",
+      "pj.stage": "Cloud folder for the bulk copy (optional)",
+      "pj.dlKit": "Data copy kit (.zip)",
+      "pr.n4": "Copy the data with the kit in copy/ (bulk scripts or cli.py copy)."
     },
     pt: {
       "nav.engines": "Bancos",
@@ -705,14 +711,20 @@
       "pr.next": "Próximos passos",
       "pr.n1": "Revise os itens acima, começando pelos arquivos marcados como Manual.",
       "pr.n2": "Prove: rode o cli.py verify com o shiftproof_checks.sql nos dois bancos. Números iguais significam a mesma resposta.",
-      "pr.n3": "Publique o projeto convertido a partir do .zip, pasta por pasta.",
+      "pr.n3": "Publique o código convertido a partir do .zip (converted/).",
       "pr.foot": "Feito pelo Shiftproof {v}, no navegador. O código nunca saiu deste aparelho.",
       "price.p5": "Projetos inteiros e projetos dbt: solte uma pasta ou .zip, baixe o projeto convertido e um relatório em PDF",
       "par.runT": "Ou deixe o Shiftproof rodar os dois lados por você, da sua máquina:",
       "par.runS": "Ele compara cada contagem, mais a soma, o mínimo e o máximo de cada coluna numérica, mostra o que bateu e o que não bateu, e guarda a lista dos objetos já conferidos. Suas credenciais e seus dados ficam na sua máquina.",
-      "price.p6": "Prova de paridade nos dois bancos para todos os objetos (grátis: 3 por vez)",
+      "price.p6": "Kit de cópia dos dados e prova de paridade nos dois bancos para todos os objetos",
       "out.dbt_project": "Projeto dbt",
-      "pj.dbtLine": "Projeto dbt {p}: {m} modelos e {k} macros convertidos com o Jinja mantido. Rode com dbt-{a}; um exemplo de profiles.yml vem no download."
+      "pj.dbtLine": "Projeto dbt {p}: {m} modelos e {k} macros convertidos com o Jinja mantido. Rode com dbt-{a}; um exemplo de profiles.yml vem no download.",
+      "pj.copyT": "Copiar os dados",
+      "pj.copyS": "{n} tabela(s) que o código lê e não cria. O kit traz os scripts nativos em lote (descarregar em Parquet e carregar) e o comando de cópia direta, que confere o total de linhas.",
+      "pj.copyNone": "O código não lê tabelas de fora: nada para copiar.",
+      "pj.stage": "Pasta na nuvem para a cópia em lote (opcional)",
+      "pj.dlKit": "Kit de cópia dos dados (.zip)",
+      "pr.n4": "Copie os dados com o kit em copy/ (scripts em lote ou cli.py copy)."
     }
   };
 

@@ -95,8 +95,8 @@ class _SparkConn:
         pass
 
 
-def connect(url):
-    """A DB-API connection for a URL (see the module help)."""
+def connect(url, write=False):
+    """A DB-API connection for a URL (see the module help). Read only unless write (the copy's target)."""
     u = urlparse(url)
     scheme = u.scheme.lower()
     q = {k: v[-1] for k, v in parse_qs(u.query).items()}
@@ -106,13 +106,15 @@ def connect(url):
     parts = [p for p in path.split("/") if p]
     # file databases: sqlite:///relative.db and sqlite:////absolute/path.db, as in SQLAlchemy
     fpath = path[1:] if path.startswith("/") else path
-    if scheme in ("sqlite", "duckdb") and not os.path.isfile(fpath):
+    if scheme in ("sqlite", "duckdb") and not write and not os.path.isfile(fpath):
         raise VerifyError(f"no database file at {fpath or '(empty path)'}")
     if scheme == "sqlite":
         import sqlite3
+        if write:
+            return sqlite3.connect(fpath)
         return sqlite3.connect(f"file:{fpath}?mode=ro", uri=True)   # read only: verify never changes data
     if scheme == "duckdb":
-        return _need("duckdb", scheme).connect(fpath, read_only=True)
+        return _need("duckdb", scheme).connect(fpath, read_only=not write)
     if scheme in ("postgres", "postgresql", "redshift"):
         try:
             pg = __import__("psycopg")

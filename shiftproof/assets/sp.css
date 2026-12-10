@@ -450,3 +450,10 @@ body.tool .bar { background: #fff; }
 .run-s { color: var(--ink-2); font-size: 15px; margin: 12px 0 0; }
 .pj-name .tag.dbt { font-size: 11px; font-weight: 600; background: #ff694a; color: #fff; border-radius: 999px; padding: 1px 8px; margin-left: 6px; }
 .pj-dbt { font-size: 14px; color: var(--ink-2); background: var(--plate-2); border-radius: 10px; padding: 10px 12px; margin: 0 0 14px; }
+.pj-copy { border: 1px solid var(--rule); border-radius: 12px; padding: 14px 16px; margin: 0 0 16px; background: #fff; }
+.pj-copy h3 { font-size: 16px; margin: 0 0 6px; letter-spacing: -0.01em; }
+.pj-copy .tag { font-size: 11px; font-weight: 600; background: var(--signal); color: #fff; border-radius: 999px; padding: 1px 7px; margin-left: 6px; vertical-align: 2px; }
+.pj-copy p { font-size: 14px; color: var(--ink-2); margin: 0 0 8px; }
+.pj-ins code, .pr-ins code { font-size: 12px; background: var(--plate-2); border-radius: 5px; padding: 1px 5px; margin: 0 2px 4px 0; display: inline-block; }
+.pj-stage { display: flex; flex-direction: column; gap: 5px; font-size: 13px; color: var(--ink-3); margin: 6px 0 10px; }
+.pj-stage input { font: 14px var(--mono); padding: 8px 10px; min-height: 40px; border: 1px solid var(--rule-2); border-radius: var(--r); width: 100%; }

@@ -1,8 +1,8 @@
 // Shiftproof project page: a whole folder or .zip converted at once, in this tab.
-import * as ws from "./workspace-ui.js?b=20261210n";
-import { writeZip, readZip, decodeText } from "./zip.js?b=20261210n";
-import { DIALECTS, SOURCES, outputsFor } from "./routes.js?b=20261210n";
-const BUILD = "20261210n";
+import * as ws from "./workspace-ui.js?b=20261210o";
+import { writeZip, readZip, decodeText } from "./zip.js?b=20261210o";
+import { DIALECTS, SOURCES, outputsFor } from "./routes.js?b=20261210o";
+const BUILD = "20261210o";
 const $ = (s) => document.querySelector(s);
 const t = (k, v) => window.SP.t(k, v);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -199,6 +199,13 @@ function render() {
     <button class="btn ghost" id="dl-md">${esc(t("pj.dlMd"))}</button>
   </div>
   <div class="limit" id="pro-note" hidden>${t("pj.proNote", { url: window.SP.WAITLIST })} <button class="linkish" id="open-ws">${esc(t("app.haveLicense"))}</button></div>`;
+  const ins = last.inputs || [];
+  h += `<div class="pj-copy"><h3>${esc(t("pj.copyT"))}${lock}</h3>
+    <p>${esc(ins.length ? t("pj.copyS", { n: ins.length }) : t("pj.copyNone"))}</p>
+    ${ins.length ? `<p class="pj-ins">${ins.slice(0, 30).map((x) => `<code>${esc(x)}</code>`).join(" ")}${ins.length > 30 ? " …" : ""}</p>` : ""}
+    <label class="pj-stage"><span>${esc(t("pj.stage"))}</span><input id="stage" spellcheck="false" autocomplete="off" placeholder="s3://your-bucket/shiftproof/" value="${esc(localStorage.getItem("sp.stage") || "")}"></label>
+    <button class="btn ghost" id="dl-kit">${esc(t("pj.dlKit"))}${lock}</button>
+  </div>`;
   if (last.batch_findings.length) h += `<div class="view-card">${last.batch_findings.map((f) => `<div class="finding"><span class="lvl ${f.level}">${esc(t("app.lvl." + f.level))}</span><div>${rich(f[lang])}</div></div>`).join("")}</div>`;
   h += `<table class="pj-table"><thead><tr><th>${esc(t("pj.tFile"))}</th><th>${esc(t("pj.tStatus"))}</th><th class="n cs">${esc(t("pj.tStmts"))}</th><th class="n">${esc(t("pj.tReady"))}</th><th class="n">${esc(t("pj.tHours"))}</th></tr></thead><tbody>`;
   for (const f of last.per_file) {
@@ -216,10 +223,23 @@ function needPro() {
   const n = $("#pro-note"); n.hidden = false; n.scrollIntoView({ block: "nearest", behavior: "smooth" });
   return true;
 }
-function downloadZip() {
+async function kitFiles() {
+  const stage = ($("#stage") && $("#stage").value.trim()) || "";
+  localStorage.setItem("sp.stage", stage);
+  const r = await call({ type: "kit", tables: last.inputs || [], options: { source: $("#from").value, target: $("#to").value, stage, lang: window.SP.lang } });
+  return r.ok ? r.result.files : [];
+}
+// the converted project, with the data copy kit in copy/: the whole migration in one download
+async function downloadZip() {
   if (needPro()) return;
   const base = slug(project.name) + "_" + $("#to").value;
-  saveBlob(base + ".zip", writeZip(last.files.map((f) => ({ path: base + "/" + f.path, content: f.content }))));
+  const files = last.files.concat(await kitFiles());
+  saveBlob(base + ".zip", writeZip(files.map((f) => ({ path: base + "/" + f.path, content: f.content }))));
+}
+async function downloadKit() {
+  if (needPro()) return;
+  const base = slug(project.name) + "_copy_" + $("#to").value;
+  saveBlob(base + ".zip", writeZip((await kitFiles()).map((f) => ({ path: base + "/" + f.path.replace(/^copy\//, ""), content: f.content }))));
 }
 function downloadMd() {
   const md = last.files.find((f) => f.path === "shiftproof_assessment.md");
@@ -245,7 +265,9 @@ function printReport() {
   for (const f of todo) {
     h += `<section class="pr-file"><h3>${esc(f.path)}</h3>${f.findings.map((x) => `<div class="finding"><span class="lvl ${x.level}">${esc(t("app.lvl." + x.level))}</span><div>${x.name ? `<b>${esc(x.name)}</b>` : ""}${x.line ? " · " + esc(t("app.line", { n: x.line })) : ""}${x.name || x.line ? "<br>" : ""}${rich(x[lang])}</div></div>`).join("")}</section>`;
   }
-  h += `<h2>${esc(t("pr.next"))}</h2><ol class="pr-next"><li>${esc(t("pr.n1"))}</li><li>${esc(t("pr.n2"))}</li><li>${esc(t("pr.n3"))}</li></ol>
+  const ins = last.inputs || [];
+  if (ins.length) h += `<h2>${esc(t("pj.copyT"))}</h2><p>${esc(t("pj.copyS", { n: ins.length }))}</p><p class="pr-ins">${ins.map((x) => `<code>${esc(x)}</code>`).join(" ")}</p>`;
+  h += `<h2>${esc(t("pr.next"))}</h2><ol class="pr-next"><li>${esc(t("pr.n1"))}</li><li>${esc(t("pr.n3"))}</li><li>${esc(t("pr.n4"))}</li><li>${esc(t("pr.n2"))}</li></ol>
   <p class="pr-foot">${esc(t("pr.foot", { v: last.engine }))}</p>`;
   $("#print").innerHTML = h;
   const title = document.title;
@@ -285,6 +307,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (e.target.closest("#dl-zip")) downloadZip();
     if (e.target.closest("#dl-pdf")) printReport();
     if (e.target.closest("#dl-md")) downloadMd();
+    if (e.target.closest("#dl-kit")) downloadKit();
     if (e.target.closest("#open-ws")) $("#ws-btn").click();
   });
   window.SP.onLang(() => { fillOutputs(); if (last) run(); else render(); });

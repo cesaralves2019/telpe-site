@@ -16,7 +16,7 @@ async function boot() {
   py.FS.writeFile("/home/pyodide/shiftproof.py", src);
   py.runPython("import sys; sys.path.insert(0, '/home/pyodide')");
   const mod = py.pyimport("shiftproof");
-  return { convert: mod.convert, report: mod.report_markdown, project: mod.convert_project };
+  return { convert: mod.convert, report: mod.report_markdown, project: mod.convert_project, kit: mod.copy_kit };
 }
 
 self.onmessage = async (e) => {
@@ -26,6 +26,10 @@ self.onmessage = async (e) => {
     const eng = await ready;
     if (type === "boot") return self.postMessage({ id, ok: true });
     const t0 = performance.now();
+    if (type === "kit") {
+      // the data copy kit for the tables a project reads (sent as files)
+      return self.postMessage({ id, ok: true, result: JSON.parse(eng.kit(JSON.stringify(e.data.tables || []), JSON.stringify(options || {}))) });
+    }
     if (type === "project") {
       // a whole folder or .zip: every file converted, deliverables over all of them
       const res = eng.project(JSON.stringify(files || []), JSON.stringify(options || {}));

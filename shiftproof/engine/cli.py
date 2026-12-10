@@ -102,6 +102,58 @@ def _dbt(args):
     return 0
 
 
+def _copy(args):
+    import copydata as C
+    import license as LIC
+    import verify as V
+    lic = LIC.current(args.license)
+    if not lic["ok"]:
+        print("shiftproof: copying data is part of Shiftproof Pro. Set SHIFTPROOF_LICENSE to your key "
+              f"({'no key found' if lic['reason'] == 'none' else 'the key is ' + lic['reason']}).", file=sys.stderr)
+        return 2
+    if os.path.isfile(args.tables):
+        tables = [ln.strip() for ln in open(args.tables, encoding="utf-8") if ln.strip() and not ln.startswith("#")]
+    else:
+        tables = [t.strip() for t in args.tables.split(",") if t.strip()]
+    if not tables:
+        print("shiftproof: no tables to copy", file=sys.stderr)
+        return 2
+    if args.kit:
+        kit = json.loads(shiftproof.copy_kit(json.dumps(tables), json.dumps({"source": args.source, "target": args.target,
+                                                                              "stage": args.stage, "lang": args.lang})))
+        for f in kit["files"]:
+            dest = os.path.join(args.kit, f["path"][len("copy/"):])
+            os.makedirs(os.path.dirname(dest) or ".", exist_ok=True)
+            with open(dest, "w", encoding="utf-8") as fh:
+                fh.write(f["content"])
+            print(dest)
+        return 0
+    if not (args.source_url and args.target_url):
+        print("shiftproof: give --source-url and --target-url (or --kit DIR to only write the scripts)", file=sys.stderr)
+        return 2
+    sname = shiftproof.LEGACY.get(args.source) or shiftproof.DIALECTS.get(args.source, "PySpark")
+    tname = shiftproof.DIALECTS[args.target]
+    try:
+        print(f"shiftproof: from {sname} at {V.redact(args.source_url)}", file=sys.stderr)
+        src = V.connect(args.source_url, write=False)
+        print(f"shiftproof: to {tname} at {V.redact(args.target_url)}", file=sys.stderr)
+        dst = V.connect(args.target_url, write=True)
+    except V.VerifyError as e:
+        print(f"shiftproof: {e}", file=sys.stderr)
+        return 2
+    except Exception as e:
+        print(f"shiftproof: could not connect: {str(e).splitlines()[0][:300]}", file=sys.stderr)
+        return 2
+    results = []
+    for t in tables:
+        r = C.copy_table(src, dst, t, V.dialect_of(args.source), V.dialect_of(args.target), replace=args.replace,
+                         progress=lambda tb, n: print(f"  {tb}: {n} rows", file=sys.stderr))
+        print(f"  {'ok  ' if r['ok'] else 'FAIL'}  {t}", file=sys.stderr)
+        results.append(r)
+    print(C.markdown(results, sname, tname, args.lang))
+    return 0 if all(r["ok"] for r in results) else 1
+
+
 def _verify(args):
     import verify as V
     # a shiftproof_checks.sql is used as written; anything else is SQL to build the checks from
@@ -202,6 +254,18 @@ def main(argv=None):
     p.add_argument("--out", default="shiftproof_dbt", help="folder to write the converted project into")
     p.add_argument("--lang", default="en", choices=["en", "pt"])
 
+    p = sub.add_parser("copy", help="copy the tables the code reads to the new database (Pro), or write the copy kit")
+    p.add_argument("--from", dest="source", required=True, choices=engines)
+    p.add_argument("--to", dest="target", required=True, choices=sorted(shiftproof.DIALECTS))
+    p.add_argument("--tables", required=True, help="a file with one table per line (copy/tables.txt) or a comma list")
+    p.add_argument("--source-url", default=None, help="connection to the old database (see verify)")
+    p.add_argument("--target-url", default=None, help="connection to the new database")
+    p.add_argument("--replace", action="store_true", help="drop and create each table on the new database")
+    p.add_argument("--kit", default=None, metavar="DIR", help="only write the copy kit (native unload/load SQL) into DIR")
+    p.add_argument("--stage", default=None, help="cloud folder for the native route, e.g. s3://bucket/shiftproof/ or @stage")
+    p.add_argument("--license", default=None, help="Shiftproof Pro key (or set SHIFTPROOF_LICENSE)")
+    p.add_argument("--lang", default="en", choices=["en", "pt"])
+
     p = sub.add_parser("verify", help="run the parity checks on both databases and report what matched")
     common(p)
     p.add_argument("--source-url", required=True, help="connection to the old engine, e.g. postgres://user:${PGPASSWORD}@host/db")
@@ -226,6 +290,8 @@ def main(argv=None):
         return _verify(args)
     if args.cmd == "dbt":
         return _dbt(args)
+    if args.cmd == "copy":
+        return _copy(args)
 
     files = _collect(args.paths, args.source)
 

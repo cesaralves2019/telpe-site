@@ -32,11 +32,28 @@ are copied. Adds `shiftproof_checks.sql` (one fingerprint per model), `shiftproo
 and `shiftproof_report.md`. `tests/test_dbt.py` builds the converted test project with dbt-duckdb when
 `SHIFTPROOF_DBT` points at a dbt.
 
+## Copy the data (Pro)
+
+The project page lists the tables the code reads and does not create (dbt `source()` included, with the
+schema from its YAML) and puts a copy kit in `copy/` of the Pro download: `01_unload_<old>.sql` and
+`02_load_<new>.sql` (native bulk route through Parquet in cloud storage, where both engines have one:
+Snowflake, Databricks, Spark, BigQuery, Redshift and Athena unload; Databricks, Spark, Snowflake,
+BigQuery, DuckDB and ClickHouse load), `tables.txt` and a README. For any other pair, or smaller tables:
+
+```bash
+export SHIFTPROOF_LICENSE=...
+python cli.py copy --from postgres --to snowflake --tables copy/tables.txt \
+  --source-url 'postgres://me:${PGPASSWORD}@host/db' --target-url 'snowflake://me@acct/DB/PUBLIC?authenticator=externalbrowser'
+python cli.py copy --from snowflake --to databricks --tables a.b,c.d --kit copy/ --stage s3://bucket/sp/
+```
+
+Reads in batches, creates each table from the values it sees, writes, then compares the row counts.
+
 ## Command line
 
 ```bash
 pip install sqlglot==30.40.0
-curl -sO "https://telpe.ai/shiftproof/engine/{shiftproof,cli,verify,license}.py"
+curl -sO "https://telpe.ai/shiftproof/engine/{shiftproof,cli,verify,license,copydata}.py"
 
 python cli.py engines
 python cli.py check   --from athena --to spark views/ --fail-on warning   # exit 1 when something needs a look

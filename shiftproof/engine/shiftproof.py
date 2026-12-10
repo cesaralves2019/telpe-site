@@ -1600,11 +1600,13 @@ def convert_project(files_json, options_json="{}"):
     out.append({"path": "shiftproof_assessment.csv", "content": csv})
     out.append({"path": "shiftproof_report.md", "content": report_markdown(chosen, lang)})
     summary = dict(_numbers(chosen["items"]), files=len(files), counts=chosen["counts"])
+    defined = {it["name"].lower() for it in chosen["items"]}
+    inputs = list(dict.fromkeys(d for it in chosen["items"] for d in (it.get("deps") or []) if d.lower() not in defined))
     order = {"error": 0, "procedure": 1, "warning": 2, "fixed": 3, "clean": 4}
     per_file.sort(key=lambda x: (order.get(x["status"], 5), -x["hours"], x["path"]))
     return json.dumps({"engine": ENGINE_VERSION, "source": chosen["source"], "target": chosen["target"],
                        "output": chosen["output"], "outputs": chosen["outputs"], "summary": summary,
-                       "per_file": per_file, "files": out, "items": chosen["items"],
+                       "per_file": per_file, "files": out, "items": chosen["items"], "inputs": inputs,
                        "batch_findings": chosen["batch_findings"], "counts": chosen["counts"]})
 
 # ---------------------------------------------------------------- dbt projects (models and macros with Jinja)
@@ -1965,11 +1967,43 @@ def convert_dbt(files_json, options_json="{}"):
     out.append({"path": "shiftproof_report.md", "content": report})
     order = {"error": 0, "procedure": 1, "warning": 2, "fixed": 3, "clean": 4}
     per_file.sort(key=lambda x: (order.get(x["status"], 5), -x["hours"], x["path"]))
+    inputs = _dbt_inputs(files, models, all_items)
     summary = dict(nums, files=len(per_file), counts=counts, models=sum(1 for p in per_file if p["kind"] == "model"),
                    macros=sum(p["statements"] for p in per_file if p["kind"] == "macro"))
     return json.dumps({"engine": ENGINE_VERSION, "source": src, "target": dst, "output": "dbt_project", "outputs": ["dbt_project"],
-                       "dbt": {"project": pname, "adapter": adapter}, "summary": summary, "per_file": per_file, "files": out,
+                       "dbt": {"project": pname, "adapter": adapter}, "summary": summary, "per_file": per_file, "files": out, "inputs": inputs,
                        "items": all_items, "batch_findings": batch, "counts": counts})
+
+
+_SOURCE = re.compile(r"""source\(\s*['"]([\w-]+)['"]\s*,\s*['"]([\w-]+)['"]\s*\)""")
+
+
+def _dbt_inputs(files, models, items):
+    """Tables the project reads and does not build: every source(), with the schema its YAML gives it,
+    plus tables named directly in the SQL."""
+    schema = {}
+    for f in files:
+        if not f["path"].endswith((".yml", ".yaml")) or "sources:" not in f["text"]:
+            continue
+        cur = None
+        for line in f["text"].split("\n"):
+            m = re.match(r"\s*-\s*name:\s*['\"]?([\w-]+)", line)
+            if m and len(line) - len(line.lstrip()) <= 4:
+                cur = m.group(1)
+            m = re.match(r"\s+schema:\s*['\"]?([\w-]+)", line)
+            if m and cur and len(line) - len(line.lstrip()) <= 6:
+                schema[cur] = m.group(1)
+    out = []
+    for f in files:
+        if f["path"].lower().endswith(".sql"):
+            for a, b in _SOURCE.findall(f["text"]):
+                out.append(f"{schema.get(a, a)}.{b}")
+    built = {n.lower() for n, _ in models} | {it["name"].lower() for it in items}
+    for it in items:
+        for d in it.get("deps") or []:
+            if "__jinja_" not in d and d.lower() not in built:
+                out.append(d)
+    return list(dict.fromkeys(out))
 
 
 def _dbt_report(per_file, pname, src, dst, adapter, nums, lang):
@@ -1998,6 +2032,128 @@ def _dbt_report(per_file, pname, src, dst, adapter, nums, lang):
                          f"{' `' + f['name'] + '`' if f.get('name') else ''}: {f['pt' if pt else 'en']}")
             L.append("")
     return "\n".join(L) + "\n"
+
+
+# ---------------------------------------------------------------- data copy kit (Pro)
+# The last step of a migration: the tables the code reads have to exist on the new database. The kit writes,
+# per table, the native bulk route (unload to Parquet in cloud storage, then load) where both engines have
+# one, and the command-line copy (cli.py copy) for every other pair. Nothing here touches data.
+
+def _qt(name, dialect):
+    try:
+        return exp.to_table(name).sql(dialect)
+    except Exception:
+        return name
+
+
+def _slash(loc):
+    return loc if loc.endswith("/") else loc + "/"
+
+
+def _folder(name):
+    return re.sub(r"\W+", "_", name).strip("_").lower() or "table"
+
+
+def _unload(src, t, loc):
+    q, f = _qt(t, src), _folder(t)
+    if src == "snowflake":
+        where = f"@{loc[1:]}{f}/" if loc.startswith("@") else f"'{loc}{f}/'"
+        integ = "" if loc.startswith("@") else "\n  STORAGE_INTEGRATION = shiftproof_integration  -- your storage integration"
+        return f"COPY INTO {where}\n  FROM {q}{integ}\n  FILE_FORMAT = (TYPE = PARQUET)\n  HEADER = TRUE\n  OVERWRITE = TRUE;"
+    if src == "redshift":
+        return f"UNLOAD ('SELECT * FROM {q}')\n  TO '{loc}{f}/'\n  IAM_ROLE 'arn:aws:iam::<account>:role/<role>'\n  FORMAT AS PARQUET\n  ALLOWOVERWRITE;"
+    if src == "bigquery":
+        return f"EXPORT DATA OPTIONS (uri = '{loc}{f}/*.parquet', format = 'PARQUET', overwrite = true) AS\nSELECT * FROM {q};"
+    if src == "athena":
+        return f"UNLOAD (SELECT * FROM {q})\n  TO '{loc}{f}/'\n  WITH (format = 'PARQUET');  -- the folder must be empty"
+    if src in ("databricks", "spark", "hive"):
+        return f"INSERT OVERWRITE DIRECTORY '{loc}{f}/'\n  USING PARQUET\nSELECT * FROM {q};"
+    if src == "duckdb":
+        return f"COPY (SELECT * FROM {q}) TO '{loc}{f}/data.parquet' (FORMAT PARQUET);"
+    if src == "clickhouse":
+        return f"INSERT INTO FUNCTION s3('{loc}{f}/data.parquet', 'Parquet')\nSELECT * FROM {q};"
+    return None
+
+
+def _load(dst, t, loc):
+    q, f = _qt(t, dst), _folder(t)
+    schema = t.rsplit(".", 1)[0] if "." in t else None
+    pre = f"CREATE SCHEMA IF NOT EXISTS {_qt(schema, dst)};\n" if schema and dst not in ("bigquery", "clickhouse") else ""
+    if dst == "databricks":
+        return (f"{pre}CREATE TABLE IF NOT EXISTS {q};\nCOPY INTO {q}\n  FROM '{loc}{f}/'\n  FILEFORMAT = PARQUET\n"
+                f"  FORMAT_OPTIONS ('mergeSchema' = 'true')\n  COPY_OPTIONS ('mergeSchema' = 'true');")
+    if dst in ("spark", "hive"):
+        return f"{pre}CREATE TABLE IF NOT EXISTS {q}\n  USING PARQUET\n  AS SELECT * FROM parquet.`{loc}{f}/`;"
+    if dst == "snowflake":
+        st = f"@{loc[1:]}{f}/" if loc.startswith("@") else f"@shiftproof_stage/{f}/"
+        return (f"{pre}CREATE TABLE IF NOT EXISTS {q} USING TEMPLATE (\n  SELECT ARRAY_AGG(OBJECT_CONSTRUCT(*))\n"
+                f"  FROM TABLE(INFER_SCHEMA(LOCATION => '{st}', FILE_FORMAT => 'shiftproof_parquet')));\n"
+                f"COPY INTO {q}\n  FROM {st}\n  FILE_FORMAT = (FORMAT_NAME = 'shiftproof_parquet')\n  MATCH_BY_COLUMN_NAME = CASE_INSENSITIVE;")
+    if dst == "bigquery":
+        return f"LOAD DATA OVERWRITE {q}\n  FROM FILES (format = 'PARQUET', uris = ['{loc}{f}/*']);"
+    if dst == "duckdb":
+        return f"{pre}CREATE TABLE {q} AS\nSELECT * FROM read_parquet('{loc}{f}/*.parquet');"
+    if dst == "clickhouse":
+        return f"CREATE TABLE {q} ENGINE = MergeTree ORDER BY tuple() AS\nSELECT * FROM s3('{loc}{f}/*.parquet', 'Parquet');"
+    return None
+
+
+KIT_WORDS = {
+    "en": {"title": "Copy the data", "tables": "{n} table(s) the code reads and does not create",
+           "native": "Native bulk route: unload to Parquet in `{loc}`, then load. Fastest for big tables.",
+           "s1": "1. Run `01_unload_{src}.sql` on {sname}.", "s2": "2. Run `02_load_{dst}.sql` on {dname}.",
+           "generic": "Direct copy from your machine (any pair of databases, best up to a few million rows per table):",
+           "check": "Then prove it: `python cli.py verify` with `shiftproof_checks.sql`. The copy itself already compares the row counts.",
+           "edit": "Edit `tables.txt` to add or remove tables. Placeholders in angle brackets (<role>) are yours to fill.",
+           "snow": "Snowflake reads files through a stage: create it once with `CREATE STAGE shiftproof_stage URL = '{loc}' STORAGE_INTEGRATION = <integration>;` and `CREATE FILE FORMAT shiftproof_parquet TYPE = PARQUET;`."},
+    "pt": {"title": "Copiar os dados", "tables": "{n} tabela(s) que o código lê e não cria",
+           "native": "Rota nativa em lote: descarrega em Parquet em `{loc}` e depois carrega. A mais rápida para tabelas grandes.",
+           "s1": "1. Rode o `01_unload_{src}.sql` no {sname}.", "s2": "2. Rode o `02_load_{dst}.sql` no {dname}.",
+           "generic": "Cópia direta da sua máquina (qualquer par de bancos, ideal até alguns milhões de linhas por tabela):",
+           "check": "Depois, prove: `python cli.py verify` com o `shiftproof_checks.sql`. A cópia já compara o total de linhas.",
+           "edit": "Edite o `tables.txt` para incluir ou tirar tabelas. O que está entre <> (como <role>) é seu para preencher.",
+           "snow": "O Snowflake lê arquivos por um stage: crie uma vez com `CREATE STAGE shiftproof_stage URL = '{loc}' STORAGE_INTEGRATION = <integration>;` e `CREATE FILE FORMAT shiftproof_parquet TYPE = PARQUET;`."},
+}
+
+
+def copy_kit(tables_json, options_json="{}"):
+    """[table names] -> files of the copy kit under copy/ (JSON list of {path, content})."""
+    tables = [t for t in json.loads(tables_json or "[]") if isinstance(t, str) and t.strip()]
+    tables = list(dict.fromkeys(t.strip() for t in tables))
+    opts = json.loads(options_json or "{}")
+    src, dst = opts.get("source") or "snowflake", opts.get("target") or "databricks"
+    src = "spark" if src == PYSPARK else src
+    loc = _slash(opts.get("stage") or ("gs://<bucket>/shiftproof/" if "bigquery" in (src, dst) else "s3://<bucket>/shiftproof/"))
+    w = KIT_WORDS["pt" if opts.get("lang") == "pt" else "en"]
+    sname, dname = LEGACY.get(src) or DIALECTS.get(src, src), DIALECTS.get(dst, dst)
+    head = f"-- {{}} generated by Shiftproof {ENGINE_VERSION} (https://telpe.ai/shiftproof/): {sname} -> {dname}\n-- {w['edit']}\n\n"
+    files = [{"path": "copy/tables.txt", "content": "\n".join(tables) + "\n"}]
+    unl = [_unload(src, t, loc) for t in tables]
+    lod = [_load(dst, t, loc) for t in tables]
+    native = bool(tables) and all(unl) and all(lod)
+    if native:
+        files.append({"path": f"copy/01_unload_{src}.sql", "content": head.format("Unload") + "\n\n".join(unl) + "\n"})
+        pre = ""
+        if dst == "snowflake" and not loc.startswith("@"):
+            pre = (f"CREATE STAGE IF NOT EXISTS shiftproof_stage\n  URL = '{loc}'\n  STORAGE_INTEGRATION = shiftproof_integration;  -- your storage integration\n"
+                   "CREATE FILE FORMAT IF NOT EXISTS shiftproof_parquet TYPE = PARQUET;\n\n")
+        elif dst == "snowflake":
+            pre = "CREATE FILE FORMAT IF NOT EXISTS shiftproof_parquet TYPE = PARQUET;\n\n"
+        seen, body = set(), []
+        for block in lod:   # each schema is created once, above its first table
+            lines = [ln for ln in block.split("\n") if not (ln.startswith("CREATE SCHEMA") and ln in seen)]
+            seen.update(ln for ln in lines if ln.startswith("CREATE SCHEMA"))
+            body.append("\n".join(lines))
+        files.append({"path": f"copy/02_load_{dst}.sql", "content": head.format("Load") + pre + "\n\n".join(body) + "\n"})
+    cmd = (f"python cli.py copy --from {opts.get('source') or src} --to {dst} --tables copy/tables.txt \\\n"
+           f"  --source-url '<{src} connection>' --target-url '<{dst} connection>'")
+    L = [f"# {w['title']}: {sname} → {dname}", "", w["tables"].format(n=len(tables)), ""]
+    L += [f"- `{t}`" for t in tables[:500]] + [""]
+    if native:
+        L += [w["native"].format(loc=loc), "", w["s1"].format(src=src, sname=sname), w["s2"].format(dst=dst, dname=dname), ""]
+    L += [w["generic"], "", "```bash", "export SHIFTPROOF_LICENSE=...   # Pro", cmd, "```", "", w["check"], ""]
+    files.append({"path": "copy/README.md", "content": "\n".join(L)})
+    return json.dumps({"native": native, "tables": tables, "stage": loc, "files": files})
 
 
 def meta():

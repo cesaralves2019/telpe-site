@@ -6,8 +6,8 @@
 <meta name="robots" content="noindex">
 <title>Shiftproof · Pro</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23121212'/%3E%3Cg fill='%23fff'%3E%3Ccircle cx='9' cy='9' r='2.6'/%3E%3Ccircle cx='16' cy='9' r='2.6'/%3E%3Ccircle cx='23' cy='9' r='2.6'/%3E%3Ccircle cx='9' cy='16' r='2.6'/%3E%3Ccircle cx='23' cy='16' r='2.6'/%3E%3Ccircle cx='9' cy='23' r='2.6'/%3E%3Ccircle cx='16' cy='23' r='2.6'/%3E%3Ccircle cx='23' cy='23' r='2.6'/%3E%3C/g%3E%3Ccircle cx='16' cy='16' r='2.6' fill='%23ff3d1f'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="assets/sp.css?b=20261210n">
-<script src="assets/i18n.js?b=20261210n"></script>
+<link rel="stylesheet" href="assets/sp.css?b=20261210o">
+<script src="assets/i18n.js?b=20261210o"></script>
 </head>
 <body>
 <header class="top"><div class="wrap"><a class="brand" href="./"><span class="mark" aria-hidden="true"><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b></span>Shiftproof</a></div></header>
@@ -20,7 +20,7 @@
 <script type="module">
 // After Stripe Checkout: ask the license function for this session's key, keep it in this browser
 // and show it so the buyer can use it on other devices too.
-import * as acct from "./assets/account.js?b=20261210n";
+import * as acct from "./assets/account.js?b=20261210o";
 const t = (k) => window.SP.t(k), el = document.querySelector("#thx");
 const id = new URLSearchParams(location.search).get("session_id");
 if (!acct.CLAIM_URL || !id) { el.textContent = t("thx.manual"); }
