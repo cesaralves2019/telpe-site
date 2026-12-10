@@ -3,7 +3,7 @@ name: Shiftproof live engines
 # Fails if any view gives a different answer and Shiftproof did not warn about it.
 on:
   push:
-    paths: ["shiftproof/engine/**", "shiftproof/tests/test_live_engines.py", ".github/workflows/shiftproof-live.yml"]
+    paths: ["shiftproof/engine/**", "shiftproof/demo/**", "!shiftproof/demo/proof.json", "shiftproof/tests/test_live_engines.py", ".github/workflows/shiftproof-live.yml"]
   workflow_dispatch:
 permissions:
   contents: read
@@ -55,3 +55,46 @@ jobs:
             trino=trino://127.0.0.1:8080/memory/default
             spark=spark://local
         run: python -m pytest shiftproof/tests/test_live_engines.py -q -s
+
+  # The proof on the demo page: the Northbay project on real PostgreSQL and Spark, plain conversion
+  # against Shiftproof. On main, the new demo/proof.json is committed so the page shows the latest run.
+  demo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: sp
+          POSTGRES_PASSWORD: sp
+          POSTGRES_DB: sp
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U sp" --health-interval 5s --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - run: python -m pip install --quiet sqlglot==30.40.0 "psycopg[binary]" pyspark==4.0.1
+      - name: Prove the demo project
+        env:
+          PROVE_SOURCE: postgres://sp:sp@127.0.0.1:5432/sp
+        run: python shiftproof/demo/prove.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: demo-proof
+          path: shiftproof/demo/proof.json
+      - name: Publish the proof
+        if: github.ref == 'refs/heads/main'
+        run: |
+          git diff --quiet -- shiftproof/demo/proof.json && exit 0
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -m "Shiftproof: demo proof from run ${{ github.run_id }}" -- shiftproof/demo/proof.json
+          git pull --rebase && git push

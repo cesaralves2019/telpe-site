@@ -203,6 +203,8 @@ T = {
                         "Divisão {expr}: o MySQL guarda só 4 casas a mais numa divisão (div_precision_increment), o outro banco guarda todas. O resultado muda depois da 4ª casa; use ROUND se isso importar."),
     "sum_div": ("warning", "Division {expr}: in PostgreSQL, SUM of a BIGINT column is NUMERIC (keeps decimals when divided); in {other} it stays an integer and the division truncates. CAST one side to DECIMAL if you want decimals.",
                 "Divisão {expr}: no PostgreSQL, SUM de coluna BIGINT é NUMERIC (a divisão mantém decimais); em {other} continua inteiro e a divisão trunca. Faça CAST de um lado para DECIMAL se quiser decimais."),
+    "dow": ("fixed", "{expr}: day-of-week numbers differ ({src} and {dst} start the week on different days or count from 0 or 1). Rewritten to give {src}'s numbers.",
+            "{expr}: os números do dia da semana mudam ({src} e {dst} começam a semana em dias diferentes ou contam a partir de 0 ou 1). Reescrito para dar os números de {src}."),
     "like_case": ("fixed", "LIKE {expr}: {src} ignores upper/lower case here, {dst} does not. Both sides were wrapped in LOWER() to keep {src}'s result.",
                   "LIKE {expr}: {src} ignora maiúsculas e minúsculas, {dst} não. Os dois lados ganharam LOWER() para manter o resultado de {src}."),
     "like_case_warn": ("warning", "LIKE {expr}: {src} tells upper from lower case, {dst} usually does not (it depends on the collation). Check matches that differ only in case.",
@@ -829,6 +831,22 @@ def _rewrite(tree, c, findings, flags):
             if d.this.find(exp.Sum):
                 findings.append(c.f("sum_div", expr=_short(d, c.src), other=DIALECTS[c.dst if c.src in pg else c.src]))
                 break
+
+    # 2f. EXTRACT(DOW ...) means a different numbering in each engine (Sunday = 0, Sunday = 1, Monday = 1) and
+    # sqlglot passes it through as is. It becomes the source engine's own day-of-week function, which sqlglot
+    # already translates with the right offset.
+    dow = {"postgres": ("duckdb", "DAYOFWEEK"), "redshift": ("duckdb", "DAYOFWEEK"), "duckdb": ("duckdb", "DAYOFWEEK"),
+           "trino": ("trino", "DAY_OF_WEEK"), "presto": ("trino", "DAY_OF_WEEK"), "athena": ("trino", "DAY_OF_WEEK"),
+           "spark": ("spark", "DAYOFWEEK"), "databricks": ("spark", "DAYOFWEEK"), "hive": ("spark", "DAYOFWEEK")}
+    if c.src in dow and fam(c.src) != fam(c.dst) and c.src != c.dst:
+        for ex in list(tree.find_all(exp.Extract)):
+            unit = ex.this.name.upper() if isinstance(ex.this, (exp.Var, exp.Identifier, exp.Column)) else ""
+            if unit in ("DOW", "DAYOFWEEK", "ISODOW") and ex.expression is not None:
+                dia, fn = ("duckdb", "ISODOW") if unit == "ISODOW" and c.src in ("postgres", "redshift", "duckdb") else dow[c.src]
+                new = sqlglot.parse_one(f"{fn}(__dow__)", read=dia)
+                new.find(exp.Column).replace(ex.expression.copy())
+                findings.append(c.f("dow", expr=_short(ex, c.src)))
+                ex.replace(new)
 
     # 3. ordered array aggregation on Spark-family targets (collect_list has no order)
     if fam(c.dst) == "spark":
