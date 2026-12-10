@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BigQuery to SQL Server migration: what changes in your SQL · Shiftproof</title>
+<meta name="description" content="4 differences the Shiftproof engine fixes or flags when SQL moves from BigQuery to SQL Server, each with the query before and after.">
+<link rel="canonical" href="https://telpe.ai/shiftproof/routes/bigquery-to-tsql.html">
+<link rel="alternate" hreflang="en" href="https://telpe.ai/shiftproof/routes/bigquery-to-tsql.html">
+<link rel="alternate" hreflang="pt-BR" href="https://telpe.ai/shiftproof/routes/pt/bigquery-to-tsql.html">
+<meta name="theme-color" content="#ffffff">
+<link rel="stylesheet" href="../assets/sp.css?b=20261210q">
+<link rel="stylesheet" href="../routes/routes.css?b=20261210q">
+</head>
+<body>
+<header class="top"><div class="wrap">
+<a class="brand" href="../"><span class="mark" aria-hidden="true"><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b></span>Shiftproof <small>by Telpe AI</small></a>
+<nav><a class="hide-sm" href="./">All migration routes</a><a class="hide-sm" href="pt/bigquery-to-tsql.html" hreflang="pt-BR">PT</a>
+<a class="btn primary small" href="../app.html?from=bigquery&amp;to=tsql">Open the converter</a></nav>
+</div></header>
+<main class="wrap rp">
+<p class="kicker">Migration route</p>
+<h1>BigQuery <span class="arrow">→</span> SQL Server</h1>
+<p class="lead">When SQL moves from BigQuery to SQL Server, these are the 4 things the Shiftproof 1.0 engine fixes or flags. Each one comes from converting a common query on this route; the SQL below is the engine&#x27;s real output.</p>
+<p class="ctas"><a class="btn primary" href="../app.html?from=bigquery&amp;to=tsql">Open this route in the converter</a> <a class="btn ghost" href="../quiz.html">Take the 10-question quiz</a></p>
+<ol class="rfs">
+<li class="rf"><p class="rf-msg"><span class="tag chk">check</span> Text comparison: SQL Server&#x27;s default collation ignores case (&#x27;Active&#x27; = &#x27;active&#x27;), BigQuery does not. Equality, IN, GROUP BY, DISTINCT and PARTITION BY on text can give different rows.</p><div class="rf-code"><div><small>BigQuery</small><pre>SELECT customer_id, SUM(qty) / COUNT(*) AS avg_qty FROM sales.orders GROUP BY customer_id</pre></div><div><small>SQL Server, by Shiftproof</small><pre>SELECT
+  customer_id,
+  CAST(SUM(qty) AS FLOAT) / COUNT_BIG(*) AS avg_qty
+FROM sales.orders
+GROUP BY
+  customer_id</pre></div></div></li>
+<li class="rf"><p class="rf-msg"><span class="tag chk">check</span> LIKE name LIKE &#x27;Ana%&#x27;: BigQuery tells upper from lower case, SQL Server usually does not (it depends on the collation). Check matches that differ only in case.</p><div class="rf-code"><div><small>BigQuery</small><pre>SELECT name FROM crm.customers WHERE name LIKE &#x27;Ana%&#x27;</pre></div><div><small>SQL Server, by Shiftproof</small><pre>SELECT
+  name
+FROM crm.customers
+WHERE
+  name LIKE &#x27;Ana%&#x27;</pre></div></div></li>
+<li class="rf"><p class="rf-msg"><span class="tag fix">fixed</span> CAST(price AS NUMERIC): DECIMAL with no precision is DECIMAL(38, 9) in BigQuery and DECIMAL(18, 0) in SQL Server. Written as DECIMAL(38, 9) to keep the digits.</p><div class="rf-code"><div><small>BigQuery</small><pre>SELECT CAST(price AS DECIMAL) AS price_dec FROM sales.orders</pre></div><div><small>SQL Server, by Shiftproof</small><pre>SELECT
+  CAST(price AS NUMERIC(38, 9)) AS price_dec
+FROM sales.orders</pre></div></div></li>
+<li class="rf"><p class="rf-msg"><span class="tag fix">fixed</span> Division: BigQuery returns decimals and SQL Server truncates integers. One side was cast so the result stays the same.</p><div class="rf-code"><div><small>BigQuery</small><pre>SELECT 7 / 2 AS ratio</pre></div><div><small>SQL Server, by Shiftproof</small><pre>SELECT
+  CAST(7 AS FLOAT) / 2 AS ratio</pre></div></div></li>
+</ol>
+<section class="prove">
+<h2>Then prove the numbers did not move</h2>
+<p>Shiftproof writes one fingerprint query per object for both engines: row count, non-NULL and distinct counts per column, plus the sum, minimum and maximum of numeric columns. Run them yourself, or let the command line run both sides from your machine:</p>
+<pre>python cli.py verify --from bigquery --to tsql views/ \
+  --source-url "..." --target-url "..."</pre>
+<p>Every change to the engine is tested in CI against live PostgreSQL, MySQL, Trino, Spark, DuckDB and SQLite. BigQuery / SQL Server has not yet been run live in our tests, so the parity check is the step that tells you the conversion is right.</p>
+<p>The converter runs in your browser and the command line runs on your machine: your SQL and data never reach us.</p>
+</section>
+<nav class="more"><h2>Other routes from BigQuery</h2><div><a href="bigquery-to-athena.html">Amazon Athena</a><a href="bigquery-to-presto.html">Presto</a><a href="bigquery-to-trino.html">Trino</a><a href="bigquery-to-hive.html">Hive</a><a href="bigquery-to-redshift.html">Amazon Redshift</a><a href="bigquery-to-postgres.html">PostgreSQL</a><a href="bigquery-to-mysql.html">MySQL</a><a href="bigquery-to-duckdb.html">DuckDB</a><a href="bigquery-to-clickhouse.html">ClickHouse</a><a href="bigquery-to-sqlite.html">SQLite</a></div></nav>
+</main>
+<footer class="foot"><div class="wrap">Shiftproof is made by Telpe AI. Not affiliated with any of the database vendors named here.</div></footer>
+</body>
+</html>

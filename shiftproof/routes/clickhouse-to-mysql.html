@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ClickHouse to MySQL migration: what changes in your SQL · Shiftproof</title>
+<meta name="description" content="5 differences the Shiftproof engine fixes or flags when SQL moves from ClickHouse to MySQL, each with the query before and after.">
+<link rel="canonical" href="https://telpe.ai/shiftproof/routes/clickhouse-to-mysql.html">
+<link rel="alternate" hreflang="en" href="https://telpe.ai/shiftproof/routes/clickhouse-to-mysql.html">
+<link rel="alternate" hreflang="pt-BR" href="https://telpe.ai/shiftproof/routes/pt/clickhouse-to-mysql.html">
+<meta name="theme-color" content="#ffffff">
+<link rel="stylesheet" href="../assets/sp.css?b=20261210q">
+<link rel="stylesheet" href="../routes/routes.css?b=20261210q">
+</head>
+<body>
+<header class="top"><div class="wrap">
+<a class="brand" href="../"><span class="mark" aria-hidden="true"><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b></span>Shiftproof <small>by Telpe AI</small></a>
+<nav><a class="hide-sm" href="./">All migration routes</a><a class="hide-sm" href="pt/clickhouse-to-mysql.html" hreflang="pt-BR">PT</a>
+<a class="btn primary small" href="../app.html?from=clickhouse&amp;to=mysql">Open the converter</a></nav>
+</div></header>
+<main class="wrap rp">
+<p class="kicker">Migration route</p>
+<h1>ClickHouse <span class="arrow">→</span> MySQL</h1>
+<p class="lead">When SQL moves from ClickHouse to MySQL, these are the 5 things the Shiftproof 1.0 engine fixes or flags. Each one comes from converting a common query on this route; the SQL below is the engine&#x27;s real output.</p>
+<p class="ctas"><a class="btn primary" href="../app.html?from=clickhouse&amp;to=mysql">Open this route in the converter</a> <a class="btn ghost" href="../quiz.html">Take the 10-question quiz</a></p>
+<ol class="rfs">
+<li class="rf"><p class="rf-msg"><span class="tag chk">check</span> Text comparison: MySQL&#x27;s default collation ignores case (&#x27;Active&#x27; = &#x27;active&#x27;), ClickHouse does not. Equality, IN, GROUP BY, DISTINCT and PARTITION BY on text can give different rows.</p><div class="rf-code"><div><small>ClickHouse</small><pre>SELECT customer_id, SUM(qty) / COUNT(*) AS avg_qty FROM sales.orders GROUP BY customer_id</pre></div><div><small>MySQL, by Shiftproof</small><pre>SELECT
+  customer_id,
+  SUM(qty) / COUNT(*) AS avg_qty
+FROM sales.orders
+GROUP BY
+  customer_id</pre></div></div></li>
+<li class="rf"><p class="rf-msg"><span class="tag chk">check</span> LIKE name LIKE &#x27;Ana%&#x27;: ClickHouse tells upper from lower case, MySQL usually does not (it depends on the collation). Check matches that differ only in case.</p><div class="rf-code"><div><small>ClickHouse</small><pre>SELECT name FROM crm.customers WHERE name LIKE &#x27;Ana%&#x27;</pre></div><div><small>MySQL, by Shiftproof</small><pre>SELECT
+  name
+FROM crm.customers
+WHERE
+  name LIKE &#x27;Ana%&#x27;</pre></div></div></li>
+<li class="rf"><p class="rf-msg"><span class="tag chk">check</span> Division 7 / 2: MySQL keeps only 4 extra decimals in a division (div_precision_increment), the other engine keeps all of them. Results differ after the 4th decimal; ROUND both sides if that matters.</p><div class="rf-code"><div><small>ClickHouse</small><pre>SELECT 7 / 2 AS ratio</pre></div><div><small>MySQL, by Shiftproof</small><pre>SELECT
+  7 / 2 AS ratio</pre></div></div></li>
+<li class="rf"><p class="rf-msg"><span class="tag chk">check</span> todate() was copied as is: the converter does not know it in ClickHouse. Confirm it exists in MySQL, or create a UDF.</p><div class="rf-code"><div><small>ClickHouse</small><pre>SELECT toDate(visited_at) AS d FROM web.visits</pre></div><div><small>MySQL, by Shiftproof</small><pre>SELECT
+  TODATE(visited_at) AS d
+FROM web.visits</pre></div></div></li>
+<li class="rf"><p class="rf-msg"><span class="tag fix">fixed</span> Array subscript: arrays start at 1 in ClickHouse and at 0 in MySQL. Indexes were shifted.</p><div class="rf-code"><div><small>ClickHouse</small><pre>SELECT tags[1] AS first_tag FROM web.visits</pre></div><div><small>MySQL, by Shiftproof</small><pre>SELECT
+  tags[0] AS first_tag
+FROM web.visits</pre></div></div></li>
+</ol>
+<section class="prove">
+<h2>Then prove the numbers did not move</h2>
+<p>Shiftproof writes one fingerprint query per object for both engines: row count, non-NULL and distinct counts per column, plus the sum, minimum and maximum of numeric columns. Run them yourself, or let the command line run both sides from your machine:</p>
+<pre>python cli.py verify --from clickhouse --to mysql views/ \
+  --source-url "..." --target-url "..."</pre>
+<p>Every change to the engine is tested in CI against live PostgreSQL, MySQL, Trino, Spark, DuckDB and SQLite. ClickHouse has not yet been run live in our tests, so the parity check is the step that tells you the conversion is right.</p>
+<p>The converter runs in your browser and the command line runs on your machine: your SQL and data never reach us.</p>
+</section>
+<nav class="more"><h2>Other routes from ClickHouse</h2><div><a href="clickhouse-to-athena.html">Amazon Athena</a><a href="clickhouse-to-presto.html">Presto</a><a href="clickhouse-to-trino.html">Trino</a><a href="clickhouse-to-spark.html">Spark SQL</a><a href="clickhouse-to-databricks.html">Databricks</a><a href="clickhouse-to-hive.html">Hive</a><a href="clickhouse-to-bigquery.html">BigQuery</a><a href="clickhouse-to-snowflake.html">Snowflake</a><a href="clickhouse-to-redshift.html">Amazon Redshift</a><a href="clickhouse-to-postgres.html">PostgreSQL</a><a href="clickhouse-to-tsql.html">SQL Server</a><a href="clickhouse-to-oracle.html">Oracle</a><a href="clickhouse-to-sqlite.html">SQLite</a><a href="clickhouse-to-teradata.html">Teradata</a></div></nav>
+</main>
+<footer class="foot"><div class="wrap">Shiftproof is made by Telpe AI. Not affiliated with any of the database vendors named here.</div></footer>
+</body>
+</html>
