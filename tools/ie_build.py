@@ -1,6 +1,6 @@
-"""Put the Ireland.gov guides into index.html (content/ie/*.json -> the block between the GUIDES markers).
+"""Put the Ireland.gov guides into ireland/index.html (content/ie/*.json -> the block between the GUIDES markers).
 
-python3 tools/ie_build.py          validates the guides and rewrites the data block in index.html
+python3 tools/ie_build.py          validates the guides and rewrites the data block in ireland/index.html
 Checks: unique ids, known categories, internal links (#/s/id) that resolve, https links only, life-event sets.
 """
 import glob
@@ -11,7 +11,7 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(ROOT, "content", "ie")
-PAGE = os.path.join(ROOT, "index.html")
+PAGE = os.path.join(ROOT, "ireland", "index.html")
 CHECKED = os.environ.get("CHECKED", "2026-11-14")
 CATS = ["travel", "identity", "life", "driving", "immigration", "welfare", "health", "tax", "housing", "education", "work", "justice", "local"]
 BEGIN, END = "<!--GUIDES:BEGIN-->", "<!--GUIDES:END-->"

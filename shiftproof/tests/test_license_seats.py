@@ -92,3 +92,37 @@ def test_cli_copy_refuses_a_key_without_seat(server, machine, tmp_path):
     machine("d")
     rc = cli.main(["copy", "--from", "sqlite", "--to", "duckdb", "--tables", "t", "--license", k, "--kit", str(tmp_path / "kit")])
     assert rc == 2
+
+
+def _token(server, claims):
+    js = ("import { makeToken } from '" + os.path.join(HERE, "..", "license", "worker.js") + "';"
+          "import { readFileSync } from 'node:fs';"
+          "console.log(await makeToken(readFileSync(process.argv[1], 'utf8'), JSON.parse(process.argv[2])));")
+    return _node("--input-type=module", "-e", js, server["pem"], json.dumps(claims)).strip()
+
+
+def test_renewed_subscription_key_is_kept_and_used(server, machine, monkeypatch):
+    import time
+    now = int(time.time())
+    old = _token(server, {"sub": "cus_1", "sid": "sub_1", "jti": "renewtest01", "iat": now - 40 * 86400, "exp": now - 60})
+    new = _token(server, {"sub": "cus_1", "sid": "sub_1", "jti": "renewtest01", "iat": now, "exp": now + 30 * 86400})
+    real = LIC.activate
+
+    def fake(token, kid, device, url):
+        a = real(new, kid, device, url)  # the real server gives the seat; it answers with the renewed key
+        return dict(a, license=new)
+    monkeypatch.setattr(LIC, "activate", fake)
+    r = LIC.current(old)
+    assert r["ok"] and r["claims"]["exp"] == now + 30 * 86400
+    # next run, offline: the kept renewed key is used, not the expired one from the secret
+    monkeypatch.setattr(LIC, "activate", lambda *a: {"error": "offline"})
+    r = LIC.current(old)
+    assert r["ok"], r
+
+
+def test_expired_key_without_subscription_stays_expired(server, machine):
+    import time
+    now = int(time.time())
+    old = _token(server, {"sub": "cus_2", "jti": "plainexpired1", "iat": now - 40 * 86400, "exp": now - 60})
+    r = LIC.current(old)
+    assert not r["ok"] and r["reason"] == "expired"
