@@ -49,7 +49,7 @@ async function render() {
     }
     h += `<p class="small">${esc(t("ws.licFree"))}</p>
           <div class="ws-row"><input id="ws-lic" placeholder="${esc(t("ws.licPh"))}" spellcheck="false" autocomplete="off"><button class="btn ghost small" data-a="lic-set">${esc(t("ws.licAdd"))}</button></div>
-          <p class="small">${acct.CHECKOUT_URL ? `<a href="${esc(acct.CHECKOUT_URL)}" target="_blank" rel="noopener">${esc(t("ws.buy"))}</a>` : `<a href="${esc(window.SP.WAITLIST)}" target="_blank" rel="noopener">${esc(t("ws.soon"))}</a>`}</p>`;
+          <p class="small">${acct.CHECKOUT_URL ? `<a href="index.html#pricing">${esc(t("ws.buy"))}</a>` : `<a href="${esc(window.SP.WAITLIST)}" target="_blank" rel="noopener">${esc(t("ws.soon"))}</a>`}</p>`;
   }
   h += `</section>`;
 

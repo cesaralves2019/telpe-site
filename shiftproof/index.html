@@ -225,20 +225,21 @@ app.html?from=snowflake&amp;to=databricks</pre></div>
           <a class="btn primary" href="app.html" data-i18n="price.freeCta">Open the converter</a>
         </div>
         <div class="plan dark">
-          <h3><span data-i18n="price.pass">Migration pass</span><span class="badge" data-i18n="price.proBadge">Launching soon</span></h3>
+          <h3><span data-i18n="price.pass">Migration pass</span><span class="badge" data-soon data-i18n="price.proBadge">Launching soon</span></h3>
           <div class="price"><span data-i18n="price.passPrice">$99</span></div>
           <div class="price-sub"><s data-i18n="price.passWas">$199</s> <span data-i18n="price.once">one payment</span></div>
           <p class="note" data-i18n="price.passNote"></p>
           <ul><li data-i18n="price.s1"></li><li data-i18n="price.p5"></li><li data-i18n="price.p6"></li><li data-i18n="price.s2"></li><li data-i18n="price.p1"></li><li data-i18n="price.p3"></li></ul>
-          <a class="btn signal" href="https://github.com/cesaralves2019/telpe-site/issues/1" target="_blank" rel="noopener" data-i18n="price.proCta">Get notified at launch</a>
-          <p class="note" style="margin:10px 0 0" data-i18n="price.proHow"></p>
+          <a class="btn signal" data-buy="pass" href="https://github.com/cesaralves2019/telpe-site/issues/1" target="_blank" rel="noopener" data-i18n="price.proCta">Get notified at launch</a>
+          <p class="note" data-soon style="margin:10px 0 0" data-i18n="price.proHow"></p>
         </div>
         <div class="plan">
-          <h3><span data-i18n="price.pro">Pro</span><span class="badge" data-i18n="price.proBadge">Launching soon</span></h3>
+          <h3><span data-i18n="price.pro">Pro</span><span class="badge" data-soon data-i18n="price.proBadge">Launching soon</span></h3>
           <div class="price"><span data-i18n="price.proPrice">$79</span><small data-i18n="price.per">/month</small></div>
           <p class="note" data-i18n="price.proNote"></p>
           <ul><li data-i18n="price.r1"></li><li data-i18n="price.s2"></li><li data-i18n="price.p7"></li><li data-i18n="price.p2"></li><li data-i18n="price.p4"></li></ul>
-          <a class="btn primary" href="https://github.com/cesaralves2019/telpe-site/issues/1" target="_blank" rel="noopener" data-i18n="price.proCta">Get notified at launch</a>
+          <a class="btn primary" data-buy="pro_month" href="https://github.com/cesaralves2019/telpe-site/issues/1" target="_blank" rel="noopener" data-i18n="price.proCta">Get notified at launch</a>
+          <p class="note" style="margin:10px 0 0" hidden><a data-buy="pro_year" href="#" data-i18n="price.buyYear">Or pay yearly: $790</a></p>
         </div>
       </div>
     </div>
@@ -268,5 +269,20 @@ app.html?from=snowflake&amp;to=databricks</pre></div>
 </footer>
 
 <script src="assets/landing.js?b=20261211c"></script>
+<script type="module">
+// When the Stripe Payment Links are set in assets/account.js, the pricing buttons go to checkout.
+import { CHECKOUT } from "./assets/account.js?b=20261211c";
+const links = [...document.querySelectorAll("[data-buy]")].filter((a) => CHECKOUT[a.dataset.buy]);
+if (links.length) {
+  document.querySelectorAll("#pricing [data-soon]").forEach((el) => el.remove());
+  const keys = { pass: "price.buyPass", pro_month: "price.buyPro", pro_year: "price.buyYear" };
+  for (const a of links) {
+    a.href = CHECKOUT[a.dataset.buy]; a.removeAttribute("target");
+    a.dataset.i18n = keys[a.dataset.buy];
+    if (a.parentElement.hidden) a.parentElement.hidden = false;
+  }
+  window.SP.apply(document.querySelector("#pricing"));
+}
+</script>
 </body>
 </html>

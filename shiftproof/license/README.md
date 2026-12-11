@@ -26,8 +26,9 @@ key's payload). Free a key's seats: `npx wrangler kv key delete --binding LICENS
    `https://telpe.ai/shiftproof/thanks.html?session_id={CHECKOUT_SESSION_ID}`.
 2. Cloudflare: the license server above, plus `wrangler secret put STRIPE_SECRET_KEY`. A restricted
    key is enough: read access to Checkout Sessions and Subscriptions.
-3. In `assets/account.js` set `CHECKOUT_URL` to the Payment Link and `CLAIM_URL` to
-   `https://shiftproof-license.<account>.workers.dev/claim`.
+3. In `assets/account.js` fill `CHECKOUT` with the three Payment Links (`pass`, `pro_month`,
+   `pro_year`) and set `CLAIM_URL` to `https://shiftproof-license.<account>.workers.dev/claim`. The
+   pricing buttons then go to checkout and the "launching soon" badges disappear.
 
 What the buyer gets:
 - One-time payment: a key for `PASS_DAYS` (90 by default). No lifetime keys come out of Stripe.

@@ -211,7 +211,7 @@ function render() {
     <button class="btn primary" id="dl-pdf">${esc(t("pj.dlPdf"))}${lock}</button>
     <button class="btn ghost" id="dl-md">${esc(t("pj.dlMd"))}</button>
   </div>
-  <div class="limit" id="pro-note" hidden>${t("pj.proNote", { url: window.SP.WAITLIST })} <button class="linkish" id="open-ws">${esc(t("app.haveLicense"))}</button></div>`;
+  <div class="limit" id="pro-note" hidden>${t("pj.proNote", { url: "index.html#pricing" })} <button class="linkish" id="open-ws">${esc(t("app.haveLicense"))}</button></div>`;
   const ins = last.inputs || [];
   h += `<div class="pj-copy"><h3>${esc(t("pj.copyT"))}${lock}</h3>
     <p>${esc(ins.length ? t("pj.copyS", { n: ins.length }) : t("pj.copyNone"))}</p>

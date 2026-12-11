@@ -197,7 +197,7 @@ function render() {
     <button class="btn ghost" id="dl-pdf">${esc(t("bi.dlPdf"))}${lock}</button>
     <button class="btn ghost" id="dl-md">${esc(t("bi.dlMd"))}${lock}</button>
   </div>
-  <div class="limit" id="pro-note" hidden>${t("bi.proNote", { url: window.SP.WAITLIST })} <button class="linkish" id="open-ws">${esc(t("app.haveLicense"))}</button></div>
+  <div class="limit" id="pro-note" hidden>${t("bi.proNote", { url: "index.html#pricing" })} <button class="linkish" id="open-ws">${esc(t("app.haveLicense"))}</button></div>
   <p class="bi-note">${esc(t("bi.whatFree"))}</p>
   <div class="bi-areas">${areas(r, "pj-table")}</div>
   <h3 class="bi-h">${esc(t("bi.hPerson"))}</h3>${findingsHtml(r, isPro ? 0 : FREE_ROWS)}

@@ -8,8 +8,10 @@
 // Public half of the license signing key (Ed25519, raw, base64). The private half never goes in
 // this repository; it lives with whoever issues licenses (license/worker.js or license/issue.mjs).
 export const LICENSE_PUBLIC_KEY = "L5orDFyg9eBvAdDODMknHzL3Hu7aB8CJJuZ6/d4NOtU=";
-// Filled in when payments go live. Empty: the page shows the waitlist instead of a checkout.
-export const CHECKOUT_URL = "";
+// Filled in when payments go live: the three Stripe Payment Links. Empty: the pages show the
+// waitlist instead of a checkout. The pricing section, the workspace and the Pro notes use these.
+export const CHECKOUT = { pass: "", pro_month: "", pro_year: "" };
+export const CHECKOUT_URL = CHECKOUT.pass || CHECKOUT.pro_month;
 export const CLAIM_URL = "";
 // The license server (license/worker.js). Set by .github/workflows/shiftproof-license.yml when it
 // deploys. Empty: keys are checked offline only. Set: each key works on a limited number of devices.
