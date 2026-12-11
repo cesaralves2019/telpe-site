@@ -1,7 +1,7 @@
 // Shiftproof BI page: a Tableau workbook or a Power BI project converted to the other tool, in this tab.
-import * as ws from "./workspace-ui.js?b=20261211a";
-import { writeZip, readZip, decodeText } from "./zip.js?b=20261211a";
-const BUILD = "20261211a";
+import * as ws from "./workspace-ui.js?b=20261211b";
+import { writeZip, readZip, decodeText } from "./zip.js?b=20261211b";
+const BUILD = "20261211b";
 const $ = (s) => document.querySelector(s);
 const t = (k, v) => window.SP.t(k, v);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -125,7 +125,7 @@ function renderFiles() {
   if (!input) { box.hidden = true; box.innerHTML = ""; return; }
   box.hidden = false;
   const shown = input.files.slice(0, 200);
-  box.innerHTML = `<p class="pj-name"><b>${esc(last ? last.name : input.name)}</b> · ${esc(t("pj.nFiles", { n: input.files.length }))}</p><ul>${shown.map((f) => `<li>${esc(f.path)}</li>`).join("")}${input.files.length > shown.length ? `<li class="more">+ ${input.files.length - shown.length}</li>` : ""}</ul>`;
+  box.innerHTML = `<p class="pj-name"><b>${esc(last ? last.name : input.name)}</b> · ${esc((input.files.length === 1 ? t("pj.nFile") : t("pj.nFiles", { n: input.files.length })))}</p><ul>${shown.map((f) => `<li>${esc(f.path)}</li>`).join("")}${input.files.length > shown.length ? `<li class="more">+ ${input.files.length - shown.length}</li>` : ""}</ul>`;
 }
 function verdict(ex) {
   return `<div class="pj-verdict risk-${ex.risk}"><p class="v-head">${esc(ex.headline)}</p>

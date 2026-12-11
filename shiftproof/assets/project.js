@@ -1,8 +1,8 @@
 // Shiftproof project page: a whole folder or .zip converted at once, in this tab.
-import * as ws from "./workspace-ui.js?b=20261211a";
-import { writeZip, readZip, decodeText } from "./zip.js?b=20261211a";
-import { DIALECTS, SOURCES, outputsFor } from "./routes.js?b=20261211a";
-const BUILD = "20261211a";
+import * as ws from "./workspace-ui.js?b=20261211b";
+import { writeZip, readZip, decodeText } from "./zip.js?b=20261211b";
+import { DIALECTS, SOURCES, outputsFor } from "./routes.js?b=20261211b";
+const BUILD = "20261211b";
 const $ = (s) => document.querySelector(s);
 const t = (k, v) => window.SP.t(k, v);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -184,7 +184,7 @@ function renderFiles() {
   if (!project) { box.hidden = true; box.innerHTML = ""; return; }
   box.hidden = false;
   const shown = project.files.slice(0, 400);
-  box.innerHTML = `<p class="pj-name"><b>${esc(project.name)}</b> · ${esc(t("pj.nFiles", { n: project.files.length }))}${project.dbt ? ` <span class="tag dbt">dbt</span>` : ""}</p><ul>${shown.map((f) => `<li>${esc(f.path)}</li>`).join("")}${project.files.length > shown.length ? `<li class="more">+ ${project.files.length - shown.length}</li>` : ""}</ul>`;
+  box.innerHTML = `<p class="pj-name"><b>${esc(project.name)}</b> · ${esc((project.files.length === 1 ? t("pj.nFile") : t("pj.nFiles", { n: project.files.length })))}${project.dbt ? ` <span class="tag dbt">dbt</span>` : ""}</p><ul>${shown.map((f) => `<li>${esc(f.path)}</li>`).join("")}${project.files.length > shown.length ? `<li class="more">+ ${project.files.length - shown.length}</li>` : ""}</ul>`;
 }
 function figures(s) {
   return `<div class="pj-figs">

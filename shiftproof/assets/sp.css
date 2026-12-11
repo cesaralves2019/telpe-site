@@ -325,7 +325,12 @@ dialog#ws::backdrop { background: rgba(17, 18, 20, 0.45); }
   .steps3, .cols3, .plans { grid-template-columns: minmax(0, 1fr); }
   .steps3 > div + div, .cols3 > div + div { padding-left: 0; border-left: 0; border-top: 1px solid var(--rule-2); }
   .app { grid-template-columns: minmax(0, 1fr); }
-  .top nav a.hide-sm { display: none; }
+  /* phones: the menu becomes a second row that scrolls sideways, so every page stays one tap away */
+  .top .wrap { flex-wrap: wrap; height: auto; min-height: 60px; padding-top: 10px; row-gap: 6px; }
+  .top nav { flex-basis: 100%; margin-left: 0; overflow-x: auto; white-space: nowrap; gap: 18px; padding-bottom: 10px;
+             scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+  .top nav::-webkit-scrollbar { display: none; }
+  .top nav > * { flex: none; }
   textarea#sql { min-height: 300px; }
   .opts { grid-template-columns: minmax(0, 1fr); }
   .route-line { grid-template-columns: minmax(0, 1fr) auto; }
@@ -339,7 +344,6 @@ dialog#ws::backdrop { background: rgba(17, 18, 20, 0.45); }
   .legacy > div + div { padding-left: 0; border-left: 0; border-top: 1px solid #2c2c2c; }
   .top .wrap { gap: 12px; }
   .top nav { gap: 10px; }
-  .top nav a.btn { display: none; }
   .brand small { display: none; }
   .ruled { font-size: 14px; }
   .route #convert { grid-column: 1 / -1; width: 100%; }
