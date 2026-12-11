@@ -185,6 +185,9 @@ h3 { font-size: 20px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.
 .chips-row span { background: var(--plate-2); border-radius: 999px; padding: 6px 13px; font-size: 15px; color: var(--ink); }
 
 .plans { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+.plans.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.plan .price-sub { font-size: 16px; color: var(--ink-3); margin: 2px 0 0; }
+.plan.dark .price-sub { color: #9a9a9a; }
 .plan { background: #fff; border-radius: 20px; padding: 30px; display: flex; flex-direction: column; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06), 0 12px 40px rgba(0, 0, 0, 0.06); }
 .plan.dark { background: var(--ink); color: #fff; }
 .plan.dark h3 { color: #fff; }
@@ -313,6 +316,7 @@ dialog#ws::backdrop { background: rgba(17, 18, 20, 0.45); }
 
 /* ---------------------------------------------------------------- narrow */
 @media (max-width: 960px) {
+  .plans.three { grid-template-columns: minmax(0, 1fr); }
   .diff { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .diff > div:last-child { grid-column: 1 / -1; padding-left: 0; border-left: 0; border-top: 1px solid var(--rule); }
   .legacy { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -322,7 +326,7 @@ dialog#ws::backdrop { background: rgba(17, 18, 20, 0.45); }
 }
 @media (max-width: 760px) {
   .first-top, .two { grid-template-columns: minmax(0, 1fr); gap: 20px; }
-  .steps3, .cols3, .plans { grid-template-columns: minmax(0, 1fr); }
+  .steps3, .cols3, .plans, .plans.three { grid-template-columns: minmax(0, 1fr); }
   .steps3 > div + div, .cols3 > div + div { padding-left: 0; border-left: 0; border-top: 1px solid var(--rule-2); }
   .app { grid-template-columns: minmax(0, 1fr); }
   /* phones: the menu becomes a second row that scrolls sideways, so every page stays one tap away */
