@@ -52,7 +52,7 @@ body.full canvas{border-radius:0;box-shadow:none;width:100%;height:100%;max-widt
 <body>
 <div class="app">
   <header>
-    <a class="brand" href="index.html" aria-label="Back to Telpe">
+    <a class="brand" href="company.html" aria-label="Back to Telpe">
       <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 20V9l8-5 8 5v11" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M4 20h16" stroke="currentColor" stroke-width="1.5"/><circle cx="12" cy="13" r="2.4" fill="var(--accent)"/></svg>
       Telpe <span class="sep">/</span> <span class="sub">Groundwork</span>
     </a>
@@ -549,7 +549,7 @@ function drawOverlay(){
     menuButton(bx,y,bw,'Resume',()=>{state='play';},true);y+=28;
     menuButton(bx,y,bw,muted?'Sound: off':'Sound: on',()=>{toggleMute();});y+=28;
     if(canFull){menuButton(bx,y,bw,fsEl()?'Exit fullscreen':'Fullscreen',()=>{toggleFull();});y+=28;}
-    menuButton(bx,y,bw,'Back to Telpe',()=>{location.href='index.html';});
+    menuButton(bx,y,bw,'Back to Telpe',()=>{location.href='company.html';});
   }
   else if(state==='levelDone'){const p=panel(260,120);ctx.fillStyle='#86868b';ctx.font='600 8px '+FONT;ctx.textAlign='center';ctx.fillText('SITE '+(level+1)+' COMPLETE',VW/2,p.y+22);ctx.fillStyle='#1d1d1f';ctx.font='700 22px '+FONT;ctx.fillText(L.name,VW/2,p.y+46);ctx.fillStyle='#4a4a52';ctx.font='400 10px '+FONT;ctx.fillText('Time '+fmt(levelFrames)+'   ·   Blueprints '+blueprints,VW/2,p.y+72);hint(level+1<LEVELS.length?'Tap for the next site':'Tap to continue',p.y+100);}
   else if(state==='gameover'){const p=panel(260,110);ctx.fillStyle='#1d1d1f';ctx.font='700 22px '+FONT;ctx.textAlign='center';ctx.fillText('Site closed',VW/2,p.y+36);ctx.fillStyle='#4a4a52';ctx.font='400 10px '+FONT;ctx.fillText('Out of hard hats. You keep your blueprints.',VW/2,p.y+60);hint('Tap to try again',p.y+88);}
