@@ -7,10 +7,13 @@
 //              browser or the CLI checks offline. Shared keys stop working on the third device.
 //   /release   frees this device's seat (the device sends its own id).
 //   /claim     turns a paid Stripe Checkout into a license key (when payments are switched on).
+//              One-off payment (the migration pass): the key runs PASS_DAYS (90). Subscription: the
+//              key runs to the end of the paid period and carries the subscription id; /activate
+//              hands the device a fresh key while Stripe says the subscription is active.
 //
 // Bindings: KV namespace LICENSES. Secrets (wrangler secret put ...): LICENSE_PRIVATE_KEY (PKCS#8
 // PEM, Ed25519, the pair of PUBLIC_KEY below), STRIPE_SECRET_KEY (only for /claim). Variables: ALLOWED_ORIGIN, SEATS, ACT_DAYS,
-// LICENSE_DAYS, MOVES (how many times a month a full key may move to a new device).
+// LICENSE_DAYS, PASS_DAYS, GRACE_DAYS, MOVES (how many times a month a full key may move to a new device).
 // Stored per key: the device ids, when each was first and last seen, and the moves. No IP, no name.
 
 const enc = new TextEncoder(), dec = new TextDecoder();
@@ -51,16 +54,49 @@ async function readLicense(token, env, now) {
   let claims;
   try { claims = JSON.parse(dec.decode(unb64url(p))); } catch { return { error: "format" }; }
   if (claims.v !== 1 || !claims.plan || claims.typ) return { error: "format" };
-  if (claims.exp && claims.exp < now) return { error: "expired" };
-  return { claims, id: await keyId(token, claims) };
+  const id = await keyId(token, claims);
+  if (claims.exp && claims.exp < now) return { error: "expired", claims, id };
+  return { claims, id };
 }
 
 const json = (obj, status, cors) => new Response(JSON.stringify(obj), { status, headers: cors });
+
+// The end of a subscription's paid period. Newer Stripe API versions keep it on the items.
+const periodEnd = (sub) => (sub && (sub.current_period_end ||
+  (sub.items && sub.items.data && sub.items.data[0] && sub.items.data[0].current_period_end))) || 0;
+
+// A subscription key that runs out within a week (or already did) is renewed while Stripe says the
+// subscription is paid. Stripe is asked at most every 12 hours per subscription.
+async function renew(lic, env, now) {
+  const c = lic.claims;
+  if (!c.sid || !env.STRIPE_SECRET_KEY || (c.exp && c.exp - now > 7 * DAY)) return null;
+  let s = JSON.parse((await env.LICENSES.get("sub:" + c.sid)) || "null");
+  if (!s || now - s.at > 12 * 3600) {
+    const r = await fetch(`https://api.stripe.com/v1/subscriptions/${encodeURIComponent(c.sid)}`, {
+      headers: { Authorization: `Bearer ${env.STRIPE_SECRET_KEY}` },
+    });
+    if (!r.ok) return null;
+    const sub = await r.json();
+    s = { at: now, status: sub.status, end: periodEnd(sub) };
+    await env.LICENSES.put("sub:" + c.sid, JSON.stringify(s));
+  }
+  if (!["active", "trialing"].includes(s.status) || !s.end) return null;
+  const exp = s.end + Number(env.GRACE_DAYS || 3) * DAY;
+  if (c.exp && exp <= c.exp) return null;
+  const { v, plan, ...rest } = c;
+  const license = await makeToken(env.LICENSE_PRIVATE_KEY, { ...rest, iat: now, exp });
+  return { license, claims: { ...c, iat: now, exp } };
+}
 
 async function activate(body, env, cors, now) {
   const device = String(body.device || "");
   if (!/^[A-Za-z0-9_-]{16,64}$/.test(device)) return json({ error: "device" }, 400, cors);
   const lic = await readLicense(body.license, env, now);
+  let renewed = null;
+  if (!lic.error || lic.error === "expired") {
+    renewed = lic.claims && lic.claims.sid ? await renew(lic, env, now) : null;
+    if (renewed) { lic.claims = renewed.claims; delete lic.error; }
+  }
   if (lic.error) return json({ error: lic.error }, lic.error === "expired" ? 403 : 400, cors);
   if (await env.LICENSES.get("revoked:" + lic.id)) return json({ error: "revoked" }, 403, cors);
   const seats = Math.max(1, Number(lic.claims.seats || env.SEATS || 2));
@@ -91,7 +127,9 @@ async function activate(body, env, cors, now) {
   let exp = now + Number(env.ACT_DAYS || 3) * DAY;
   if (lic.claims.exp) exp = Math.min(exp, lic.claims.exp);
   const activation = await makeToken(env.LICENSE_PRIVATE_KEY, { typ: "act", jti: lic.id, dev: device, iat: now, exp });
-  return json({ activation, exp, seats, used: rec.devices.length }, 200, cors);
+  const out = { activation, exp, seats, used: rec.devices.length };
+  if (renewed) out.license = renewed.license; // the client keeps this one from now on
+  return json(out, 200, cors);
 }
 
 async function release(body, env, cors, now) {
@@ -116,12 +154,17 @@ async function claim(url, env, cors) {
   if (s.payment_status !== "paid" && s.status !== "complete") return json({ error: "not paid" }, 402, cors);
   const now = Math.floor(Date.now() / 1000);
   const sub = s.subscription;
-  const exp = s.mode === "subscription"
-    ? Math.max((sub && sub.current_period_end) || 0, now + Number(env.LICENSE_DAYS || 35) * DAY)
-    : 0;
+  const subscription = s.mode === "subscription";
+  // Subscription: to the end of the paid period (renewed by /activate). One-off: the migration pass.
+  const exp = subscription
+    ? Math.max(periodEnd(sub), now + Number(env.LICENSE_DAYS || 35) * DAY) + Number(env.GRACE_DAYS || 3) * DAY
+    : now + Number(env.PASS_DAYS || 90) * DAY;
   // sub is the Stripe customer id: enough to find the payment, nothing about the person.
   // jti is the checkout session, so claiming the same checkout twice gives the same seats.
-  const token = await makeToken(env.LICENSE_PRIVATE_KEY, { sub: s.customer || s.id, jti: id.slice(-40), iat: now, exp });
+  const claims = { sub: s.customer || s.id, jti: id.slice(-40), iat: now, exp };
+  const sid = sub && (typeof sub === "string" ? sub : sub.id);
+  if (subscription && sid) claims.sid = sid;
+  const token = await makeToken(env.LICENSE_PRIVATE_KEY, claims);
   return json({ license: token, exp }, 200, cors);
 }
 

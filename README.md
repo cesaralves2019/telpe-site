@@ -2,9 +2,13 @@
 
 Static site, deployed from `main`.
 
-## The root page: Ireland.gov (demo)
+## The root page
 
-`index.html` is a demo by Telpe AI: one question box in front of Ireland's public services, in the manner of
+`index.html` sends telpe.ai to Shiftproof (`/shiftproof/`).
+
+## Ireland.gov (demo)
+
+`ireland/index.html` (telpe.ai/ireland/) is a demo by Telpe AI: one question box in front of Ireland's public services, in the manner of
 America.gov. A sticky band at the top of every screen says **it is a demo and not a government website**; the footer
 repeats it with the non-affiliation note and the CC BY 4.0 credit. Everything else reads as the service itself.
 It carries 74 plain-language guides (passports, driving licence, PPS number, immigration, benefits, health, tax,
@@ -17,7 +21,7 @@ Every button opens the official service in a new tab; nothing is submitted on th
 | --- | --- |
 | `content/ie/*.json` | The guides, one file per topic. Only facts read on an official page on the checked date; each guide lists those pages in `src`. `content/ie/NOTES.md` has the content model and working notes. |
 | `content/ie/sets/life-events.json` | "What is happening" sets (moved to Ireland, having a baby, lost my job, ...). |
-| `tools/ie_build.py` | Validates the guides (ids, internal links, https) and writes them into `index.html`. Run it after editing content: `python3 tools/ie_build.py`. |
+| `tools/ie_build.py` | Validates the guides (ids, internal links, https) and writes them into `ireland/index.html`. Run it after editing content: `python3 tools/ie_build.py`. |
 | `tools/ie_check_links.py` | One request per link used in the guides; skips sites whose robots.txt disallows or refuses automated readers. Runs on GitHub (`.github/workflows/ie-data.yml`) and commits `data/ie/links-report.json`. |
 
 Sources are Irish public bodies (gov.ie, Citizens Information, DFA, HSE, Revenue, NDLS/RSA, Immigration Service

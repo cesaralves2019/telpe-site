@@ -71,7 +71,7 @@ Reads in batches, creates each table from the values it sees, writes, then compa
 
 ```bash
 pip install sqlglot==30.40.0
-curl -sO "https://telpe.ai/shiftproof/engine/{shiftproof,cli,verify,license,copydata,prcomment}.py"
+curl -sO "https://telpe.ai/shiftproof/engine/{shiftproof,cli,verify,license,copydata,prcomment,bi,bicli,biformula,biread,biwrite}.py"
 
 python cli.py engines
 python cli.py check   --from athena --to spark views/ --fail-on warning   # exit 1 when something needs a look

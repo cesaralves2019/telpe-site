@@ -206,6 +206,11 @@ def seat(token, claims, url=None, now=None):
     if a.get("activation") and check_activation(a["activation"], kid, dev, now):
         with open(cache, "w") as fh:
             json.dump({"activation": a["activation"]}, fh)
+        # a subscription key comes back renewed while it is paid: keep it for the next runs
+        if a.get("license") and check(a["license"], now=now)["ok"]:
+            with open(os.path.join(_home(), "license-" + kid + ".txt"), "w") as fh:
+                fh.write(a["license"])
+            return {"ok": True, "license": a["license"]}
         return {"ok": True}
     if held and a.get("error") == "offline":
         return {"ok": True}  # the one we hold is still good for a while
@@ -218,7 +223,22 @@ def current(token=None):
     if not t:
         return {"ok": False, "reason": "none"}
     r = check(t)
-    if not r["ok"]:
+    claims = r.get("claims") or {}
+    if claims:
+        # a renewed copy of this subscription key, kept by an earlier run, wins when it runs longer
+        try:
+            with open(os.path.join(_home(), "license-" + key_id(t, claims) + ".txt")) as fh:
+                kept = fh.read().strip()
+            k = check(kept)
+            if k["ok"] and k["claims"].get("jti") == claims.get("jti") and k["claims"].get("exp", 0) > claims.get("exp", 0):
+                t, r = kept, k
+        except OSError:
+            pass
+    url = os.environ.get("SHIFTPROOF_ACTIVATE_URL") or ACTIVATE_URL
+    renewable = not r["ok"] and r.get("reason") == "expired" and claims.get("sid") and url
+    if not r["ok"] and not renewable:
         return r
     s = seat(t, r["claims"])
-    return r if s["ok"] else {"ok": False, "reason": s["reason"], "claims": r["claims"], "info": s.get("info")}
+    if s.get("license"):
+        r = check(s["license"])
+    return r if s["ok"] and r["ok"] else {"ok": False, "reason": s.get("reason") or r.get("reason"), "claims": r.get("claims"), "info": s.get("info")}

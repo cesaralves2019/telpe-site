@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { generateKeyPairSync } from "node:crypto";
-import worker from "../../license/worker.js";
+import worker, { makeToken } from "../../license/worker.js";
 import { issue, rawPublicKey } from "../../license/issue.mjs";
 import { memoryKV } from "./license-server.mjs";
 import { verifyActivation, keyId, verifyLicense } from "../../assets/account.js";
@@ -94,4 +94,65 @@ test("keys issued before jti are counted by their hash", async () => {
   assert.equal((await call(e, "/activate", { license: old, device: dev(1) })).status, 200);
   assert.equal((await call(e, "/activate", { license: old, device: dev(2) })).status, 409);
   assert.match(await keyId(old, { v: 1 }), /^h[0-9a-f]{24}$/);
+});
+
+// ---- payments: the migration pass runs 90 days; a subscription key is renewed while Stripe says it is paid
+function stripe(handlers) {
+  const real = globalThis.fetch;
+  globalThis.fetch = async (url) => {
+    for (const [re, body] of handlers) if (re.test(String(url))) return new Response(JSON.stringify(body()), { status: 200 });
+    return new Response("{}", { status: 404 });
+  };
+  return () => { globalThis.fetch = real; };
+}
+const claimOf = async (e, id) => {
+  const r = await worker.fetch(new Request("https://lic.test/claim?session_id=" + id), e);
+  return { status: r.status, ...(await r.json()) };
+};
+
+test("a one-off payment (the migration pass) gives a key for 90 days, not a lifetime one", async () => {
+  const done = stripe([[/checkout\/sessions/, () => ({ payment_status: "paid", mode: "payment", customer: "cus_1" })]]);
+  try {
+    const e = env({ STRIPE_SECRET_KEY: "sk_test_x" });
+    const now = Date.now() / 1000;
+    const c = await claimOf(e, "cs_test_pass123");
+    assert.equal(c.status, 200);
+    const claims = (await verifyLicense(c.license, PUB)).claims;
+    assert.ok(claims.exp > now + 89 * 86400 && claims.exp < now + 91 * 86400, "90 days");
+    assert.equal(claims.sid, undefined);
+  } finally { done(); }
+});
+
+test("a subscription key is renewed by /activate while the subscription is active, and not after", async () => {
+  const now = Math.floor(Date.now() / 1000);
+  let status = "active", end = now + 20 * 86400;
+  const done = stripe([
+    [/checkout\/sessions/, () => ({ payment_status: "paid", mode: "subscription", customer: "cus_2",
+                                    subscription: { id: "sub_9", items: { data: [{ current_period_end: now + 2 * 86400 }] } } })],
+    [/subscriptions\/sub_9/, () => ({ id: "sub_9", status, items: { data: [{ current_period_end: end }] } })],
+  ]);
+  try {
+    const e = env({ STRIPE_SECRET_KEY: "sk_test_x", LICENSE_DAYS: "0" });
+    const c = await claimOf(e, "cs_test_sub456");
+    const first = (await verifyLicense(c.license, PUB)).claims;
+    assert.equal(first.sid, "sub_9");
+    const a = await call(e, "/activate", { license: c.license, device: dev(1) });
+    assert.equal(a.status, 200);
+    assert.ok(a.license, "a renewed key comes back");
+    const renewed = (await verifyLicense(a.license, PUB)).claims;
+    assert.ok(renewed.exp > first.exp && renewed.exp >= end);
+    assert.equal(renewed.jti, first.jti, "same key id: same seats");
+    // an expired copy of the key is renewed too, while it is paid
+    const expired = await makeToken(PEM, { sub: "cus_2", sid: "sub_9", jti: first.jti, iat: now - 40 * 86400, exp: now - 86400 });
+    const x = await call(e, "/activate", { license: expired, device: dev(1) });
+    assert.equal(x.status, 200);
+    assert.ok((await verifyLicense(x.license, PUB)).ok);
+    // a plain expired key (no subscription) is still refused
+    assert.equal((await call(e, "/activate", { license: issue(PEM, { days: -1 }), device: dev(2) })).status, 403);
+    // cancelled: no renewal once the cached answer is old
+    status = "canceled";
+    e.LICENSES._m.delete("sub:sub_9");
+    const b = await call(e, "/activate", { license: c.license, device: dev(1) });
+    assert.equal(b.license, undefined);
+  } finally { done(); }
 });

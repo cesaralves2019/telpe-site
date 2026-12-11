@@ -1,8 +1,8 @@
 // Shiftproof project page: a whole folder or .zip converted at once, in this tab.
-import * as ws from "./workspace-ui.js?b=20261211b";
-import { writeZip, readZip, decodeText } from "./zip.js?b=20261211b";
-import { DIALECTS, SOURCES, outputsFor } from "./routes.js?b=20261211b";
-const BUILD = "20261211b";
+import * as ws from "./workspace-ui.js?b=20261211c";
+import { writeZip, readZip, decodeText } from "./zip.js?b=20261211c";
+import { DIALECTS, SOURCES, outputsFor } from "./routes.js?b=20261211c";
+const BUILD = "20261211c";
 const $ = (s) => document.querySelector(s);
 const t = (k, v) => window.SP.t(k, v);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -184,7 +184,7 @@ function renderFiles() {
   if (!project) { box.hidden = true; box.innerHTML = ""; return; }
   box.hidden = false;
   const shown = project.files.slice(0, 400);
-  box.innerHTML = `<p class="pj-name"><b>${esc(project.name)}</b> · ${esc(t("pj.nFiles", { n: project.files.length }))}${project.dbt ? ` <span class="tag dbt">dbt</span>` : ""}</p><ul>${shown.map((f) => `<li>${esc(f.path)}</li>`).join("")}${project.files.length > shown.length ? `<li class="more">+ ${project.files.length - shown.length}</li>` : ""}</ul>`;
+  box.innerHTML = `<p class="pj-name"><b>${esc(project.name)}</b> · ${esc((project.files.length === 1 ? t("pj.nFile") : t("pj.nFiles", { n: project.files.length })))}${project.dbt ? ` <span class="tag dbt">dbt</span>` : ""}</p><ul>${shown.map((f) => `<li>${esc(f.path)}</li>`).join("")}${project.files.length > shown.length ? `<li class="more">+ ${project.files.length - shown.length}</li>` : ""}</ul>`;
 }
 function figures(s) {
   return `<div class="pj-figs">
@@ -211,7 +211,7 @@ function render() {
     <button class="btn primary" id="dl-pdf">${esc(t("pj.dlPdf"))}${lock}</button>
     <button class="btn ghost" id="dl-md">${esc(t("pj.dlMd"))}</button>
   </div>
-  <div class="limit" id="pro-note" hidden>${t("pj.proNote", { url: window.SP.WAITLIST })} <button class="linkish" id="open-ws">${esc(t("app.haveLicense"))}</button></div>`;
+  <div class="limit" id="pro-note" hidden>${t("pj.proNote", { url: "index.html#pricing" })} <button class="linkish" id="open-ws">${esc(t("app.haveLicense"))}</button></div>`;
   const ins = last.inputs || [];
   h += `<div class="pj-copy"><h3>${esc(t("pj.copyT"))}${lock}</h3>
     <p>${esc(ins.length ? t("pj.copyS", { n: ins.length }) : t("pj.copyNone"))}</p>

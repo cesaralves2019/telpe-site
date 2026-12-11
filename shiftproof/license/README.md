@@ -19,12 +19,22 @@ offline only and can be reused.
 Cancel a key: `npx wrangler kv key put --binding LICENSES "revoked:<jti>" 1` (the jti is inside the
 key's payload). Free a key's seats: `npx wrangler kv key delete --binding LICENSES "act:<jti>"`.
 
-## Switching payments on (later)
+## Switching payments on
 
-1. Stripe: create the product and a Payment Link. Set its success URL to
+1. Stripe: one Payment Link per product: the migration pass (one-time payment), Pro monthly and
+   Pro yearly (subscriptions). Success URL for each:
    `https://telpe.ai/shiftproof/thanks.html?session_id={CHECKOUT_SESSION_ID}`.
-2. Cloudflare: the license server above, plus `wrangler secret put STRIPE_SECRET_KEY`.
-3. In `assets/account.js` set `CHECKOUT_URL` to the Payment Link and `CLAIM_URL` to
-   `https://shiftproof-license.<account>.workers.dev/claim`.
+2. Cloudflare: the license server above, plus `wrangler secret put STRIPE_SECRET_KEY`. A restricted
+   key is enough: read access to Checkout Sessions and Subscriptions.
+3. In `assets/account.js` fill `CHECKOUT` with the three Payment Links (`pass`, `pro_month`,
+   `pro_year`) and set `CLAIM_URL` to `https://shiftproof-license.<account>.workers.dev/claim`. The
+   pricing buttons then go to checkout and the "launching soon" badges disappear.
+
+What the buyer gets:
+- One-time payment: a key for `PASS_DAYS` (90 by default). No lifetime keys come out of Stripe.
+- Subscription: a key to the end of the paid period plus `GRACE_DAYS` (3), carrying the subscription
+  id. When it is a week from running out (or already ran out), `/activate` asks Stripe (at most every
+  12 hours per subscription) and, while the subscription is active, answers with a renewed key that
+  the browser and the CLI keep. Cancelled or unpaid: no renewal, Pro ends with the period.
 
 Never commit the private key: the whole repository is public and served on telpe.ai.

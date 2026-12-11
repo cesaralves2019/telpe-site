@@ -8,8 +8,10 @@
 // Public half of the license signing key (Ed25519, raw, base64). The private half never goes in
 // this repository; it lives with whoever issues licenses (license/worker.js or license/issue.mjs).
 export const LICENSE_PUBLIC_KEY = "L5orDFyg9eBvAdDODMknHzL3Hu7aB8CJJuZ6/d4NOtU=";
-// Filled in when payments go live. Empty: the page shows the waitlist instead of a checkout.
-export const CHECKOUT_URL = "";
+// Filled in when payments go live: the three Stripe Payment Links. Empty: the pages show the
+// waitlist instead of a checkout. The pricing section, the workspace and the Pro notes use these.
+export const CHECKOUT = { pass: "", pro_month: "", pro_year: "" };
+export const CHECKOUT_URL = CHECKOUT.pass || CHECKOUT.pro_month;
 export const CLAIM_URL = "";
 // The license server (license/worker.js). Set by .github/workflows/shiftproof-license.yml when it
 // deploys. Empty: keys are checked offline only. Set: each key works on a limited number of devices.
@@ -196,11 +198,31 @@ async function device() {
   return d;
 }
 
+// A subscription key comes back renewed from the license server: keep the new one.
+async function adopt(a) {
+  if (!a || !a.license) return null;
+  const v = await verifyLicense(a.license);
+  if (!v.ok) return null;
+  await put("license", a.license);
+  return v;
+}
+
 async function check(token, { move = false, wait = false } = {}) {
-  const r = await verifyLicense(token);
-  if (!r.ok) return r;
+  let r = await verifyLicense(token);
+  // an expired subscription key may still be paid: the server renews it while Stripe says so
+  const renewable = !r.ok && r.reason === "expired" && r.claims && r.claims.sid && endpoint;
+  if (!r.ok && !renewable) return r;
   if (!endpoint) return r;
   const id = await keyId(token, r.claims), dev = await device();
+  if (renewable) {
+    const a = await requestActivation(endpoint, token, dev, move);
+    const v = await adopt(a);
+    if (v && a.activation && (await verifyActivation(a.activation, id, dev))) {
+      await put("activation", a.activation);
+      return v;
+    }
+    return r;
+  }
   const now = Date.now() / 1000;
   const held = await verifyActivation(await get("activation"), id, dev);
   if (held && !move) {
@@ -213,13 +235,13 @@ async function check(token, { move = false, wait = false } = {}) {
   const a = await requestActivation(endpoint, token, dev, move);
   if (a.activation && (await verifyActivation(a.activation, id, dev))) {
     await put("activation", a.activation);
-    return r;
+    return (await adopt(a)) || r;
   }
   return { ok: false, reason: a.error === "expired" ? "expired" : a.error || "offline", claims: r.claims, info: a };
 }
 async function refresh(token, dev, id) {
   const a = await requestActivation(endpoint, token, dev);
-  if (a.activation && (await verifyActivation(a.activation, id, dev))) await put("activation", a.activation);
+  if (a.activation && (await verifyActivation(a.activation, id, dev))) { await put("activation", a.activation); await adopt(a); }
   else if (a.error && a.error !== "offline") { await del("activation"); await refreshLicense(); }
 }
 
