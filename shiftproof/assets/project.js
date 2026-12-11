@@ -1,8 +1,8 @@
 // Shiftproof project page: a whole folder or .zip converted at once, in this tab.
-import * as ws from "./workspace-ui.js?b=20261210t";
-import { writeZip, readZip, decodeText } from "./zip.js?b=20261210t";
-import { DIALECTS, SOURCES, outputsFor } from "./routes.js?b=20261210t";
-const BUILD = "20261210t";
+import * as ws from "./workspace-ui.js?b=20261211a";
+import { writeZip, readZip, decodeText } from "./zip.js?b=20261211a";
+import { DIALECTS, SOURCES, outputsFor } from "./routes.js?b=20261211a";
+const BUILD = "20261211a";
 const $ = (s) => document.querySelector(s);
 const t = (k, v) => window.SP.t(k, v);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));

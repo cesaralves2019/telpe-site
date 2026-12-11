@@ -1,5 +1,5 @@
 // The workspace panel: local password, run history, encrypted backup, license.
-import * as acct from "./account.js?b=20261210t";
+import * as acct from "./account.js?b=20261211a";
 
 const $ = (s, r = document) => r.querySelector(s);
 const t = (k, v) => window.SP.t(k, v);
