@@ -1,0 +1,76 @@
+table Sales
+
+	measure 'Total Sales' = SUM(Sales[Amount])
+		formatString: #,0.00
+
+	measure 'Total Cost' = SUMX(Sales, Sales[Quantity] * Sales[UnitCost])
+
+	measure Margin = [Total Sales] - [Total Cost]
+
+	measure 'Margin %' = DIVIDE([Margin], [Total Sales])
+		formatString: 0.0%
+
+	measure Orders = DISTINCTCOUNT(Sales[OrderId])
+
+	measure 'Sales LY' = CALCULATE([Total Sales], SAMEPERIODLASTYEAR('Calendar'[Date]))
+
+	measure 'Online Sales' = CALCULATE(SUM(Sales[Amount]), Sales[Channel] = "Online")
+
+	measure 'Share of Total' = DIVIDE([Total Sales], CALCULATE([Total Sales], ALL(Sales)))
+
+	column OrderId
+		dataType: int64
+		summarizeBy: none
+		sourceColumn: OrderId
+
+	column CustomerKey
+		dataType: int64
+		summarizeBy: none
+		sourceColumn: CustomerKey
+
+	column OrderDate
+		dataType: dateTime
+		summarizeBy: none
+		sourceColumn: OrderDate
+
+	column ShipDate
+		dataType: dateTime
+		summarizeBy: none
+		sourceColumn: ShipDate
+
+	column Channel
+		dataType: string
+		summarizeBy: none
+		sourceColumn: Channel
+
+	column Quantity
+		dataType: int64
+		summarizeBy: sum
+		sourceColumn: Quantity
+
+	column UnitCost
+		dataType: decimal
+		summarizeBy: sum
+		sourceColumn: UnitCost
+
+	column Amount
+		dataType: decimal
+		summarizeBy: sum
+		sourceColumn: Amount
+
+	column 'Days to Ship' = DATEDIFF(Sales[OrderDate], Sales[ShipDate], DAY)
+		dataType: int64
+		summarizeBy: average
+
+	column Size = IF(Sales[Amount] >= 1000, "Large", "Small")
+		dataType: string
+		summarizeBy: none
+
+	partition Sales = m
+		mode: import
+		source =
+				let
+				    Source = Sql.Database("sql.example.com", "Retail"),
+				    dbo_Sales = Source{[Schema="dbo",Item="Sales"]}[Data]
+				in
+				    dbo_Sales

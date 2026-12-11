@@ -1,0 +1,12 @@
+relationship sales_customer
+	fromColumn: Sales.CustomerKey
+	toColumn: Customer.CustomerKey
+
+relationship sales_calendar
+	fromColumn: Sales.OrderDate
+	toColumn: Calendar.Date
+
+relationship sales_ship
+	isActive: false
+	fromColumn: Sales.ShipDate
+	toColumn: Calendar.Date

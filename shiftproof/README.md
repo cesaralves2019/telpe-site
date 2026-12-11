@@ -167,3 +167,23 @@ must match.
 - `engine/sqlglot-30.40.0-py3-none-any.whl`: vendored for the browser (Pyodide).
 - `assets/`: the web page (no build step). `action/`: the GitHub Action.
 - `tests/`: `python3 -m pytest shiftproof/tests -q`; `tests/fixtures/` holds one real-world case per route.
+
+## BI reports: Power BI <-> Tableau
+
+`/shiftproof/bi.html`: drop a Tableau workbook (`.twb`, `.twbx`) or a Power BI project (the `.pbip` folder, or a
+`.zip` of it). The direction follows the file. A `.pbix` is a closed binary: save it as a Power BI project first.
+
+- Free: the data model in the other tool's format (tables, columns, types, relationships, connections and
+  every calculation that translates), and the readiness figures on screen.
+- Pro: pages, charts, filters and dashboards rebuilt, plus the full assessment (PDF and Markdown): what was
+  converted, what needs a check and what a person must rebuild, each with the reason.
+- A formula with no faithful translation is never half translated: it is written as `BLANK()` / `NULL` with the
+  original kept beside it, and listed as "rebuild".
+- "Prove the numbers": export the same chart as CSV from both tools; the page pairs rows and columns and shows
+  every number that differs.
+
+Engine: `engine/biformula.py` (Tableau calculations <-> DAX), `biread.py`, `biwrite.py`, `bi.py`; standard
+library only. Command line: `python engine/bicli.py convert report.twb --out out/` and
+`python engine/bicli.py compare old.csv new.csv`. Tests: `python3 -m pytest shiftproof/tests/test_bi.py`
+(fixtures in `tests/bi/`). Generated Tableau workbooks are checked against Tableau's published XSD and generated
+TMDL models against Microsoft's TMDL reader; neither replaces opening the file in the real desktop tool.

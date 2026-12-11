@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shiftproof · Power BI to Tableau and Tableau to Power BI</title>
+<meta name="description" content="Drop a Tableau workbook or a Power BI project. Shiftproof converts the data model for free, rebuilds the charts and dashboards, and tells you exactly what a person still has to do. Runs in your browser.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23121212'/%3E%3Cg fill='%23fff'%3E%3Ccircle cx='9' cy='9' r='2.6'/%3E%3Ccircle cx='16' cy='9' r='2.6'/%3E%3Ccircle cx='23' cy='9' r='2.6'/%3E%3Ccircle cx='9' cy='16' r='2.6'/%3E%3Ccircle cx='23' cy='16' r='2.6'/%3E%3Ccircle cx='9' cy='23' r='2.6'/%3E%3Ccircle cx='16' cy='23' r='2.6'/%3E%3Ccircle cx='23' cy='23' r='2.6'/%3E%3C/g%3E%3Ccircle cx='16' cy='16' r='2.6' fill='%23ff3d1f'/%3E%3C/svg%3E">
+<meta name="theme-color" content="#ffffff">
+<link rel="stylesheet" href="assets/sp.css?b=20261210t">
+<link rel="stylesheet" href="assets/bi.css?b=20261210t">
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<script src="assets/i18n.js?b=20261210t"></script>
+<script src="assets/bi-i18n.js?b=20261210t"></script>
+<script type="module" src="assets/bi.js?b=20261210t"></script>
+</head>
+<body class="tool">
+<div class="screen">
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="./"><span class="mark" aria-hidden="true"><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b></span>Shiftproof <small>by Telpe AI</small></a>
+    <nav>
+      <a class="hide-sm" href="app.html" data-i18n="bi.navSql">SQL converter</a>
+      <a class="hide-sm" href="./#pricing" data-i18n="nav.pricing">Pricing</a>
+      <button class="btn ghost small" id="ws-btn" type="button">Workspace</button>
+      <span class="lang" role="group" aria-label="Language"><button data-lang="en" aria-pressed="true">EN</button><button data-lang="pt" aria-pressed="false">PT</button></span>
+    </nav>
+  </div>
+</header>
+
+<div class="bar">
+  <div class="wrap">
+    <div class="bi-route" id="route">
+      <span class="bi-tool" id="r-from">Tableau</span><span class="bi-eq" aria-hidden="true">⇄</span><span class="bi-tool" id="r-to">Power BI</span>
+      <span class="bi-hint" id="r-hint" data-i18n="bi.routeHint">The direction follows the file you drop.</span>
+    </div>
+    <div class="presets-row"><span class="status" id="status" role="status" aria-live="polite"></span></div>
+  </div>
+</div>
+
+<main class="wrap pj-main">
+  <div class="bi-left">
+  <section class="panel" aria-labelledby="in-h">
+    <div class="panel-head">
+      <h2 id="in-h" data-i18n="bi.input">Report</h2>
+      <label class="btn ghost small" for="pick-dir"><span data-i18n="bi.pickDir">Choose .pbip folder</span></label>
+      <input id="pick-dir" type="file" webkitdirectory multiple hidden>
+      <label class="btn ghost small" for="pick-files"><span data-i18n="bi.pickFiles">Choose .twb, .twbx or .zip</span></label>
+      <input id="pick-files" type="file" accept=".twb,.twbx,.tds,.tdsx,.zip,.pbix,.pbip,.bim,application/zip" multiple hidden>
+      <button class="btn ghost small" id="sample" data-i18n="bi.sample">Try a sample</button>
+      <button class="btn ghost small" id="clear" data-i18n="app.clear" hidden>Clear</button>
+    </div>
+    <div class="drop" id="drop" tabindex="0">
+      <div class="drop-in">
+        <span class="mark big" aria-hidden="true"><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b></span>
+        <p class="drop-t" data-i18n="bi.dropT">Drop a Tableau workbook or a Power BI project</p>
+        <p class="drop-s" data-i18n="bi.dropS">Tableau: .twb or .twbx. Power BI: the folder saved as a Power BI project (.pbip), or a .zip of it. A Tableau workbook comes out as a Power BI project; a Power BI project comes out as a Tableau workbook.</p>
+        <p class="drop-p" data-i18n="bi.private">Opened and converted inside this browser tab. Nothing is uploaded, and the data itself is never read.</p>
+      </div>
+    </div>
+    <div class="pj-files" id="filelist" hidden></div>
+  </section>
+
+  <section class="panel" aria-labelledby="pv-h">
+    <div class="panel-head"><h2 id="pv-h" data-i18n="bi.proveT">Prove the numbers</h2></div>
+    <div class="panel-body bi-prove">
+      <p data-i18n="bi.proveS">Export the same chart or table as CSV from both tools and choose the two files. Shiftproof pairs rows and columns and shows every number that differs.</p>
+      <div class="bi-pick2">
+        <label class="btn ghost small" for="csv-a"><span id="csv-a-l" data-i18n="bi.csvA">Export from the old tool</span></label><input id="csv-a" type="file" accept=".csv,.txt,.tsv,text/csv,text/plain" hidden>
+        <label class="btn ghost small" for="csv-b"><span id="csv-b-l" data-i18n="bi.csvB">Export from the new tool</span></label><input id="csv-b" type="file" accept=".csv,.txt,.tsv,text/csv,text/plain" hidden>
+      </div>
+      <div id="prove-out"></div>
+    </div>
+  </section>
+  </div>
+
+  <section class="panel" aria-labelledby="out-h">
+    <div class="panel-head">
+      <h2 id="out-h" data-i18n="bi.results">Migration readiness</h2>
+    </div>
+    <div class="panel-body" id="out"></div>
+  </section>
+</main>
+
+<footer class="foot">
+  <div class="wrap"><span data-i18n="foot.made">Shiftproof is made by Telpe AI.</span> <a href="privacy.html" data-i18n="foot.privacy">Privacy</a> · <span data-i18n="bi.tm">Tableau and Power BI are trademarks of their owners. Shiftproof is not affiliated with them.</span></div>
+</footer>
+</div>
+<article id="print" class="print-report" aria-hidden="true"></article>
+<div class="toast" id="toast" role="status"></div>
+<dialog id="ws" aria-label="Workspace"><div id="ws-body"></div></dialog>
+</body>
+</html>

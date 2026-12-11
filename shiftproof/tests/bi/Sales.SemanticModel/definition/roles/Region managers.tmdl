@@ -1,0 +1,4 @@
+role 'Region managers'
+	modelPermission: read
+
+	tablePermission Customer = Customer[Region] = "West"

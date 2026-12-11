@@ -348,6 +348,7 @@
       "pj.st.manual": "Manual",
       "pj.how": "Ready counts automatic statements in full and statements to review at half. Hours are a rough guide: a few minutes per automatic statement, about an hour per one to check, half a day per procedure or error.",
       "pj.nav": "Whole project",
+      "nav.bi": "BI reports",
       "pj.ctaHome": "Convert a whole project",
       "pr.title": "Migration report",
       "pj.demoNote": "Sample project: Northbay Retail, a made-up PostgreSQL warehouse. The .zip, the report and the copy kit are open without a key here. <a href=\"demo.html\">See it run on real PostgreSQL and Spark</a>.",
@@ -762,6 +763,7 @@
       "pj.st.manual": "Manual",
       "pj.how": "Pronto conta os comandos automáticos inteiros e os que pedem revisão pela metade. As horas são uma estimativa: poucos minutos por comando automático, cerca de uma hora por comando a conferir, meio dia por procedure ou erro.",
       "pj.nav": "Projeto inteiro",
+      "nav.bi": "Relatórios de BI",
       "pj.ctaHome": "Converter um projeto inteiro",
       "pr.title": "Relatório de migração",
       "pj.demoNote": "Projeto de exemplo: Northbay Retail, um data warehouse PostgreSQL inventado. O .zip, o relatório e o kit de cópia ficam abertos sem chave aqui. <a href=\"demo.html\">Veja rodando em PostgreSQL e Spark de verdade</a>.",
@@ -858,7 +860,9 @@
     apply();
     listeners.forEach((f) => f(lang));
   }
-  window.SP = { t, apply, setLang, onLang: (f) => listeners.push(f), get lang() { return lang; }, WAITLIST };
+  window.SP = { t, apply, setLang, onLang: (f) => listeners.push(f), get lang() { return lang; }, WAITLIST,
+                // pages with their own texts (bi-i18n.js) add them here
+                add: (l, o) => Object.assign(D[l], o) };
   document.addEventListener("DOMContentLoaded", () => {
     document.querySelectorAll(".lang button").forEach((b) => b.addEventListener("click", () => setLang(b.dataset.lang)));
     apply();

@@ -1,0 +1,32 @@
+table Customer
+
+	column CustomerKey
+		dataType: int64
+		isKey
+		summarizeBy: none
+		sourceColumn: CustomerKey
+
+	column 'Customer Name'
+		dataType: string
+		summarizeBy: none
+		sourceColumn: Customer Name
+
+	column Region
+		dataType: string
+		summarizeBy: none
+		sourceColumn: Region
+
+	column Segment
+		dataType: string
+		summarizeBy: none
+		sourceColumn: Segment
+
+	partition Customer = m
+		mode: import
+		source =
+				let
+				    Source = Sql.Database("sql.example.com", "Retail"),
+				    dbo_Customer = Source{[Schema="dbo",Item="Customer"]}[Data],
+				    Filtered = Table.SelectRows(dbo_Customer, each [Segment] <> null)
+				in
+				    Filtered
