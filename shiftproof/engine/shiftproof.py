@@ -203,6 +203,22 @@ T = {
                         "Divisão {expr}: o MySQL guarda só 4 casas a mais numa divisão (div_precision_increment), o outro banco guarda todas. O resultado muda depois da 4ª casa; use ROUND se isso importar."),
     "sum_div": ("warning", "Division {expr}: in PostgreSQL, SUM of a BIGINT column is NUMERIC (keeps decimals when divided); in {other} it stays an integer and the division truncates. CAST one side to DECIMAL if you want decimals.",
                 "Divisão {expr}: no PostgreSQL, SUM de coluna BIGINT é NUMERIC (a divisão mantém decimais); em {other} continua inteiro e a divisão trunca. Faça CAST de um lado para DECIMAL se quiser decimais."),
+    "substr_zero": ("fixed", "{expr}: {src} reads start position 0 as 1; {dst} counts from 1 and would return one character less. Rewritten to start at 1.",
+                    "{expr}: {src} lê a posição inicial 0 como 1; {dst} conta a partir de 1 e devolveria um caractere a menos. Reescrito para começar em 1."),
+    "tsql_datediff_day": ("fixed", "{expr}: SQL Server counts the midnights crossed (23:59 to 00:01 is 1 day); {dst} would count elapsed time (0). Both dates are cast to DATE to keep SQL Server's count.",
+                          "{expr}: o SQL Server conta as meias-noites atravessadas (23:59 até 00:01 dá 1 dia); {dst} contaria o tempo decorrido (0). As duas datas viraram DATE para manter a contagem do SQL Server."),
+    "tsql_datediff": ("warning", "{expr}: SQL Server counts the {unit} boundaries crossed (31 Jan to 1 Feb is 1 month); {dst} counts whole {unit}s elapsed (0). Check the values near the edges.",
+                      "{expr}: o SQL Server conta as viradas de {unit} atravessadas (31/jan até 1/fev dá 1 mês); {dst} conta {unit}s inteiros decorridos (0). Confira os valores perto das viradas."),
+    "tsql_len": ("fixed", "{expr}: SQL Server's LEN ignores trailing spaces, {dst}'s LENGTH counts them. Rewritten as LENGTH(RTRIM(...)).",
+                 "{expr}: o LEN do SQL Server ignora espaços no fim, o LENGTH de {dst} conta. Reescrito como LENGTH(RTRIM(...))."),
+    "tsql_plus_concat": ("fixed", "{expr}: + joins text in SQL Server; in {dst} it is arithmetic and fails on text. Rewritten as ||.",
+                         "{expr}: + junta texto no SQL Server; em {dst} é conta e falha com texto. Reescrito como ||."),
+    "oracle_empty": ("warning", "'' is NULL in Oracle: a comparison with '' is never true and '' stored becomes NULL. In {dst} it is an empty string, so {expr} can match rows Oracle never matched.",
+                     "'' é NULL no Oracle: comparar com '' nunca é verdadeiro e '' gravado vira NULL. Em {dst} é texto vazio, então {expr} pode trazer linhas que o Oracle nunca trazia."),
+    "oracle_concat_null": ("fixed", "{expr}: Oracle's || skips NULLs ('a' || NULL = 'a'); in {dst} the whole result would be NULL. Each side is wrapped in COALESCE(..., '').",
+                           "{expr}: o || do Oracle ignora NULL ('a' || NULL = 'a'); em {dst} o resultado inteiro viraria NULL. Cada lado ganhou COALESCE(..., '')."),
+    "oracle_dual": ("fixed", "FROM DUAL removed: {dst} selects constants without a table.",
+                    "FROM DUAL removido: {dst} seleciona constantes sem tabela."),
     "dow": ("fixed", "{expr}: day-of-week numbers differ ({src} and {dst} start the week on different days or count from 0 or 1). Rewritten to give {src}'s numbers.",
             "{expr}: os números do dia da semana mudam ({src} e {dst} começam a semana em dias diferentes ou contam a partir de 0 ou 1). Reescrito para dar os números de {src}."),
     "like_case": ("fixed", "LIKE {expr}: {src} ignores upper/lower case here, {dst} does not. Both sides were wrapped in LOWER() to keep {src}'s result.",
@@ -717,6 +733,9 @@ def _sort_structs(value, key, desc):
 _SRC_TEXT = {}
 
 
+ZERO_AS_ONE = {"spark", "databricks", "hive", "oracle"}  # SUBSTR(s, 0, n) starts at 1 there
+
+
 def _rewrite(tree, c, findings, flags):
     S, D = c.S, c.D
     # 0. legacy sources
@@ -849,6 +868,68 @@ def _rewrite(tree, c, findings, flags):
                 new.find(exp.Column).replace(ex.expression.copy())
                 findings.append(c.f("dow", expr=_short(ex, c.src)))
                 ex.replace(new)
+
+    # 2g. small semantics found in review (Dec 2026): each one changes a result without an error, or
+    # fails on the target without a word.
+    if c.src in ZERO_AS_ONE and c.dst not in ZERO_AS_ONE:
+        for sub in list(tree.find_all(exp.Substring)):
+            st = sub.args.get("start")
+            if isinstance(st, exp.Literal) and not st.is_string and st.this == "0":
+                findings.append(c.f("substr_zero", expr=_short(sub, c.src)))
+                sub.set("start", exp.Literal.number(1))
+                sub.set("zero_start", None)
+    if c.src == "tsql" and c.dst != "tsql":
+        for dd in list(tree.find_all(exp.DateDiff)):
+            unit = (dd.args.get("unit").name if dd.args.get("unit") is not None else "DAY").upper()
+            if unit in ("DAY", "DAYS", "DD", "D", "DAYOFYEAR", "DY", "Y"):
+                findings.append(c.f("tsql_datediff_day", expr=_short(dd, c.src)))
+                for k in ("this", "expression"):
+                    dd.set(k, exp.Cast(this=dd.args[k].copy(), to=exp.DataType.build("DATE")))
+            elif c.dst not in ("snowflake", "redshift"):
+                findings.append(c.f("tsql_datediff", expr=_short(dd, c.src), unit=unit.lower()))
+        for ln in list(tree.find_all(exp.Length)):
+            if isinstance(ln.parent, exp.Length) or ln.find_ancestor(exp.Trim):
+                continue
+            findings.append(c.f("tsql_len", expr=_short(ln, c.src)))
+            inner = ln.this.this if isinstance(ln.this, exp.Cast) else ln.this
+            ln.set("this", exp.Trim(this=inner.copy(), position="TRAILING"))
+        for add in list(tree.find_all(exp.Add)):
+            if any(isinstance(x, exp.Literal) and x.is_string for x in (add.this, add.expression)):
+                findings.append(c.f("tsql_plus_concat", expr=_short(add, c.src)))
+                add.replace(exp.DPipe(this=add.this.copy(), expression=add.expression.copy()))
+    if c.src == "oracle" and c.dst != "oracle":
+        seen = set()
+        for lit in list(tree.find_all(exp.Literal)):
+            if lit.is_string and lit.this == "":
+                host = lit.parent if isinstance(lit.parent, (exp.EQ, exp.NEQ, exp.In)) else lit
+                if id(host) not in seen and not isinstance(lit.parent, exp.DPipe):
+                    seen.add(id(host))
+                    findings.append(c.f("oracle_empty", expr=_short(host, c.src)))
+        for dp in list(tree.find_all(exp.DPipe)):
+            if dp.args.get("safe") and not isinstance(dp.parent, exp.DPipe):
+                parts, stack = [], [dp]
+                while stack:
+                    n = stack.pop()
+                    if isinstance(n, exp.DPipe):
+                        stack += [n.expression, n.this]
+                    else:
+                        parts.append(n)
+                if all(isinstance(x, exp.Literal) for x in parts):
+                    continue
+                findings.append(c.f("oracle_concat_null", expr=_short(dp, c.src)))
+                wrapped = [x.copy() if isinstance(x, exp.Literal) else
+                           exp.Coalesce(this=x.copy(), expressions=[exp.Literal.string("")]) for x in parts]
+                new = wrapped[0]
+                for x in wrapped[1:]:
+                    new = exp.DPipe(this=new, expression=x)
+                dp.replace(new)
+        if c.dst not in ("mysql",):
+            for sel in list(tree.find_all(exp.Select)):
+                fr = sel.args.get("from_") or sel.args.get("from")
+                tbl = fr.this if fr is not None else None
+                if isinstance(tbl, exp.Table) and tbl.name.lower() == "dual" and not tbl.args.get("db") and not sel.args.get("joins"):
+                    findings.append(c.f("oracle_dual"))
+                    sel.set("from_" if "from_" in sel.args else "from", None)
 
     # 3. ordered array aggregation on Spark-family targets (collect_list has no order)
     if fam(c.dst) == "spark":
@@ -1681,12 +1762,12 @@ THEMES = [
      "Filters, groupings and sort orders on text can return different rows.",
      "Filtros, agrupamentos e ordenações em texto podem devolver linhas diferentes.",
      {"like_case", "like_case_warn", "collation_eq", "regexp_group", "db2_char", "nulls_order", "array_agg_order",
-      "array_agg_order_multi"}),
+      "array_agg_order_multi", "substr_zero", "tsql_len", "tsql_plus_concat", "oracle_empty", "oracle_concat_null"}),
     ("types", "Dates, JSON and data types", "Datas, JSON e tipos de dado",
      "Dates, JSON and conversions behave differently: some queries can fail or return empty values.",
      "Datas, JSON e conversões se comportam diferente: algumas consultas podem falhar ou devolver vazio.",
      {"cast_json", "cast_strict_to_lenient", "cast_lenient_to_strict", "json_extract", "json_scalar", "map_subscript",
-      "array_index", "datetime_pattern", "timezone", "datediff_version", "db2_days", "db2_duration", "td_date_int", "db2_cast_fn", "dow"}),
+      "array_index", "datetime_pattern", "timezone", "datediff_version", "db2_days", "db2_duration", "td_date_int", "db2_cast_fn", "dow", "tsql_datediff", "tsql_datediff_day"}),
     ("functions", "Functions without a direct equivalent", "Funções sem equivalente direto",
      "Some functions were rewritten or do not exist on the new engine; an engineer confirms each one.",
      "Algumas funções foram reescritas ou não existem no banco novo; um engenheiro confere cada uma.",
@@ -1694,7 +1775,7 @@ THEMES = [
     ("structure", "Objects and dependencies", "Objetos e dependências",
      "Names, duplicates and dependencies between objects that need a decision.",
      "Nomes, duplicados e dependências entre objetos que pedem uma decisão.",
-     {"ctas", "dup_view", "catalog_prefix", "cycle", "not_portable", "db2_dummy", "db2_isolation"}),
+     {"ctas", "dup_view", "catalog_prefix", "cycle", "not_portable", "db2_dummy", "db2_isolation", "oracle_dual"}),
     ("procedural", "Procedures, scripts and programs", "Procedures, scripts e programas",
      "Procedural logic is rewritten by hand: it is where most of the effort goes.",
      "A lógica procedural é reescrita à mão: é onde vai a maior parte do esforço.",
