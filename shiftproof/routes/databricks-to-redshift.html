@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Databricks to Amazon Redshift migration: what changes in your SQL · Shiftproof</title>
+<meta name="description" content="4 differences the Shiftproof engine fixes or flags when SQL moves from Databricks to Amazon Redshift, each with the query before and after.">
+<link rel="canonical" href="https://telpe.ai/shiftproof/routes/databricks-to-redshift.html">
+<link rel="alternate" hreflang="en" href="https://telpe.ai/shiftproof/routes/databricks-to-redshift.html">
+<link rel="alternate" hreflang="pt-BR" href="https://telpe.ai/shiftproof/routes/pt/databricks-to-redshift.html">
+<meta name="theme-color" content="#ffffff">
+<link rel="stylesheet" href="../assets/sp.css?b=20261210q">
+<link rel="stylesheet" href="../routes/routes.css?b=20261210q">
+</head>
+<body>
+<header class="top"><div class="wrap">
+<a class="brand" href="../"><span class="mark" aria-hidden="true"><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b></span>Shiftproof <small>by Telpe AI</small></a>
+<nav><a class="hide-sm" href="./">All migration routes</a><a class="hide-sm" href="pt/databricks-to-redshift.html" hreflang="pt-BR">PT</a>
+<a class="btn primary small" href="../app.html?from=databricks&amp;to=redshift">Open the converter</a></nav>
+</div></header>
+<main class="wrap rp">
+<p class="kicker">Migration route</p>
+<h1>Databricks <span class="arrow">→</span> Amazon Redshift</h1>
+<p class="lead">When SQL moves from Databricks to Amazon Redshift, these are the 4 things the Shiftproof 1.0 engine fixes or flags. Each one comes from converting a common query on this route; the SQL below is the engine&#x27;s real output.</p>
+<p class="ctas"><a class="btn primary" href="../app.html?from=databricks&amp;to=redshift">Open this route in the converter</a> <a class="btn ghost" href="../quiz.html">Take the 10-question quiz</a></p>
+<ol class="rfs">
+<li class="rf"><p class="rf-msg"><span class="tag chk">check</span> The converter could not fully translate this to Amazon Redshift: Unsupported EXPLODE() function. Check that part by hand.</p><div class="rf-code"><div><small>Databricks</small><pre>SELECT explode(tags) AS tag FROM web.visits</pre></div><div><small>Amazon Redshift, by Shiftproof</small><pre>SELECT
+   AS &quot;tag&quot;
+FROM web.visits</pre></div></div></li>
+<li class="rf"><p class="rf-msg"><span class="tag fix">fixed</span> CAST(price AS DECIMAL): DECIMAL with no precision is DECIMAL(10, 0) in Databricks and DECIMAL(18, 0) in Amazon Redshift. Written as DECIMAL(10, 0) to keep the digits.</p><div class="rf-code"><div><small>Databricks</small><pre>SELECT CAST(price AS DECIMAL) AS price_dec FROM sales.orders</pre></div><div><small>Amazon Redshift, by Shiftproof</small><pre>SELECT
+  CAST(price AS DECIMAL(10, 0)) AS price_dec
+FROM sales.orders</pre></div></div></li>
+<li class="rf"><p class="rf-msg"><span class="tag fix">fixed</span> Division: Databricks returns decimals and Amazon Redshift truncates integers. One side was cast so the result stays the same.</p><div class="rf-code"><div><small>Databricks</small><pre>SELECT 7 / 2 AS ratio</pre></div><div><small>Amazon Redshift, by Shiftproof</small><pre>SELECT
+  CAST(7 AS DOUBLE PRECISION) / 2 AS ratio</pre></div></div></li>
+<li class="rf"><p class="rf-msg"><span class="tag fix">fixed</span> ORDER BY: Databricks and Amazon Redshift sort NULLs differently by default. Added NULLS FIRST / NULLS LAST to keep Databricks&#x27;s order.</p><div class="rf-code"><div><small>Databricks</small><pre>SELECT customer_id FROM sales.orders ORDER BY shipped_at</pre></div><div><small>Amazon Redshift, by Shiftproof</small><pre>SELECT
+  customer_id
+FROM sales.orders
+ORDER BY
+  shipped_at NULLS FIRST</pre></div></div></li>
+</ol>
+<section class="prove">
+<h2>Then prove the numbers did not move</h2>
+<p>Shiftproof writes one fingerprint query per object for both engines: row count, non-NULL and distinct counts per column, plus the sum, minimum and maximum of numeric columns. Run them yourself, or let the command line run both sides from your machine:</p>
+<pre>python cli.py verify --from databricks --to redshift views/ \
+  --source-url "..." --target-url "..."</pre>
+<p>Every change to the engine is tested in CI against live PostgreSQL, MySQL, Trino, Spark, DuckDB and SQLite. Databricks / Amazon Redshift has not yet been run live in our tests, so the parity check is the step that tells you the conversion is right.</p>
+<p>The converter runs in your browser and the command line runs on your machine: your SQL and data never reach us.</p>
+</section>
+<nav class="more"><h2>Other routes from Databricks</h2><div><a href="databricks-to-athena.html">Amazon Athena</a><a href="databricks-to-presto.html">Presto</a><a href="databricks-to-trino.html">Trino</a><a href="databricks-to-postgres.html">PostgreSQL</a><a href="databricks-to-mysql.html">MySQL</a><a href="databricks-to-tsql.html">SQL Server</a><a href="databricks-to-duckdb.html">DuckDB</a></div></nav>
+</main>
+<footer class="foot"><div class="wrap">Shiftproof is made by Telpe AI. Not affiliated with any of the database vendors named here.</div></footer>
+</body>
+</html>

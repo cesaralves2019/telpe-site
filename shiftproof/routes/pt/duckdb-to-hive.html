@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Migração de DuckDB para Hive: o que muda no seu SQL · Shiftproof</title>
+<meta name="description" content="4 diferenças que o motor do Shiftproof corrige ou aponta quando o SQL vai do DuckDB para o Hive, cada uma com a query antes e depois.">
+<link rel="canonical" href="https://telpe.ai/shiftproof/routes/pt/duckdb-to-hive.html">
+<link rel="alternate" hreflang="en" href="https://telpe.ai/shiftproof/routes/duckdb-to-hive.html">
+<link rel="alternate" hreflang="pt-BR" href="https://telpe.ai/shiftproof/routes/pt/duckdb-to-hive.html">
+<meta name="theme-color" content="#ffffff">
+<link rel="stylesheet" href="../../assets/sp.css?b=20261210q">
+<link rel="stylesheet" href="../../routes/routes.css?b=20261210q">
+</head>
+<body>
+<header class="top"><div class="wrap">
+<a class="brand" href="../../"><span class="mark" aria-hidden="true"><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b></span>Shiftproof <small>by Telpe AI</small></a>
+<nav><a class="hide-sm" href="./">Todas as rotas de migração</a><a class="hide-sm" href="../duckdb-to-hive.html" hreflang="en">EN</a>
+<a class="btn primary small" href="../../app.html?from=duckdb&amp;to=hive&amp;lang=pt">Abrir o conversor</a></nav>
+</div></header>
+<main class="wrap rp">
+<p class="kicker">Rota de migração</p>
+<h1>DuckDB <span class="arrow">→</span> Hive</h1>
+<p class="lead">Quando o SQL vai do DuckDB para o Hive, estas são as 4 coisas que o motor do Shiftproof 1.0 corrige ou aponta. Cada uma vem da conversão de uma query comum nesta rota; o SQL abaixo é a saída real do motor.</p>
+<p class="ctas"><a class="btn primary" href="../../app.html?from=duckdb&amp;to=hive&amp;lang=pt">Abrir esta rota no conversor</a> <a class="btn ghost" href="../../quiz.html?lang=pt">Fazer o quiz de 10 perguntas</a></p>
+<ol class="rfs">
+<li class="rf"><p class="rf-msg"><span class="tag chk">conferir</span> O conversor não conseguiu traduzir tudo para Hive: Hive does not support named structs.. Confira esse trecho à mão.</p><div class="rf-code"><div><small>DuckDB</small><pre>SELECT list(sku ORDER BY ordered_at) AS skus FROM sales.orders GROUP BY customer_id</pre></div><div><small>Hive, pelo Shiftproof</small><pre>SELECT
+  TRANSFORM(ARRAY_SORT(COLLECT_LIST(STRUCT(ordered_at, sku))), s -&gt; s.v) AS skus
+FROM sales.orders
+GROUP BY
+  customer_id</pre></div></div></li>
+<li class="rf"><p class="rf-msg"><span class="tag fix">corrigido</span> Agregação de array ordenada: o collect_list de Hive não tem ordem. Reescrita ordenando uma lista de structs para manter a ordem.</p><div class="rf-code"><div><small>DuckDB</small><pre>SELECT list(sku ORDER BY ordered_at) AS skus FROM sales.orders GROUP BY customer_id</pre></div><div><small>Hive, pelo Shiftproof</small><pre>SELECT
+  TRANSFORM(ARRAY_SORT(COLLECT_LIST(STRUCT(ordered_at, sku))), s -&gt; s.v) AS skus
+FROM sales.orders
+GROUP BY
+  customer_id</pre></div></div></li>
+<li class="rf"><p class="rf-msg"><span class="tag fix">corrigido</span> Índice de array: começa em 1 em DuckDB e em 0 em Hive. Os índices foram ajustados.</p><div class="rf-code"><div><small>DuckDB</small><pre>SELECT tags[1] AS first_tag FROM web.visits</pre></div><div><small>Hive, pelo Shiftproof</small><pre>SELECT
+  tags[0] AS first_tag
+FROM web.visits</pre></div></div></li>
+<li class="rf"><p class="rf-msg"><span class="tag fix">corrigido</span> ORDER BY: DuckDB e Hive ordenam NULL de forma diferente. Acrescentado NULLS FIRST / NULLS LAST para manter a ordem de DuckDB.</p><div class="rf-code"><div><small>DuckDB</small><pre>SELECT customer_id FROM sales.orders ORDER BY shipped_at</pre></div><div><small>Hive, pelo Shiftproof</small><pre>SELECT
+  customer_id
+FROM sales.orders
+ORDER BY
+  shipped_at NULLS LAST</pre></div></div></li>
+</ol>
+<section class="prove">
+<h2>Depois, prove que os números não mudaram</h2>
+<p>O Shiftproof escreve uma query de impressão digital por objeto para os dois bancos: linhas, não nulos e distintos por coluna, mais soma, mínimo e máximo das colunas numéricas. Rode você mesmo, ou deixe a linha de comando rodar os dois lados da sua máquina:</p>
+<pre>python cli.py verify --from duckdb --to hive views/ \
+  --source-url "..." --target-url "..."</pre>
+<p>Toda mudança no motor é testada no CI contra PostgreSQL, MySQL, Trino, Spark, DuckDB e SQLite de verdade. O Hive ainda não rodou ao vivo nos nossos testes, então a checagem de paridade é o passo que diz se a conversão está certa.</p>
+<p>O conversor roda no seu navegador e a linha de comando roda na sua máquina: seu SQL e seus dados nunca chegam até nós.</p>
+</section>
+<nav class="more"><h2>Outras rotas a partir do DuckDB</h2><div><a href="duckdb-to-spark.html">Spark SQL</a><a href="duckdb-to-databricks.html">Databricks</a><a href="duckdb-to-bigquery.html">BigQuery</a><a href="duckdb-to-mysql.html">MySQL</a><a href="duckdb-to-tsql.html">SQL Server</a><a href="duckdb-to-sqlite.html">SQLite</a><a href="duckdb-to-teradata.html">Teradata</a></div></nav>
+</main>
+<footer class="foot"><div class="wrap">O Shiftproof é feito pela Telpe AI. Sem vínculo com nenhum fornecedor de banco citado aqui.</div></footer>
+</body>
+</html>

@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Migração de Teradata para Amazon Athena: o que muda no seu SQL · Shiftproof</title>
+<meta name="description" content="4 diferenças que o motor do Shiftproof corrige ou aponta quando o SQL vai do Teradata para o Amazon Athena, cada uma com a query antes e depois.">
+<link rel="canonical" href="https://telpe.ai/shiftproof/routes/pt/teradata-to-athena.html">
+<link rel="alternate" hreflang="en" href="https://telpe.ai/shiftproof/routes/teradata-to-athena.html">
+<link rel="alternate" hreflang="pt-BR" href="https://telpe.ai/shiftproof/routes/pt/teradata-to-athena.html">
+<meta name="theme-color" content="#ffffff">
+<link rel="stylesheet" href="../../assets/sp.css?b=20261210q">
+<link rel="stylesheet" href="../../routes/routes.css?b=20261210q">
+</head>
+<body>
+<header class="top"><div class="wrap">
+<a class="brand" href="../../"><span class="mark" aria-hidden="true"><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b></span>Shiftproof <small>by Telpe AI</small></a>
+<nav><a class="hide-sm" href="./">Todas as rotas de migração</a><a class="hide-sm" href="../teradata-to-athena.html" hreflang="en">EN</a>
+<a class="btn primary small" href="../../app.html?from=teradata&amp;to=athena&amp;lang=pt">Abrir o conversor</a></nav>
+</div></header>
+<main class="wrap rp">
+<p class="kicker">Rota de migração</p>
+<h1>Teradata <span class="arrow">→</span> Amazon Athena</h1>
+<p class="lead">Quando o SQL vai do Teradata para o Amazon Athena, estas são as 4 coisas que o motor do Shiftproof 1.0 corrige ou aponta. Cada uma vem da conversão de uma query comum nesta rota; o SQL abaixo é a saída real do motor.</p>
+<p class="ctas"><a class="btn primary" href="../../app.html?from=teradata&amp;to=athena&amp;lang=pt">Abrir esta rota no conversor</a> <a class="btn ghost" href="../../quiz.html?lang=pt">Fazer o quiz de 10 perguntas</a></p>
+<ol class="rfs">
+<li class="rf"><p class="rf-msg"><span class="tag chk">conferir</span> Comando que só existe no Teradata, mantido como está: COLLECT STATISTICS ON bank.accounts COLUMN (custo…. O Amazon Athena não roda isso; tire ou ache o equivalente no Amazon Athena.</p><div class="rf-code"><div><small>Teradata</small><pre>COLLECT STATISTICS ON bank.accounts COLUMN (customer_id)</pre></div><div><small>Amazon Athena, pelo Shiftproof</small><pre>COLLECT STATISTICS ON bank.accounts COLUMN (customer_id)</pre></div></div></li>
+<li class="rf"><p class="rf-msg"><span class="tag fix">corrigido</span> CAST(price AS DECIMAL): DECIMAL sem precisão é DECIMAL(5, 0) em Teradata e DECIMAL(38, 0) em Amazon Athena. Escrito como DECIMAL(5, 0) para manter os dígitos.</p><div class="rf-code"><div><small>Teradata</small><pre>SELECT CAST(price AS DECIMAL) AS price_dec FROM sales.orders</pre></div><div><small>Amazon Athena, pelo Shiftproof</small><pre>SELECT
+  CAST(price AS DECIMAL(5, 0)) AS price_dec
+FROM sales.orders</pre></div></div></li>
+<li class="rf"><p class="rf-msg"><span class="tag fix">corrigido</span> ORDER BY: Teradata e Amazon Athena ordenam NULL de forma diferente. Acrescentado NULLS FIRST / NULLS LAST para manter a ordem de Teradata.</p><div class="rf-code"><div><small>Teradata</small><pre>SELECT customer_id FROM sales.orders ORDER BY shipped_at</pre></div><div><small>Amazon Athena, pelo Shiftproof</small><pre>SELECT
+  customer_id
+FROM sales.orders
+ORDER BY
+  shipped_at NULLS FIRST</pre></div></div></li>
+<li class="rf"><p class="rf-msg"><span class="tag fix">corrigido</span> ZEROIFNULL() não existe em Amazon Athena com esse nome. Reescrita como COALESCE(balance, 0).</p><div class="rf-code"><div><small>Teradata</small><pre>SEL customer_id, ZEROIFNULL(balance) AS b FROM bank.accounts</pre></div><div><small>Amazon Athena, pelo Shiftproof</small><pre>SELECT
+  customer_id,
+  COALESCE(balance, 0) AS b
+FROM bank.accounts</pre></div></div></li>
+</ol>
+<section class="prove">
+<h2>Depois, prove que os números não mudaram</h2>
+<p>O Shiftproof escreve uma query de impressão digital por objeto para os dois bancos: linhas, não nulos e distintos por coluna, mais soma, mínimo e máximo das colunas numéricas. Rode você mesmo, ou deixe a linha de comando rodar os dois lados da sua máquina:</p>
+<pre>python cli.py verify --from teradata --to athena views/ \
+  --source-url "..." --target-url "..."</pre>
+<p>Toda mudança no motor é testada no CI contra PostgreSQL, MySQL, Trino, Spark, DuckDB e SQLite de verdade. O Teradata / Amazon Athena ainda não rodou ao vivo nos nossos testes, então a checagem de paridade é o passo que diz se a conversão está certa.</p>
+<p>O conversor roda no seu navegador e a linha de comando roda na sua máquina: seu SQL e seus dados nunca chegam até nós.</p>
+</section>
+<nav class="more"><h2>Outras rotas a partir do Teradata</h2><div><a href="teradata-to-presto.html">Presto</a><a href="teradata-to-trino.html">Trino</a><a href="teradata-to-spark.html">Spark SQL</a><a href="teradata-to-databricks.html">Databricks</a><a href="teradata-to-hive.html">Hive</a><a href="teradata-to-bigquery.html">BigQuery</a><a href="teradata-to-snowflake.html">Snowflake</a><a href="teradata-to-redshift.html">Amazon Redshift</a><a href="teradata-to-postgres.html">PostgreSQL</a><a href="teradata-to-mysql.html">MySQL</a><a href="teradata-to-tsql.html">SQL Server</a><a href="teradata-to-oracle.html">Oracle</a><a href="teradata-to-duckdb.html">DuckDB</a><a href="teradata-to-clickhouse.html">ClickHouse</a><a href="teradata-to-sqlite.html">SQLite</a></div></nav>
+</main>
+<footer class="foot"><div class="wrap">O Shiftproof é feito pela Telpe AI. Sem vínculo com nenhum fornecedor de banco citado aqui.</div></footer>
+</body>
+</html>

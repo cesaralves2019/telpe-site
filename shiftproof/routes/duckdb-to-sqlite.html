@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DuckDB to SQLite migration: what changes in your SQL · Shiftproof</title>
+<meta name="description" content="4 differences the Shiftproof engine fixes or flags when SQL moves from DuckDB to SQLite, each with the query before and after.">
+<link rel="canonical" href="https://telpe.ai/shiftproof/routes/duckdb-to-sqlite.html">
+<link rel="alternate" hreflang="en" href="https://telpe.ai/shiftproof/routes/duckdb-to-sqlite.html">
+<link rel="alternate" hreflang="pt-BR" href="https://telpe.ai/shiftproof/routes/pt/duckdb-to-sqlite.html">
+<meta name="theme-color" content="#ffffff">
+<link rel="stylesheet" href="../assets/sp.css?b=20261210q">
+<link rel="stylesheet" href="../routes/routes.css?b=20261210q">
+</head>
+<body>
+<header class="top"><div class="wrap">
+<a class="brand" href="../"><span class="mark" aria-hidden="true"><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b></span>Shiftproof <small>by Telpe AI</small></a>
+<nav><a class="hide-sm" href="./">All migration routes</a><a class="hide-sm" href="pt/duckdb-to-sqlite.html" hreflang="pt-BR">PT</a>
+<a class="btn primary small" href="../app.html?from=duckdb&amp;to=sqlite">Open the converter</a></nav>
+</div></header>
+<main class="wrap rp">
+<p class="kicker">Migration route</p>
+<h1>DuckDB <span class="arrow">→</span> SQLite</h1>
+<p class="lead">When SQL moves from DuckDB to SQLite, these are the 4 things the Shiftproof 1.0 engine fixes or flags. Each one comes from converting a common query on this route; the SQL below is the engine&#x27;s real output.</p>
+<p class="ctas"><a class="btn primary" href="../app.html?from=duckdb&amp;to=sqlite">Open this route in the converter</a> <a class="btn ghost" href="../quiz.html">Take the 10-question quiz</a></p>
+<ol class="rfs">
+<li class="rf"><p class="rf-msg"><span class="tag chk">check</span> LIKE name LIKE &#x27;Ana%&#x27;: DuckDB tells upper from lower case, SQLite usually does not (it depends on the collation). Check matches that differ only in case.</p><div class="rf-code"><div><small>DuckDB</small><pre>SELECT name FROM crm.customers WHERE name LIKE &#x27;Ana%&#x27;</pre></div><div><small>SQLite, by Shiftproof</small><pre>SELECT
+  name
+FROM crm.customers
+WHERE
+  name LIKE &#x27;Ana%&#x27;</pre></div></div></li>
+<li class="rf"><p class="rf-msg"><span class="tag fix">fixed</span> Array subscript: arrays start at 1 in DuckDB and at 0 in SQLite. Indexes were shifted.</p><div class="rf-code"><div><small>DuckDB</small><pre>SELECT tags[1] AS first_tag FROM web.visits</pre></div><div><small>SQLite, by Shiftproof</small><pre>SELECT
+  tags[0] AS first_tag
+FROM web.visits</pre></div></div></li>
+<li class="rf"><p class="rf-msg"><span class="tag fix">fixed</span> Division: DuckDB returns decimals and SQLite truncates integers. One side was cast so the result stays the same.</p><div class="rf-code"><div><small>DuckDB</small><pre>SELECT 7 / 2 AS ratio</pre></div><div><small>SQLite, by Shiftproof</small><pre>SELECT
+  CAST(7 AS REAL) / 2 AS ratio</pre></div></div></li>
+<li class="rf"><p class="rf-msg"><span class="tag fix">fixed</span> ORDER BY: DuckDB and SQLite sort NULLs differently by default. Added NULLS FIRST / NULLS LAST to keep DuckDB&#x27;s order.</p><div class="rf-code"><div><small>DuckDB</small><pre>SELECT customer_id FROM sales.orders ORDER BY shipped_at</pre></div><div><small>SQLite, by Shiftproof</small><pre>SELECT
+  customer_id
+FROM sales.orders
+ORDER BY
+  shipped_at NULLS LAST</pre></div></div></li>
+</ol>
+<section class="prove">
+<h2>Then prove the numbers did not move</h2>
+<p>Shiftproof writes one fingerprint query per object for both engines: row count, non-NULL and distinct counts per column, plus the sum, minimum and maximum of numeric columns. Run them yourself, or let the command line run both sides from your machine:</p>
+<pre>python cli.py verify --from duckdb --to sqlite views/ \
+  --source-url "..." --target-url "..."</pre>
+<p>Every change to the engine is tested in CI against live PostgreSQL, MySQL, Trino, Spark, DuckDB and SQLite.</p>
+<p>The converter runs in your browser and the command line runs on your machine: your SQL and data never reach us.</p>
+</section>
+<nav class="more"><h2>Other routes from DuckDB</h2><div><a href="duckdb-to-spark.html">Spark SQL</a><a href="duckdb-to-databricks.html">Databricks</a><a href="duckdb-to-hive.html">Hive</a><a href="duckdb-to-bigquery.html">BigQuery</a><a href="duckdb-to-mysql.html">MySQL</a><a href="duckdb-to-tsql.html">SQL Server</a><a href="duckdb-to-teradata.html">Teradata</a></div></nav>
+</main>
+<footer class="foot"><div class="wrap">Shiftproof is made by Telpe AI. Not affiliated with any of the database vendors named here.</div></footer>
+</body>
+</html>
