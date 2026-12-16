@@ -9,8 +9,8 @@
 <link rel="alternate" hreflang="en" href="https://telpe.ai/shiftproof/routes/teradata-to-redshift.html">
 <link rel="alternate" hreflang="pt-BR" href="https://telpe.ai/shiftproof/routes/pt/teradata-to-redshift.html">
 <meta name="theme-color" content="#ffffff">
-<link rel="stylesheet" href="../assets/sp.css?b=20261210q">
-<link rel="stylesheet" href="../routes/routes.css?b=20261210q">
+<link rel="stylesheet" href="../assets/sp.css?b=20261211c">
+<link rel="stylesheet" href="../routes/routes.css?b=20261211c">
 </head>
 <body>
 <header class="top"><div class="wrap">
@@ -39,7 +39,7 @@ ORDER BY
 FROM bank.accounts</pre></div></div></li>
 </ol>
 <section class="prove">
-<h2>Then prove the numbers did not move</h2>
+<h2>Then check that the numbers did not move</h2>
 <p>Shiftproof writes one fingerprint query per object for both engines: row count, non-NULL and distinct counts per column, plus the sum, minimum and maximum of numeric columns. Run them yourself, or let the command line run both sides from your machine:</p>
 <pre>python cli.py verify --from teradata --to redshift views/ \
   --source-url "..." --target-url "..."</pre>

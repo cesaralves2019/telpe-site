@@ -9,8 +9,8 @@
 <link rel="alternate" hreflang="en" href="https://telpe.ai/shiftproof/routes/teradata-to-athena.html">
 <link rel="alternate" hreflang="pt-BR" href="https://telpe.ai/shiftproof/routes/pt/teradata-to-athena.html">
 <meta name="theme-color" content="#ffffff">
-<link rel="stylesheet" href="../../assets/sp.css?b=20261210q">
-<link rel="stylesheet" href="../../routes/routes.css?b=20261210q">
+<link rel="stylesheet" href="../../assets/sp.css?b=20261211c">
+<link rel="stylesheet" href="../../routes/routes.css?b=20261211c">
 </head>
 <body>
 <header class="top"><div class="wrap">
@@ -39,7 +39,7 @@ ORDER BY
 FROM bank.accounts</pre></div></div></li>
 </ol>
 <section class="prove">
-<h2>Depois, prove que os números não mudaram</h2>
+<h2>Depois, confira que os números não mudaram</h2>
 <p>O Shiftproof escreve uma query de impressão digital por objeto para os dois bancos: linhas, não nulos e distintos por coluna, mais soma, mínimo e máximo das colunas numéricas. Rode você mesmo, ou deixe a linha de comando rodar os dois lados da sua máquina:</p>
 <pre>python cli.py verify --from teradata --to athena views/ \
   --source-url "..." --target-url "..."</pre>

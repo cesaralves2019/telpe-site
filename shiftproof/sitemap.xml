@@ -289,18 +289,38 @@
   <url><loc>https://telpe.ai/shiftproof/routes/pt/tsql-to-duckdb.html</loc></url>
   <url><loc>https://telpe.ai/shiftproof/routes/tsql-to-clickhouse.html</loc></url>
   <url><loc>https://telpe.ai/shiftproof/routes/pt/tsql-to-clickhouse.html</loc></url>
+  <url><loc>https://telpe.ai/shiftproof/routes/tsql-to-sqlite.html</loc></url>
+  <url><loc>https://telpe.ai/shiftproof/routes/pt/tsql-to-sqlite.html</loc></url>
   <url><loc>https://telpe.ai/shiftproof/routes/tsql-to-teradata.html</loc></url>
   <url><loc>https://telpe.ai/shiftproof/routes/pt/tsql-to-teradata.html</loc></url>
+  <url><loc>https://telpe.ai/shiftproof/routes/oracle-to-athena.html</loc></url>
+  <url><loc>https://telpe.ai/shiftproof/routes/pt/oracle-to-athena.html</loc></url>
+  <url><loc>https://telpe.ai/shiftproof/routes/oracle-to-presto.html</loc></url>
+  <url><loc>https://telpe.ai/shiftproof/routes/pt/oracle-to-presto.html</loc></url>
+  <url><loc>https://telpe.ai/shiftproof/routes/oracle-to-trino.html</loc></url>
+  <url><loc>https://telpe.ai/shiftproof/routes/pt/oracle-to-trino.html</loc></url>
   <url><loc>https://telpe.ai/shiftproof/routes/oracle-to-spark.html</loc></url>
   <url><loc>https://telpe.ai/shiftproof/routes/pt/oracle-to-spark.html</loc></url>
+  <url><loc>https://telpe.ai/shiftproof/routes/oracle-to-databricks.html</loc></url>
+  <url><loc>https://telpe.ai/shiftproof/routes/pt/oracle-to-databricks.html</loc></url>
   <url><loc>https://telpe.ai/shiftproof/routes/oracle-to-hive.html</loc></url>
   <url><loc>https://telpe.ai/shiftproof/routes/pt/oracle-to-hive.html</loc></url>
   <url><loc>https://telpe.ai/shiftproof/routes/oracle-to-bigquery.html</loc></url>
   <url><loc>https://telpe.ai/shiftproof/routes/pt/oracle-to-bigquery.html</loc></url>
+  <url><loc>https://telpe.ai/shiftproof/routes/oracle-to-snowflake.html</loc></url>
+  <url><loc>https://telpe.ai/shiftproof/routes/pt/oracle-to-snowflake.html</loc></url>
+  <url><loc>https://telpe.ai/shiftproof/routes/oracle-to-redshift.html</loc></url>
+  <url><loc>https://telpe.ai/shiftproof/routes/pt/oracle-to-redshift.html</loc></url>
+  <url><loc>https://telpe.ai/shiftproof/routes/oracle-to-postgres.html</loc></url>
+  <url><loc>https://telpe.ai/shiftproof/routes/pt/oracle-to-postgres.html</loc></url>
   <url><loc>https://telpe.ai/shiftproof/routes/oracle-to-mysql.html</loc></url>
   <url><loc>https://telpe.ai/shiftproof/routes/pt/oracle-to-mysql.html</loc></url>
   <url><loc>https://telpe.ai/shiftproof/routes/oracle-to-tsql.html</loc></url>
   <url><loc>https://telpe.ai/shiftproof/routes/pt/oracle-to-tsql.html</loc></url>
+  <url><loc>https://telpe.ai/shiftproof/routes/oracle-to-duckdb.html</loc></url>
+  <url><loc>https://telpe.ai/shiftproof/routes/pt/oracle-to-duckdb.html</loc></url>
+  <url><loc>https://telpe.ai/shiftproof/routes/oracle-to-clickhouse.html</loc></url>
+  <url><loc>https://telpe.ai/shiftproof/routes/pt/oracle-to-clickhouse.html</loc></url>
   <url><loc>https://telpe.ai/shiftproof/routes/oracle-to-sqlite.html</loc></url>
   <url><loc>https://telpe.ai/shiftproof/routes/pt/oracle-to-sqlite.html</loc></url>
   <url><loc>https://telpe.ai/shiftproof/routes/oracle-to-teradata.html</loc></url>

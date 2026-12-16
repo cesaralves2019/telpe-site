@@ -14,7 +14,7 @@ sys.path[:0] = [os.path.join(ROOT, "engine"), HERE]
 import shiftproof as sp  # noqa: E402
 import route_probes as rp  # noqa: E402
 
-BUILD = "20261210q"
+BUILD = "20261211c"
 SITE = "https://telpe.ai/shiftproof/"
 MIN_FINDINGS = 3
 LIVE = {"postgres", "mysql", "trino", "spark", "duckdb", "sqlite"}
@@ -31,7 +31,7 @@ W = {
         "Each one comes from converting a common query on this route; the SQL below is the engine's real output.",
         open="Open this route in the converter", quiz="Take the 10-question quiz",
         before="{a}", after="{b}, by Shiftproof",
-        proveT="Then prove the numbers did not move",
+        proveT="Then check that the numbers did not move",
         proveS="Shiftproof writes one fingerprint query per object for both engines: row count, non-NULL and distinct counts per column, "
         "plus the sum, minimum and maximum of numeric columns. Run them yourself, or let the command line run both sides from your machine:",
         liveYes="Every change to the engine is tested in CI against live PostgreSQL, MySQL, Trino, Spark, DuckDB and SQLite.",
@@ -48,7 +48,7 @@ W = {
         "Cada uma vem da conversão de uma query comum nesta rota; o SQL abaixo é a saída real do motor.",
         open="Abrir esta rota no conversor", quiz="Fazer o quiz de 10 perguntas",
         before="{a}", after="{b}, pelo Shiftproof",
-        proveT="Depois, prove que os números não mudaram",
+        proveT="Depois, confira que os números não mudaram",
         proveS="O Shiftproof escreve uma query de impressão digital por objeto para os dois bancos: linhas, não nulos e distintos por coluna, "
         "mais soma, mínimo e máximo das colunas numéricas. Rode você mesmo, ou deixe a linha de comando rodar os dois lados da sua máquina:",
         liveYes="Toda mudança no motor é testada no CI contra PostgreSQL, MySQL, Trino, Spark, DuckDB e SQLite de verdade.",
