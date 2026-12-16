@@ -4,13 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Migração de MySQL para SQL Server: o que muda no seu SQL · Shiftproof</title>
-<meta name="description" content="3 diferenças que o motor do Shiftproof corrige ou aponta quando o SQL vai do MySQL para o SQL Server, cada uma com a query antes e depois.">
+<meta name="description" content="4 diferenças que o motor do Shiftproof corrige ou aponta quando o SQL vai do MySQL para o SQL Server, cada uma com a query antes e depois.">
 <link rel="canonical" href="https://telpe.ai/shiftproof/routes/pt/mysql-to-tsql.html">
 <link rel="alternate" hreflang="en" href="https://telpe.ai/shiftproof/routes/mysql-to-tsql.html">
 <link rel="alternate" hreflang="pt-BR" href="https://telpe.ai/shiftproof/routes/pt/mysql-to-tsql.html">
 <meta name="theme-color" content="#ffffff">
-<link rel="stylesheet" href="../../assets/sp.css?b=20261211c">
-<link rel="stylesheet" href="../../routes/routes.css?b=20261211c">
+<link rel="stylesheet" href="../../assets/sp.css?b=20261216a">
+<link rel="stylesheet" href="../../routes/routes.css?b=20261216a">
 </head>
 <body>
 <header class="top"><div class="wrap">
@@ -21,11 +21,14 @@
 <main class="wrap rp">
 <p class="kicker">Rota de migração</p>
 <h1>MySQL <span class="arrow">→</span> SQL Server</h1>
-<p class="lead">Quando o SQL vai do MySQL para o SQL Server, estas são as 3 coisas que o motor do Shiftproof 1.0 corrige ou aponta. Cada uma vem da conversão de uma query comum nesta rota; o SQL abaixo é a saída real do motor.</p>
+<p class="lead">Quando o SQL vai do MySQL para o SQL Server, estas são as 4 coisas que o motor do Shiftproof 1.0 corrige ou aponta. Cada uma vem da conversão de uma query comum nesta rota; o SQL abaixo é a saída real do motor.</p>
 <p class="ctas"><a class="btn primary" href="../../app.html?from=mysql&amp;to=tsql&amp;lang=pt">Abrir esta rota no conversor</a> <a class="btn ghost" href="../../quiz.html?lang=pt">Fazer o quiz de 10 perguntas</a></p>
 <ol class="rfs">
 <li class="rf"><p class="rf-msg"><span class="tag chk">conferir</span> Divisão 7 / 2: o MySQL guarda só 4 casas a mais numa divisão (div_precision_increment), o outro banco guarda todas. O resultado muda depois da 4ª casa; use ROUND se isso importar.</p><div class="rf-code"><div><small>MySQL</small><pre>SELECT 7 / 2 AS ratio</pre></div><div><small>SQL Server, pelo Shiftproof</small><pre>SELECT
   CAST(7 AS FLOAT) / NULLIF(2, 0) AS ratio</pre></div></div></li>
+<li class="rf"><p class="rf-msg"><span class="tag chk">conferir</span> AVG(qty): o SQL Server devolve AVG de coluna inteira como inteiro (corta os decimais); MySQL mantém os decimais. Se a coluna for inteira, as médias vão diferir.</p><div class="rf-code"><div><small>MySQL</small><pre>SELECT AVG(qty) AS avg_qty FROM sales.orders</pre></div><div><small>SQL Server, pelo Shiftproof</small><pre>SELECT
+  AVG(qty) AS avg_qty
+FROM sales.orders</pre></div></div></li>
 <li class="rf"><p class="rf-msg"><span class="tag fix">corrigido</span> CAST(price AS DECIMAL): DECIMAL sem precisão é DECIMAL(10, 0) em MySQL e DECIMAL(18, 0) em SQL Server. Escrito como DECIMAL(10, 0) para manter os dígitos.</p><div class="rf-code"><div><small>MySQL</small><pre>SELECT CAST(price AS DECIMAL) AS price_dec FROM sales.orders</pre></div><div><small>SQL Server, pelo Shiftproof</small><pre>SELECT
   CAST(price AS NUMERIC(10, 0)) AS price_dec
 FROM sales.orders</pre></div></div></li>

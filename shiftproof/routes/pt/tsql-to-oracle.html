@@ -4,13 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Migração de SQL Server para Oracle: o que muda no seu SQL · Shiftproof</title>
-<meta name="description" content="9 diferenças que o motor do Shiftproof corrige ou aponta quando o SQL vai do SQL Server para o Oracle, cada uma com a query antes e depois.">
+<meta name="description" content="10 diferenças que o motor do Shiftproof corrige ou aponta quando o SQL vai do SQL Server para o Oracle, cada uma com a query antes e depois.">
 <link rel="canonical" href="https://telpe.ai/shiftproof/routes/pt/tsql-to-oracle.html">
 <link rel="alternate" hreflang="en" href="https://telpe.ai/shiftproof/routes/tsql-to-oracle.html">
 <link rel="alternate" hreflang="pt-BR" href="https://telpe.ai/shiftproof/routes/pt/tsql-to-oracle.html">
 <meta name="theme-color" content="#ffffff">
-<link rel="stylesheet" href="../../assets/sp.css?b=20261211c">
-<link rel="stylesheet" href="../../routes/routes.css?b=20261211c">
+<link rel="stylesheet" href="../../assets/sp.css?b=20261216a">
+<link rel="stylesheet" href="../../routes/routes.css?b=20261216a">
 </head>
 <body>
 <header class="top"><div class="wrap">
@@ -21,7 +21,7 @@
 <main class="wrap rp">
 <p class="kicker">Rota de migração</p>
 <h1>SQL Server <span class="arrow">→</span> Oracle</h1>
-<p class="lead">Quando o SQL vai do SQL Server para o Oracle, estas são as 9 coisas que o motor do Shiftproof 1.0 corrige ou aponta. Cada uma vem da conversão de uma query comum nesta rota; o SQL abaixo é a saída real do motor.</p>
+<p class="lead">Quando o SQL vai do SQL Server para o Oracle, estas são as 10 coisas que o motor do Shiftproof 1.0 corrige ou aponta. Cada uma vem da conversão de uma query comum nesta rota; o SQL abaixo é a saída real do motor.</p>
 <p class="ctas"><a class="btn primary" href="../../app.html?from=tsql&amp;to=oracle&amp;lang=pt">Abrir esta rota no conversor</a> <a class="btn ghost" href="../../quiz.html?lang=pt">Fazer o quiz de 10 perguntas</a></p>
 <ol class="rfs">
 <li class="rf"><p class="rf-msg"><span class="tag chk">conferir</span> Comparação de texto: a collation padrão de SQL Server ignora maiúsculas (&#x27;Active&#x27; = &#x27;active&#x27;), Oracle não. Igualdade, IN, GROUP BY, DISTINCT e PARTITION BY em texto podem dar linhas diferentes.</p><div class="rf-code"><div><small>SQL Server</small><pre>SELECT customer_id, SUM(qty) / COUNT(*) AS avg_qty FROM sales.orders GROUP BY customer_id</pre></div><div><small>Oracle, pelo Shiftproof</small><pre>SELECT
@@ -33,6 +33,9 @@ GROUP BY
 <li class="rf"><p class="rf-msg"><span class="tag chk">conferir</span> Divisão qty / items: se os dois lados forem inteiros, SQL Server trunca (7/2 = 3) e Oracle devolve 3,5. Use divisão inteira de propósito, ou CAST num dos lados se quiser decimais.</p><div class="rf-code"><div><small>SQL Server</small><pre>SELECT order_id, qty / items AS per_item FROM sales.orders</pre></div><div><small>Oracle, pelo Shiftproof</small><pre>SELECT
   order_id,
   qty / items AS per_item
+FROM sales.orders</pre></div></div></li>
+<li class="rf"><p class="rf-msg"><span class="tag chk">conferir</span> AVG(qty): o SQL Server devolve AVG de coluna inteira como inteiro (corta os decimais); Oracle mantém os decimais. Se a coluna for inteira, as médias vão diferir.</p><div class="rf-code"><div><small>SQL Server</small><pre>SELECT AVG(qty) AS avg_qty FROM sales.orders</pre></div><div><small>Oracle, pelo Shiftproof</small><pre>SELECT
+  AVG(qty) AS avg_qty
 FROM sales.orders</pre></div></div></li>
 <li class="rf"><p class="rf-msg"><span class="tag fix">corrigido</span> CAST(price AS NUMERIC): DECIMAL sem precisão é DECIMAL(18, 0) em SQL Server e DECIMAL em Oracle. Escrito como DECIMAL(18, 0) para manter os dígitos.</p><div class="rf-code"><div><small>SQL Server</small><pre>SELECT CAST(price AS DECIMAL) AS price_dec FROM sales.orders</pre></div><div><small>Oracle, pelo Shiftproof</small><pre>SELECT
   CAST(price AS NUMBER(18, 0)) AS price_dec

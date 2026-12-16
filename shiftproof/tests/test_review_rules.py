@@ -45,3 +45,66 @@ def test_oracle_empty_string_concat_and_dual():
     assert "DUAL" not in out.upper() and "oracle_dual" in codes
     _, codes = conv("SELECT a || b FROM t", "oracle", "oracle")
     assert "oracle_concat_null" not in codes
+
+
+# second review (16 Dec 2026)
+
+def test_oracle_outer_join_becomes_left_join():
+    out, codes = conv("SELECT * FROM a, b WHERE a.id = b.id(+)", "oracle", "postgres")
+    assert "LEFT JOIN b ON a.id = b.id" in out and "(+)" not in out and "oracle_outer_join" in codes
+
+
+def test_oracle_instr_occurrence_and_rownum():
+    _, codes = conv("SELECT INSTR(s, 'a', 1, 2) FROM t", "oracle", "postgres")
+    assert "instr_occurrence" in codes
+    _, codes = conv("SELECT INSTR(s, 'a') FROM t", "oracle", "postgres")
+    assert "instr_occurrence" not in codes
+    out, codes = conv("SELECT a FROM t WHERE ROWNUM <= 10", "oracle", "postgres")
+    assert out.endswith("LIMIT 10") and "ROWNUM" not in out and "rownum_limit" in codes
+    _, codes = conv("SELECT a FROM t WHERE ROWNUM <= 5 ORDER BY a", "oracle", "postgres")
+    assert "rownum" in codes
+
+
+def test_negative_substr_counts_from_the_end():
+    out, codes = conv("SELECT SUBSTR(s, -3), SUBSTR(s, -4, 2) FROM t", "oracle", "postgres")
+    assert "RIGHT(s, 3)" in out and "SUBSTRING(RIGHT(s, 4) FROM 1 FOR 2)" in out and "substr_negative" in codes
+    _, codes = conv("SELECT SUBSTR(s, -3) FROM t", "oracle", "snowflake")
+    assert "substr_negative" not in codes
+
+
+def test_tsql_float_and_avg():
+    out, codes = conv("SELECT CAST(x AS FLOAT), CAST(y AS FLOAT(10)) FROM t", "tsql", "postgres")
+    assert "CAST(x AS DOUBLE PRECISION)" in out and "FLOAT(10)" in out and "tsql_float" in codes
+    _, codes = conv("SELECT AVG(qty) FROM t", "tsql", "postgres")
+    assert "tsql_avg_int" in codes
+    _, codes = conv("SELECT AVG(qty) FROM t", "postgres", "tsql")
+    assert "tsql_avg_int" in codes
+    _, codes = conv("SELECT AVG(CAST(qty AS DECIMAL(10, 2))) FROM t", "tsql", "postgres")
+    assert "tsql_avg_int" not in codes
+
+
+def test_date_plus_number_is_days():
+    out, codes = conv("SELECT CAST('2024-01-01' AS DATE) + 1", "postgres", "sqlite")
+    assert "'2024-01-01'" in out and "+ 1" not in out and "date_plus_int" in codes
+    out, codes = conv("SELECT CURRENT_DATE - 7", "postgres", "mysql")
+    assert "INTERVAL" in out and "date_plus_int" in codes
+    _, codes = conv("SELECT CURRENT_DATE + 7", "postgres", "snowflake")
+    assert "date_plus_int" not in codes
+
+
+def test_reverse_direction_text_rules():
+    _, codes = conv("SELECT COALESCE(s, '') FROM t", "postgres", "oracle")
+    assert "oracle_empty_target" in codes
+    _, codes = conv("SELECT a FROM t WHERE s < 'B'", "postgres", "mysql")
+    assert "collation_eq" in codes
+
+
+def test_tsql_weekday_and_hive_syntax():
+    out, codes = conv("SELECT DATEPART(weekday, d) FROM t", "tsql", "postgres")
+    assert "DAYOFWEEK" not in out and "dow" in codes
+    _, codes = conv("SELECT a FROM t LATERAL VIEW explode(arr) x AS e", "spark", "snowflake")
+    assert "lateral_view" in codes
+    _, codes = conv("INSERT OVERWRITE TABLE x PARTITION (dt='2024') SELECT * FROM y", "hive", "snowflake")
+    assert "insert_partition" in codes
+    _, codes = conv("SELECT uniqExact(u) FROM t", "clickhouse", "postgres")
+    assert "passthrough_function" in codes

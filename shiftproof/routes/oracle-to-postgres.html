@@ -4,13 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Oracle to PostgreSQL migration: what changes in your SQL · Shiftproof</title>
-<meta name="description" content="3 differences the Shiftproof engine fixes or flags when SQL moves from Oracle to PostgreSQL, each with the query before and after.">
+<meta name="description" content="4 differences the Shiftproof engine fixes or flags when SQL moves from Oracle to PostgreSQL, each with the query before and after.">
 <link rel="canonical" href="https://telpe.ai/shiftproof/routes/oracle-to-postgres.html">
 <link rel="alternate" hreflang="en" href="https://telpe.ai/shiftproof/routes/oracle-to-postgres.html">
 <link rel="alternate" hreflang="pt-BR" href="https://telpe.ai/shiftproof/routes/pt/oracle-to-postgres.html">
 <meta name="theme-color" content="#ffffff">
-<link rel="stylesheet" href="../assets/sp.css?b=20261211c">
-<link rel="stylesheet" href="../routes/routes.css?b=20261211c">
+<link rel="stylesheet" href="../assets/sp.css?b=20261216a">
+<link rel="stylesheet" href="../routes/routes.css?b=20261216a">
 </head>
 <body>
 <header class="top"><div class="wrap">
@@ -21,7 +21,7 @@
 <main class="wrap rp">
 <p class="kicker">Migration route</p>
 <h1>Oracle <span class="arrow">→</span> PostgreSQL</h1>
-<p class="lead">When SQL moves from Oracle to PostgreSQL, these are the 3 things the Shiftproof 1.0 engine fixes or flags. Each one comes from converting a common query on this route; the SQL below is the engine&#x27;s real output.</p>
+<p class="lead">When SQL moves from Oracle to PostgreSQL, these are the 4 things the Shiftproof 1.0 engine fixes or flags. Each one comes from converting a common query on this route; the SQL below is the engine&#x27;s real output.</p>
 <p class="ctas"><a class="btn primary" href="../app.html?from=oracle&amp;to=postgres">Open this route in the converter</a> <a class="btn ghost" href="../quiz.html">Take the 10-question quiz</a></p>
 <ol class="rfs">
 <li class="rf"><p class="rf-msg"><span class="tag fix">fixed</span> Division: Oracle returns decimals and PostgreSQL truncates integers. One side was cast so the result stays the same.</p><div class="rf-code"><div><small>Oracle</small><pre>SELECT 7 / 2 AS ratio</pre></div><div><small>PostgreSQL, by Shiftproof</small><pre>SELECT
@@ -31,6 +31,10 @@
 FROM crm.customers</pre></div></div></li>
 <li class="rf"><p class="rf-msg"><span class="tag fix">fixed</span> FROM DUAL removed: PostgreSQL selects constants without a table.</p><div class="rf-code"><div><small>Oracle</small><pre>SELECT SYSDATE AS now_ts FROM dual</pre></div><div><small>PostgreSQL, by Shiftproof</small><pre>SELECT
   CURRENT_TIMESTAMP AS now_ts</pre></div></div></li>
+<li class="rf"><p class="rf-msg"><span class="tag fix">fixed</span> ROWNUM filter rewritten as LIMIT: PostgreSQL has no ROWNUM.</p><div class="rf-code"><div><small>Oracle</small><pre>SELECT customer_id FROM crm.customers WHERE ROWNUM &lt;= 10</pre></div><div><small>PostgreSQL, by Shiftproof</small><pre>SELECT
+  customer_id
+FROM crm.customers
+LIMIT 10</pre></div></div></li>
 </ol>
 <section class="prove">
 <h2>Then check that the numbers did not move</h2>

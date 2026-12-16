@@ -21,6 +21,7 @@ import re
 
 import sqlglot
 from sqlglot import exp
+from sqlglot import transforms as sqlglot_transforms
 from sqlglot.dialects.dialect import Dialect
 from sqlglot.errors import ErrorLevel, ParseError, TokenError
 from sqlglot.tokens import Tokenizer, TokenType
@@ -217,6 +218,30 @@ T = {
                      "'' é NULL no Oracle: comparar com '' nunca é verdadeiro e '' gravado vira NULL. Em {dst} é texto vazio, então {expr} pode trazer linhas que o Oracle nunca trazia."),
     "oracle_concat_null": ("fixed", "{expr}: Oracle's || skips NULLs ('a' || NULL = 'a'); in {dst} the whole result would be NULL. Each side is wrapped in COALESCE(..., '').",
                            "{expr}: o || do Oracle ignora NULL ('a' || NULL = 'a'); em {dst} o resultado inteiro viraria NULL. Cada lado ganhou COALESCE(..., '')."),
+    "oracle_outer_join": ("fixed", "{expr}: Oracle's (+) outer join was rewritten as LEFT JOIN. Without it, {dst} would drop the rows that have no match.",
+                          "{expr}: o outer join (+) do Oracle virou LEFT JOIN. Sem isso, {dst} perderia as linhas sem correspondência."),
+    "instr_occurrence": ("warning", "{expr}: Oracle's INSTR with an occurrence or a negative start position has no direct equivalent in {dst}; the conversion finds the first match from the left. Rewrite it by hand (for example with REGEXP_INSTR).",
+                         "{expr}: o INSTR do Oracle com ocorrência ou posição inicial negativa não tem equivalente direto em {dst}; a conversão acha a primeira ocorrência a partir da esquerda. Reescreva à mão (por exemplo com REGEXP_INSTR)."),
+    "substr_negative": ("fixed", "{expr}: a negative start counts from the end in {src}; {dst} would return the whole text or nothing. Rewritten with RIGHT().",
+                        "{expr}: posição inicial negativa conta a partir do fim em {src}; {dst} devolveria o texto inteiro ou nada. Reescrito com RIGHT()."),
+    "substr_negative_expr": ("warning", "{expr}: a negative start counts from the end in {src}, but not in {dst}. If the start can be negative, rewrite it with RIGHT().",
+                             "{expr}: posição inicial negativa conta a partir do fim em {src}, mas não em {dst}. Se a posição puder ser negativa, reescreva com RIGHT()."),
+    "tsql_float": ("fixed", "{expr}: FLOAT is an 8-byte number in SQL Server; in {dst} it would become a 4-byte REAL and lose digits. Written as DOUBLE.",
+                   "{expr}: FLOAT é um número de 8 bytes no SQL Server; em {dst} viraria REAL de 4 bytes e perderia dígitos. Escrito como DOUBLE."),
+    "tsql_avg_int": ("warning", "{expr}: SQL Server returns AVG of an integer column as an integer (the decimals are cut); {other} keeps the decimals. If the column is an integer, the averages will differ.",
+                     "{expr}: o SQL Server devolve AVG de coluna inteira como inteiro (corta os decimais); {other} mantém os decimais. Se a coluna for inteira, as médias vão diferir."),
+    "date_plus_int": ("fixed", "{expr}: date + number adds days in {src}; in {dst} it would give a different value or fail. Rewritten as a date addition in days.",
+                      "{expr}: data + número soma dias em {src}; em {dst} daria outro valor ou erro. Reescrito como soma de dias."),
+    "oracle_empty_target": ("warning", "{expr}: '' is an empty string in {src} but NULL in Oracle. Comparisons with '' are never true there, and '' stored becomes NULL.",
+                            "{expr}: '' é texto vazio em {src} mas NULL no Oracle. Lá, comparar com '' nunca é verdadeiro, e '' gravado vira NULL."),
+    "rownum_limit": ("fixed", "ROWNUM filter rewritten as LIMIT: {dst} has no ROWNUM.",
+                     "Filtro de ROWNUM reescrito como LIMIT: {dst} não tem ROWNUM."),
+    "rownum": ("warning", "{expr}: ROWNUM does not exist in {dst}, and with ORDER BY Oracle numbers the rows before sorting. Rewrite it with ROW_NUMBER() OVER (...) or LIMIT.",
+               "{expr}: ROWNUM não existe em {dst}, e com ORDER BY o Oracle numera as linhas antes de ordenar. Reescreva com ROW_NUMBER() OVER (...) ou LIMIT."),
+    "lateral_view": ("warning", "LATERAL VIEW is Hive and Spark syntax; {dst} does not accept it. Rewrite it with {dst}'s own way to unnest arrays.",
+                     "LATERAL VIEW é sintaxe de Hive e Spark; {dst} não aceita. Reescreva com a forma de {dst} de abrir arrays."),
+    "insert_partition": ("warning", "INSERT ... PARTITION (...) is Hive and Spark syntax; {dst} does not accept it. Write the partition value as a column and replace the partition with DELETE + INSERT or MERGE.",
+                         "INSERT ... PARTITION (...) é sintaxe de Hive e Spark; {dst} não aceita. Grave o valor da partição como coluna e troque a partição com DELETE + INSERT ou MERGE."),
     "oracle_dual": ("fixed", "FROM DUAL removed: {dst} selects constants without a table.",
                     "FROM DUAL removido: {dst} seleciona constantes sem tabela."),
     "dow": ("fixed", "{expr}: day-of-week numbers differ ({src} and {dst} start the week on different days or count from 0 or 1). Rewritten to give {src}'s numbers.",
@@ -734,6 +759,12 @@ _SRC_TEXT = {}
 
 
 ZERO_AS_ONE = {"spark", "databricks", "hive", "oracle"}  # SUBSTR(s, 0, n) starts at 1 there
+# SUBSTR(s, -3) counts from the end there; elsewhere a negative start is before the text
+NEG_SUBSTR = {"oracle", "mysql", "spark", "databricks", "hive", "bigquery", "snowflake", "duckdb", "sqlite", "trino",
+              "presto", "athena", "clickhouse"}
+# DATE + n adds n days there
+DATE_PLUS_DAYS = {"postgres", "redshift", "oracle", "snowflake", "spark", "databricks", "hive", "duckdb", "teradata"}
+SPARK_FAMILY = {"spark", "databricks", "hive"}
 
 
 def _rewrite(tree, c, findings, flags):
@@ -818,7 +849,7 @@ def _rewrite(tree, c, findings, flags):
 
     if (c.src in CI_COLLATION) != (c.dst in CI_COLLATION) and (
             tree.find(exp.Group, exp.Distinct) or any(w.args.get("partition_by") for w in tree.find_all(exp.Window))
-            or any(isinstance(x, exp.Literal) and x.is_string for n in tree.find_all(exp.EQ, exp.NEQ, exp.In) for x in n.iter_expressions())):
+            or any(isinstance(x, exp.Literal) and x.is_string for n in tree.find_all(exp.EQ, exp.NEQ, exp.In, exp.LT, exp.GT, exp.LTE, exp.GTE) for x in n.iter_expressions())):
         flags.add("collation_eq")
 
     # 2c. ROUND of a computed value: DuckDB and SQLite round the binary double, the others the decimal
@@ -858,7 +889,8 @@ def _rewrite(tree, c, findings, flags):
     # already translates with the right offset.
     dow = {"postgres": ("duckdb", "DAYOFWEEK"), "redshift": ("duckdb", "DAYOFWEEK"), "duckdb": ("duckdb", "DAYOFWEEK"),
            "trino": ("trino", "DAY_OF_WEEK"), "presto": ("trino", "DAY_OF_WEEK"), "athena": ("trino", "DAY_OF_WEEK"),
-           "spark": ("spark", "DAYOFWEEK"), "databricks": ("spark", "DAYOFWEEK"), "hive": ("spark", "DAYOFWEEK")}
+           "spark": ("spark", "DAYOFWEEK"), "databricks": ("spark", "DAYOFWEEK"), "hive": ("spark", "DAYOFWEEK"),
+           "tsql": ("spark", "DAYOFWEEK")}  # SQL Server with the default DATEFIRST 7: Sunday = 1
     if c.src in dow and fam(c.src) != fam(c.dst) and c.src != c.dst:
         for ex in list(tree.find_all(exp.Extract)):
             unit = ex.this.name.upper() if isinstance(ex.this, (exp.Var, exp.Identifier, exp.Column)) else ""
@@ -930,6 +962,81 @@ def _rewrite(tree, c, findings, flags):
                 if isinstance(tbl, exp.Table) and tbl.name.lower() == "dual" and not tbl.args.get("db") and not sel.args.get("joins"):
                     findings.append(c.f("oracle_dual"))
                     sel.set("from_" if "from_" in sel.args else "from", None)
+
+    # 2h. second review (Dec 2026): more results that changed without a word, or output the target rejects
+    if c.src == "oracle" and c.dst != "oracle":
+        if any(col.args.get("join_mark") for col in tree.find_all(exp.Column)):
+            for sel in list(tree.find_all(exp.Select)):
+                if any(col.args.get("join_mark") for col in sel.find_all(exp.Column)):
+                    where = sel.args.get("where")
+                    findings.append(c.f("oracle_outer_join", expr=_short(where.this if where else sel, c.src)))
+            sqlglot_transforms.eliminate_join_marks(tree)
+        for sp in list(tree.find_all(exp.StrPosition)):
+            occ, pos = sp.args.get("occurrence"), sp.args.get("position")
+            neg = isinstance(pos, exp.Neg) or (isinstance(pos, exp.Literal) and pos.this.startswith("-"))
+            if (occ is not None and not (isinstance(occ, exp.Literal) and occ.this == "1")) or neg:
+                findings.append(c.f("instr_occurrence", expr=_short(sp, c.src)))
+        for col in list(tree.find_all(exp.Column)):
+            if col.name.upper() != "ROWNUM" or col.table or col.find_ancestor(exp.Select) is None:
+                continue
+            sel = col.find_ancestor(exp.Select)
+            cmp = col.parent
+            where = sel.args.get("where")
+            simple = (isinstance(cmp, (exp.LTE, exp.LT)) and cmp.this is col and isinstance(cmp.expression, exp.Literal)
+                      and where is not None and where.this is cmp and not sel.args.get("order") and not sel.args.get("limit"))
+            if simple:
+                n = int(cmp.expression.this) - (1 if isinstance(cmp, exp.LT) else 0)
+                findings.append(c.f("rownum_limit"))
+                sel.set("where", None)
+                sel.set("limit", exp.Limit(expression=exp.Literal.number(n)))
+            else:
+                findings.append(c.f("rownum", expr=_short(col if cmp is None or isinstance(cmp, exp.Select) else cmp, c.src)))
+                break
+    if c.src in NEG_SUBSTR and c.dst not in NEG_SUBSTR:
+        for sub in list(tree.find_all(exp.Substring)):
+            st = sub.args.get("start")
+            if isinstance(st, exp.Neg) and isinstance(st.this, exp.Literal) and not st.this.is_string:
+                findings.append(c.f("substr_negative", expr=_short(sub, c.src)))
+                right = exp.Right(this=sub.this.copy(), expression=st.this.copy())
+                ln = sub.args.get("length")
+                sub.replace(exp.Substring(this=right, start=exp.Literal.number(1), length=ln.copy()) if ln is not None else right)
+            elif isinstance(st, exp.Neg):
+                findings.append(c.f("substr_negative_expr", expr=_short(sub, c.src)))
+    if c.src == "tsql" and c.dst != "tsql":
+        for dt in list(tree.find_all(exp.DataType)):
+            if dt.this == exp.DataType.Type.FLOAT:
+                p = dt.expressions[0].this.this if dt.expressions and isinstance(dt.expressions[0].this, exp.Literal) else "53"
+                if int(p) > 24:
+                    findings.append(c.f("tsql_float", expr=_short(dt.parent if dt.parent is not None else dt, c.src)))
+                    dt.replace(exp.DataType.build("DOUBLE"))
+    if (c.src == "tsql") != (c.dst == "tsql"):
+        for av in tree.find_all(exp.Avg):
+            arg = av.this
+            if isinstance(arg, exp.Cast) or (arg is not None and arg.find(exp.Div, exp.Mul, exp.Cast)) or (
+                    isinstance(arg, exp.Literal) and "." in arg.this):
+                continue
+            findings.append(c.f("tsql_avg_int", expr=_short(av, c.src), other=c.dname if c.src == "tsql" else c.sname))
+            break
+    if c.src in DATE_PLUS_DAYS and c.dst not in DATE_PLUS_DAYS:
+        def _is_date(x):
+            return isinstance(x, exp.CurrentDate) or (isinstance(x, exp.Cast) and x.to.is_type(exp.DataType.Type.DATE))
+        for op in list(tree.find_all(exp.Add, exp.Sub)):
+            a, b = op.this, op.expression
+            if _is_date(a) and isinstance(b, exp.Literal) and not b.is_string:
+                n = b.copy() if isinstance(op, exp.Add) else exp.Literal.number(-int(b.this))
+                findings.append(c.f("date_plus_int", expr=_short(op, c.src)))
+                op.replace(exp.DateAdd(this=a.copy(), expression=n, unit=exp.Var(this="DAY")))
+    if c.dst == "oracle" and c.src != "oracle":
+        for lit in tree.find_all(exp.Literal):
+            if lit.is_string and lit.this == "":
+                findings.append(c.f("oracle_empty_target", expr=_short(lit.parent if lit.parent is not None else lit, c.src)))
+                break
+    if c.src in SPARK_FAMILY and c.dst not in SPARK_FAMILY:
+        if any(l.args.get("view") for l in tree.find_all(exp.Lateral)):
+            findings.append(c.f("lateral_view"))
+        ins = tree if isinstance(tree, exp.Insert) else tree.find(exp.Insert)
+        if ins is not None and (ins.find(exp.Partition) is not None):
+            findings.append(c.f("insert_partition"))
 
     # 3. ordered array aggregation on Spark-family targets (collect_list has no order)
     if fam(c.dst) == "spark":
@@ -1035,7 +1142,7 @@ def _generate(node, c, pretty=True):
 
 
 def _anonymous_names(tree):
-    return list(dict.fromkeys(fn.name.lower() for fn in tree.find_all(exp.Anonymous)))
+    return list(dict.fromkeys(fn.name.lower() for fn in tree.find_all(exp.Anonymous, exp.AnonymousAggFunc)))
 
 
 # ---------------------------------------------------------------- one statement
@@ -1757,17 +1864,18 @@ THEMES = [
      "Totals, averages and rounding can come out different after the move.",
      "Totais, médias e arredondamentos podem sair diferentes depois da troca.",
      {"int_div", "int_div_literal", "div_to_typed", "decimal_default", "decimal_unbounded", "mysql_div_scale", "sum_div",
-      "round_float", "db2_decimal"}),
+      "round_float", "db2_decimal", "tsql_float", "tsql_avg_int"}),
     ("text", "Text matching, ordering and grouping", "Comparação, ordem e agrupamento de texto",
      "Filters, groupings and sort orders on text can return different rows.",
      "Filtros, agrupamentos e ordenações em texto podem devolver linhas diferentes.",
      {"like_case", "like_case_warn", "collation_eq", "regexp_group", "db2_char", "nulls_order", "array_agg_order",
-      "array_agg_order_multi", "substr_zero", "tsql_len", "tsql_plus_concat", "oracle_empty", "oracle_concat_null"}),
+      "array_agg_order_multi", "substr_zero", "tsql_len", "tsql_plus_concat", "oracle_empty", "oracle_concat_null", "substr_negative",
+      "substr_negative_expr", "instr_occurrence", "oracle_empty_target"}),
     ("types", "Dates, JSON and data types", "Datas, JSON e tipos de dado",
      "Dates, JSON and conversions behave differently: some queries can fail or return empty values.",
      "Datas, JSON e conversões se comportam diferente: algumas consultas podem falhar ou devolver vazio.",
      {"cast_json", "cast_strict_to_lenient", "cast_lenient_to_strict", "json_extract", "json_scalar", "map_subscript",
-      "array_index", "datetime_pattern", "timezone", "datediff_version", "db2_days", "db2_duration", "td_date_int", "db2_cast_fn", "dow", "tsql_datediff", "tsql_datediff_day"}),
+      "array_index", "datetime_pattern", "timezone", "datediff_version", "db2_days", "db2_duration", "td_date_int", "db2_cast_fn", "dow", "tsql_datediff", "tsql_datediff_day", "date_plus_int"}),
     ("functions", "Functions without a direct equivalent", "Funções sem equivalente direto",
      "Some functions were rewritten or do not exist on the new engine; an engineer confirms each one.",
      "Algumas funções foram reescritas ou não existem no banco novo; um engenheiro confere cada uma.",
@@ -1775,7 +1883,8 @@ THEMES = [
     ("structure", "Objects and dependencies", "Objetos e dependências",
      "Names, duplicates and dependencies between objects that need a decision.",
      "Nomes, duplicados e dependências entre objetos que pedem uma decisão.",
-     {"ctas", "dup_view", "catalog_prefix", "cycle", "not_portable", "db2_dummy", "db2_isolation", "oracle_dual"}),
+     {"ctas", "dup_view", "catalog_prefix", "cycle", "not_portable", "db2_dummy", "db2_isolation", "oracle_dual", "oracle_outer_join", "rownum_limit", "rownum",
+      "lateral_view", "insert_partition"}),
     ("procedural", "Procedures, scripts and programs", "Procedures, scripts e programas",
      "Procedural logic is rewritten by hand: it is where most of the effort goes.",
      "A lógica procedural é reescrita à mão: é onde vai a maior parte do esforço.",

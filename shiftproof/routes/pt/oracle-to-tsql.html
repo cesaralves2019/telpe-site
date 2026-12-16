@@ -4,13 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Migração de Oracle para SQL Server: o que muda no seu SQL · Shiftproof</title>
-<meta name="description" content="7 diferenças que o motor do Shiftproof corrige ou aponta quando o SQL vai do Oracle para o SQL Server, cada uma com a query antes e depois.">
+<meta name="description" content="9 diferenças que o motor do Shiftproof corrige ou aponta quando o SQL vai do Oracle para o SQL Server, cada uma com a query antes e depois.">
 <link rel="canonical" href="https://telpe.ai/shiftproof/routes/pt/oracle-to-tsql.html">
 <link rel="alternate" hreflang="en" href="https://telpe.ai/shiftproof/routes/oracle-to-tsql.html">
 <link rel="alternate" hreflang="pt-BR" href="https://telpe.ai/shiftproof/routes/pt/oracle-to-tsql.html">
 <meta name="theme-color" content="#ffffff">
-<link rel="stylesheet" href="../../assets/sp.css?b=20261211c">
-<link rel="stylesheet" href="../../routes/routes.css?b=20261211c">
+<link rel="stylesheet" href="../../assets/sp.css?b=20261216a">
+<link rel="stylesheet" href="../../routes/routes.css?b=20261216a">
 </head>
 <body>
 <header class="top"><div class="wrap">
@@ -21,7 +21,7 @@
 <main class="wrap rp">
 <p class="kicker">Rota de migração</p>
 <h1>Oracle <span class="arrow">→</span> SQL Server</h1>
-<p class="lead">Quando o SQL vai do Oracle para o SQL Server, estas são as 7 coisas que o motor do Shiftproof 1.0 corrige ou aponta. Cada uma vem da conversão de uma query comum nesta rota; o SQL abaixo é a saída real do motor.</p>
+<p class="lead">Quando o SQL vai do Oracle para o SQL Server, estas são as 9 coisas que o motor do Shiftproof 1.0 corrige ou aponta. Cada uma vem da conversão de uma query comum nesta rota; o SQL abaixo é a saída real do motor.</p>
 <p class="ctas"><a class="btn primary" href="../../app.html?from=oracle&amp;to=tsql&amp;lang=pt">Abrir esta rota no conversor</a> <a class="btn ghost" href="../../quiz.html?lang=pt">Fazer o quiz de 10 perguntas</a></p>
 <ol class="rfs">
 <li class="rf"><p class="rf-msg"><span class="tag chk">conferir</span> Comparação de texto: a collation padrão de SQL Server ignora maiúsculas (&#x27;Active&#x27; = &#x27;active&#x27;), Oracle não. Igualdade, IN, GROUP BY, DISTINCT e PARTITION BY em texto podem dar linhas diferentes.</p><div class="rf-code"><div><small>Oracle</small><pre>SELECT customer_id, SUM(qty) / COUNT(*) AS avg_qty FROM sales.orders GROUP BY customer_id</pre></div><div><small>SQL Server, pelo Shiftproof</small><pre>SELECT
@@ -38,6 +38,9 @@ FROM sales.orders</pre></div></div></li>
 FROM crm.customers
 WHERE
   name LIKE &#x27;Ana%&#x27;</pre></div></div></li>
+<li class="rf"><p class="rf-msg"><span class="tag chk">conferir</span> AVG(qty): o SQL Server devolve AVG de coluna inteira como inteiro (corta os decimais); Oracle mantém os decimais. Se a coluna for inteira, as médias vão diferir.</p><div class="rf-code"><div><small>Oracle</small><pre>SELECT AVG(qty) AS avg_qty FROM sales.orders</pre></div><div><small>SQL Server, pelo Shiftproof</small><pre>SELECT
+  AVG(qty) AS avg_qty
+FROM sales.orders</pre></div></div></li>
 <li class="rf"><p class="rf-msg"><span class="tag chk">conferir</span> O conversor não conseguiu traduzir tudo para SQL Server: Argument &#x27;format&#x27; is not supported for expression &#x27;ToChar&#x27; when targeting TSQL.. Confira esse trecho à mão.</p><div class="rf-code"><div><small>Oracle</small><pre>SELECT TO_CHAR(created_at, &#x27;YYYY-MM-DD&#x27;) AS d FROM crm.customers</pre></div><div><small>SQL Server, pelo Shiftproof</small><pre>SELECT
   CAST(created_at AS VARCHAR(MAX)) AS d
 FROM crm.customers</pre></div></div></li>
@@ -48,6 +51,10 @@ FROM crm.customers</pre></div></div></li>
 FROM crm.customers</pre></div></div></li>
 <li class="rf"><p class="rf-msg"><span class="tag fix">corrigido</span> FROM DUAL removido: SQL Server seleciona constantes sem tabela.</p><div class="rf-code"><div><small>Oracle</small><pre>SELECT SYSDATE AS now_ts FROM dual</pre></div><div><small>SQL Server, pelo Shiftproof</small><pre>SELECT
   GETDATE() AS now_ts</pre></div></div></li>
+<li class="rf"><p class="rf-msg"><span class="tag fix">corrigido</span> Filtro de ROWNUM reescrito como LIMIT: SQL Server não tem ROWNUM.</p><div class="rf-code"><div><small>Oracle</small><pre>SELECT customer_id FROM crm.customers WHERE ROWNUM &lt;= 10</pre></div><div><small>SQL Server, pelo Shiftproof</small><pre>SELECT
+TOP 10
+  customer_id
+FROM crm.customers</pre></div></div></li>
 </ol>
 <section class="prove">
 <h2>Depois, confira que os números não mudaram</h2>
