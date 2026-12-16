@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PostgreSQL to Amazon Redshift migration: what changes in your SQL · Shiftproof</title>
+<meta name="description" content="3 differences the Shiftproof engine fixes or flags when SQL moves from PostgreSQL to Amazon Redshift, each with the query before and after.">
+<link rel="canonical" href="https://telpe.ai/shiftproof/routes/postgres-to-redshift.html">
+<link rel="alternate" hreflang="en" href="https://telpe.ai/shiftproof/routes/postgres-to-redshift.html">
+<link rel="alternate" hreflang="pt-BR" href="https://telpe.ai/shiftproof/routes/pt/postgres-to-redshift.html">
+<meta name="theme-color" content="#ffffff">
+<link rel="stylesheet" href="../assets/sp.css?b=20261210q">
+<link rel="stylesheet" href="../routes/routes.css?b=20261210q">
+</head>
+<body>
+<header class="top"><div class="wrap">
+<a class="brand" href="../"><span class="mark" aria-hidden="true"><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b></span>Shiftproof <small>by Telpe AI</small></a>
+<nav><a class="hide-sm" href="./">All migration routes</a><a class="hide-sm" href="pt/postgres-to-redshift.html" hreflang="pt-BR">PT</a>
+<a class="btn primary small" href="../app.html?from=postgres&amp;to=redshift">Open the converter</a></nav>
+</div></header>
+<main class="wrap rp">
+<p class="kicker">Migration route</p>
+<h1>PostgreSQL <span class="arrow">→</span> Amazon Redshift</h1>
+<p class="lead">When SQL moves from PostgreSQL to Amazon Redshift, these are the 3 things the Shiftproof 1.0 engine fixes or flags. Each one comes from converting a common query on this route; the SQL below is the engine&#x27;s real output.</p>
+<p class="ctas"><a class="btn primary" href="../app.html?from=postgres&amp;to=redshift">Open this route in the converter</a> <a class="btn ghost" href="../quiz.html">Take the 10-question quiz</a></p>
+<ol class="rfs">
+<li class="rf"><p class="rf-msg"><span class="tag chk">check</span> CAST(price AS DECIMAL): DECIMAL with no precision has no digit limit in PostgreSQL, but means DECIMAL(18, 0) in Amazon Redshift (it would round to 0 decimals). Written as DECIMAL(38, 10): adjust if your values need more.</p><div class="rf-code"><div><small>PostgreSQL</small><pre>SELECT CAST(price AS DECIMAL) AS price_dec FROM sales.orders</pre></div><div><small>Amazon Redshift, by Shiftproof</small><pre>SELECT
+  CAST(price AS DECIMAL(38, 10)) AS price_dec
+FROM sales.orders</pre></div></div></li>
+<li class="rf"><p class="rf-msg"><span class="tag chk">check</span> Division SUM(qty) / COUNT(*): in PostgreSQL, SUM of a BIGINT column is NUMERIC (keeps decimals when divided); in Amazon Redshift it stays an integer and the division truncates. CAST one side to DECIMAL if you want decimals.</p><div class="rf-code"><div><small>PostgreSQL</small><pre>SELECT customer_id, SUM(qty) / COUNT(*) AS avg_qty FROM sales.orders GROUP BY customer_id</pre></div><div><small>Amazon Redshift, by Shiftproof</small><pre>SELECT
+  customer_id,
+  SUM(qty) / COUNT(*) AS avg_qty
+FROM sales.orders
+GROUP BY
+  customer_id</pre></div></div></li>
+<li class="rf"><p class="rf-msg"><span class="tag fix">fixed</span> Array subscript: arrays start at 1 in PostgreSQL and at 0 in Amazon Redshift. Indexes were shifted.</p><div class="rf-code"><div><small>PostgreSQL</small><pre>SELECT (ARRAY[10, 20, 30])[1] AS first_item</pre></div><div><small>Amazon Redshift, by Shiftproof</small><pre>SELECT
+  (
+    ARRAY(10, 20, 30)
+  )[0] AS first_item</pre></div></div></li>
+</ol>
+<section class="prove">
+<h2>Then prove the numbers did not move</h2>
+<p>Shiftproof writes one fingerprint query per object for both engines: row count, non-NULL and distinct counts per column, plus the sum, minimum and maximum of numeric columns. Run them yourself, or let the command line run both sides from your machine:</p>
+<pre>python cli.py verify --from postgres --to redshift views/ \
+  --source-url "..." --target-url "..."</pre>
+<p>Every change to the engine is tested in CI against live PostgreSQL, MySQL, Trino, Spark, DuckDB and SQLite. Amazon Redshift has not yet been run live in our tests, so the parity check is the step that tells you the conversion is right.</p>
+<p>The converter runs in your browser and the command line runs on your machine: your SQL and data never reach us.</p>
+</section>
+<nav class="more"><h2>Other routes from PostgreSQL</h2><div><a href="postgres-to-spark.html">Spark SQL</a><a href="postgres-to-databricks.html">Databricks</a><a href="postgres-to-hive.html">Hive</a><a href="postgres-to-bigquery.html">BigQuery</a><a href="postgres-to-snowflake.html">Snowflake</a><a href="postgres-to-mysql.html">MySQL</a><a href="postgres-to-tsql.html">SQL Server</a><a href="postgres-to-oracle.html">Oracle</a><a href="postgres-to-duckdb.html">DuckDB</a><a href="postgres-to-clickhouse.html">ClickHouse</a><a href="postgres-to-sqlite.html">SQLite</a><a href="postgres-to-teradata.html">Teradata</a></div></nav>
+</main>
+<footer class="foot"><div class="wrap">Shiftproof is made by Telpe AI. Not affiliated with any of the database vendors named here.</div></footer>
+</body>
+</html>

@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Which engine says 7 / 2 = 3? · A SQL quiz by Shiftproof</title>
+<meta name="description" content="Ten questions about SQL that runs on two engines and returns different answers: integer division, NULL order, array indexes, regex groups, LIKE, AVG and more.">
+<meta property="og:title" content="Which engine says 7 / 2 = 3?">
+<meta property="og:description" content="Ten SQL questions that look easy until you migrate. How many do you get right?">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://telpe.ai/shiftproof/quiz.html">
+<link rel="canonical" href="https://telpe.ai/shiftproof/quiz.html">
+<meta name="theme-color" content="#ffffff">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23121212'/%3E%3Cg fill='%23fff'%3E%3Ccircle cx='9' cy='9' r='2.6'/%3E%3Ccircle cx='16' cy='9' r='2.6'/%3E%3Ccircle cx='23' cy='9' r='2.6'/%3E%3Ccircle cx='9' cy='16' r='2.6'/%3E%3Ccircle cx='23' cy='16' r='2.6'/%3E%3Ccircle cx='9' cy='23' r='2.6'/%3E%3Ccircle cx='16' cy='23' r='2.6'/%3E%3Ccircle cx='23' cy='23' r='2.6'/%3E%3C/g%3E%3Ccircle cx='16' cy='16' r='2.6' fill='%23ff3d1f'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="assets/sp.css?b=20261210q">
+<link rel="stylesheet" href="routes/routes.css?b=20261210q">
+<style>
+.qz { max-width: 820px; }
+.qz-bar { height: 4px; background: var(--rule); border-radius: 2px; margin: 0 0 36px; overflow: hidden; }
+.qz-bar i { display: block; height: 100%; background: var(--signal); width: 0; transition: width .4s; }
+.qz-n { font: 500 14px var(--mono); color: var(--ink-3); margin: 0 0 10px; }
+.qz-q { font-size: clamp(24px, 3.2vw, 34px); font-weight: 700; letter-spacing: -0.03em; line-height: 1.15; margin: 0 0 18px; }
+.qz-code { background: var(--plate-2); border-radius: 10px; padding: 16px 18px; font: 15px/1.55 var(--mono); margin: 0 0 24px; white-space: pre-wrap; }
+.qz-opts { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.qz-opts button { text-align: left; font: 500 17px var(--sans); padding: 16px 18px; border-radius: 12px; border: 1.5px solid var(--rule-2); background: #fff; color: var(--ink); cursor: pointer; min-height: 58px; }
+.qz-opts button:hover:not([disabled]) { border-color: var(--ink); }
+.qz-opts button.right { border-color: var(--ok); background: var(--ok-bg); }
+.qz-opts button.wrong { border-color: var(--signal); background: var(--signal-bg); }
+.qz-opts button[disabled] { cursor: default; }
+.qz-why { margin: 22px 0 0; padding: 18px 20px; border-left: 3px solid var(--ink); background: var(--plate-2); border-radius: 0 10px 10px 0; font-size: 16px; color: var(--ink-2); }
+.qz-why b { color: var(--ink); }
+.qz-nav { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; margin-top: 22px; }
+.qz-score { font-size: clamp(80px, 16vw, 168px); font-weight: 700; letter-spacing: -0.06em; line-height: 0.9; margin: 10px 0 16px; }
+.qz-score span { color: var(--signal); }
+.qz-hidden { display: none; }
+@media (max-width: 620px) { .qz-opts { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+<a class="brand" href="./"><span class="mark" aria-hidden="true"><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b></span>Shiftproof <small>by Telpe AI</small></a>
+<nav>
+<a class="hide-sm" href="routes/" id="nav-routes">Migration routes</a>
+<span class="lang" role="group" aria-label="Language"><button data-lang="en" aria-pressed="true">EN</button><button data-lang="pt" aria-pressed="false">PT</button></span>
+<a class="btn primary small" href="app.html" data-i18n="nav.app">Open the converter</a>
+</nav>
+</div></header>
+
+<main class="wrap rp qz" aria-live="polite">
+<section id="intro">
+<p class="kicker" id="t-kicker">A 10-question SQL quiz</p>
+<h1 id="t-title">Which engine says 7&nbsp;/&nbsp;2&nbsp;=&nbsp;3?</h1>
+<p class="lead" id="t-lead">Every query below runs on both engines without an error. They just don’t return the same answer. These are the differences that slip through a migration.</p>
+<p class="ctas"><button class="btn primary" id="start">Start</button></p>
+</section>
+
+<section id="play" class="qz-hidden">
+<div class="qz-bar"><i id="bar"></i></div>
+<p class="qz-n" id="num"></p>
+<h2 class="qz-q" id="q"></h2>
+<pre class="qz-code" id="code"></pre>
+<div class="qz-opts" id="opts"></div>
+<div id="why" class="qz-why qz-hidden"></div>
+<div class="qz-nav"><button class="btn primary qz-hidden" id="next"></button><a id="more" class="qz-hidden" href="#"></a></div>
+</section>
+
+<section id="done" class="qz-hidden">
+<p class="kicker" id="t-done">Your score</p>
+<p class="qz-score" id="score"></p>
+<p class="lead" id="verdict"></p>
+<p class="lead" id="t-pitch"></p>
+<p class="ctas">
+<a class="btn primary" href="app.html" id="t-cta">Convert your SQL, free</a>
+<a class="btn ghost" id="share" target="_blank" rel="noopener" href="#">Share on LinkedIn</a>
+<button class="btn ghost" id="again">Try again</button>
+</p>
+</section>
+</main>
+<footer class="foot"><div class="wrap"><span data-i18n="foot.made">Shiftproof is made by Telpe AI.</span> <span data-i18n="foot.tm"></span> · <a href="privacy.html" data-i18n="foot.privacy">Privacy</a></div></footer>
+
+<script src="assets/i18n.js?b=20261210q"></script>
+<script>
+// Every answer below was checked against the engines' documentation, and the PostgreSQL, DuckDB and SQLite ones
+// were run on real engines. Keep it that way: no question goes in that has not been checked.
+(function () {
+  const Q = [
+    { code: "SELECT 7 / 2;", ok: 1, route: "routes/athena-to-spark.html",
+      en: { q: "This returns 3 in which engine?", o: ["Spark SQL", "Trino", "MySQL", "DuckDB"],
+        w: "Trino (and Athena, Presto, PostgreSQL, SQL Server, SQLite) divides two integers as integers and drops the remainder. Spark, MySQL, DuckDB and BigQuery return 3.5. A report that averages with SUM / COUNT changes silently." },
+      pt: { q: "Isto devolve 3 em qual banco?", o: ["Spark SQL", "Trino", "MySQL", "DuckDB"],
+        w: "O Trino (e Athena, Presto, PostgreSQL, SQL Server, SQLite) divide dois inteiros como inteiros e descarta o resto. Spark, MySQL, DuckDB e BigQuery devolvem 3,5. Um relatório que tira média com SUM / COUNT muda sem avisar." } },
+    { code: "SELECT customer_id\nFROM orders\nORDER BY shipped_at;   -- some shipped_at are NULL", ok: 2, route: "routes/trino-to-spark.html",
+      en: { q: "Which engine puts the NULLs first?", o: ["Trino", "PostgreSQL", "Spark SQL", "Snowflake"],
+        w: "Spark treats NULL as the smallest value, so an ascending sort starts with them (MySQL and SQL Server do the same). Trino, PostgreSQL, Oracle and Snowflake put them last. Any “top 10” built on this sort changes." },
+      pt: { q: "Qual banco coloca os NULLs primeiro?", o: ["Trino", "PostgreSQL", "Spark SQL", "Snowflake"],
+        w: "O Spark trata NULL como o menor valor, então a ordem crescente começa por eles (MySQL e SQL Server também). Trino, PostgreSQL, Oracle e Snowflake os colocam no fim. Qualquer “top 10” feito com essa ordem muda." } },
+    { code: "-- my_array holds 10, 20, 30\nSELECT my_array[1];", ok: 2, route: "routes/athena-to-databricks.html",
+      en: { q: "Which engine returns 20?", o: ["Trino", "PostgreSQL", "Spark SQL", "DuckDB"],
+        w: "Spark counts array positions from 0, so [1] is the second element. Trino, Athena, PostgreSQL and DuckDB count from 1 and return 10." },
+      pt: { q: "Qual banco devolve 20?", o: ["Trino", "PostgreSQL", "Spark SQL", "DuckDB"],
+        w: "O Spark conta as posições do array a partir de 0, então [1] é o segundo elemento. Trino, Athena, PostgreSQL e DuckDB contam a partir de 1 e devolvem 10." } },
+    { code: "SELECT regexp_extract('ab12', '([a-z]+)([0-9]+)');", ok: 1, route: "routes/athena-to-spark.html",
+      en: { q: "What does Spark SQL return?", o: ["'ab12'", "'ab'", "'12'", "An error"],
+        w: "Without a third argument Spark returns group 1, here 'ab'. Athena and Trino return the whole match, 'ab12'. Same function name, different answer." },
+      pt: { q: "O que o Spark SQL devolve?", o: ["'ab12'", "'ab'", "'12'", "Um erro"],
+        w: "Sem o terceiro argumento o Spark devolve o grupo 1, aqui 'ab'. Athena e Trino devolvem o trecho inteiro, 'ab12'. Mesmo nome de função, resposta diferente." } },
+    { code: "SELECT COUNT(*) FROM customers\nWHERE middle_name IS NULL;   -- some are ''", ok: 1, route: "app.html?from=oracle&to=postgres",
+      en: { q: "In which engine is an empty string '' also NULL?", o: ["PostgreSQL", "Oracle", "Snowflake", "SQL Server"],
+        w: "Oracle stores '' as NULL, so this count includes the empty names. In PostgreSQL, Snowflake and SQL Server '' is a real value, and the count goes down after the migration." },
+      pt: { q: "Em qual banco a string vazia '' também é NULL?", o: ["PostgreSQL", "Oracle", "Snowflake", "SQL Server"],
+        w: "O Oracle guarda '' como NULL, então esta contagem inclui os nomes vazios. No PostgreSQL, no Snowflake e no SQL Server '' é um valor de verdade, e a contagem cai depois da migração." } },
+    { code: "SELECT 'Shift' LIKE 'shift';", ok: 1, route: "routes/mysql-to-postgres.html",
+      en: { q: "With default settings, which engine says true?", o: ["PostgreSQL", "MySQL", "Trino", "Snowflake"],
+        w: "MySQL’s default collation ignores case, and so does SQL Server’s. PostgreSQL, Trino and Snowflake compare case by case. A filter on names quietly returns fewer rows after the move." },
+      pt: { q: "Com a configuração padrão, qual banco diz verdadeiro?", o: ["PostgreSQL", "MySQL", "Trino", "Snowflake"],
+        w: "A collation padrão do MySQL ignora maiúsculas, assim como a do SQL Server. PostgreSQL, Trino e Snowflake diferenciam. Um filtro por nome volta menos linhas depois da troca, sem avisar." } },
+    { code: "-- qty is an INTEGER column with the values 2 and 3\nSELECT AVG(qty) FROM orders;", ok: 1, route: "routes/tsql-to-postgres.html",
+      en: { q: "Which engine returns 2?", o: ["PostgreSQL", "SQL Server", "Snowflake", "BigQuery"],
+        w: "SQL Server keeps the type of the column, so the average of integers is an integer: 2. PostgreSQL, Snowflake and BigQuery return 2.5." },
+      pt: { q: "Qual banco devolve 2?", o: ["PostgreSQL", "SQL Server", "Snowflake", "BigQuery"],
+        w: "O SQL Server mantém o tipo da coluna, então a média de inteiros é um inteiro: 2. PostgreSQL, Snowflake e BigQuery devolvem 2,5." } },
+    { code: "SELECT CASE WHEN 'abc' = 'abc   ' THEN 'same' ELSE 'different' END;", ok: 1, route: "routes/tsql-to-databricks.html",
+      en: { q: "Which engine says 'same'?", o: ["PostgreSQL", "SQL Server", "Trino", "Spark SQL"],
+        w: "SQL Server ignores trailing spaces when it compares strings. PostgreSQL, Trino and Spark do not, so joins on padded codes stop matching after the migration." },
+      pt: { q: "Qual banco diz 'same'?", o: ["PostgreSQL", "SQL Server", "Trino", "Spark SQL"],
+        w: "O SQL Server ignora espaços no fim ao comparar textos. PostgreSQL, Trino e Spark não ignoram, então joins por códigos com espaços param de casar depois da migração." } },
+    { code: "SELECT CONCAT(first_name, middle_name)   -- middle_name is NULL\nFROM customers;", ok: 2, route: "routes/mysql-to-postgres.html",
+      en: { q: "Which engine returns NULL?", o: ["PostgreSQL", "SQL Server", "MySQL", "DuckDB"],
+        w: "In MySQL one NULL argument makes CONCAT return NULL (Trino and Snowflake too). PostgreSQL, SQL Server and DuckDB skip the NULL and return the first name." },
+      pt: { q: "Qual banco devolve NULL?", o: ["PostgreSQL", "SQL Server", "MySQL", "DuckDB"],
+        w: "No MySQL um argumento NULL faz o CONCAT devolver NULL (Trino e Snowflake também). PostgreSQL, SQL Server e DuckDB pulam o NULL e devolvem o primeiro nome." } },
+    { code: "SELECT 1 / 0;", ok: 2, route: "routes/mysql-to-snowflake.html",
+      en: { q: "Which engine returns NULL instead of an error?", o: ["PostgreSQL", "Trino", "MySQL", "SQL Server"],
+        w: "MySQL returns NULL with a warning (SQLite too). PostgreSQL, Trino and SQL Server stop the query with a division-by-zero error. A job that ran for years can start failing on the new engine." },
+      pt: { q: "Qual banco devolve NULL em vez de um erro?", o: ["PostgreSQL", "Trino", "MySQL", "SQL Server"],
+        w: "O MySQL devolve NULL com um aviso (o SQLite também). PostgreSQL, Trino e SQL Server param a query com erro de divisão por zero. Um job que rodou por anos pode começar a falhar no banco novo." } },
+  ];
+  const UI = {
+    en: { kicker: "A 10-question SQL quiz", title: "Which engine says 7\u00a0/\u00a02\u00a0=\u00a03?", start: "Start",
+      lead: "Every query below runs on both engines without an error. They just don’t return the same answer. These are the differences that slip through a migration.",
+      n: "Question {i} of 10", next: "Next question", last: "See my score", right: "Right.", wrong: "Not quite.", more: "See every difference on this route →",
+      done: "Your score", v: ["You would have shipped a few silent bugs. Everyone does: these differences don’t throw errors.", "Better than most. A few of these would still have reached a dashboard.", "Impressive. You know your engines; Shiftproof checks the hundreds of queries you don’t have time to read."],
+      pitch: "Shiftproof converts SQL between 17 engines, marks every line whose answer could change, and proves both sides return the same numbers. It runs in your browser: your SQL never leaves your machine.",
+      cta: "Convert your SQL, free", share: "Share on LinkedIn", again: "Try again", routes: "Migration routes",
+      shareText: "I got {s}/10 on “Which engine says 7 / 2 = 3?”" },
+    pt: { kicker: "Um quiz de SQL em 10 perguntas", title: "Qual banco diz que 7\u00a0/\u00a02\u00a0=\u00a03?", start: "Começar",
+      lead: "Cada query abaixo roda nos dois bancos sem erro. Só não devolve a mesma resposta. São as diferenças que escapam numa migração.",
+      n: "Pergunta {i} de 10", next: "Próxima pergunta", last: "Ver minha nota", right: "Certo.", wrong: "Não foi dessa vez.", more: "Ver todas as diferenças desta rota →",
+      done: "Sua nota", v: ["Você teria publicado alguns bugs silenciosos. Todo mundo publica: essas diferenças não dão erro.", "Melhor que a maioria. Algumas destas ainda chegariam a um dashboard.", "Impressionante. Você conhece seus bancos; o Shiftproof confere as centenas de queries que você não tem tempo de ler."],
+      pitch: "O Shiftproof converte SQL entre 17 bancos, marca cada linha cuja resposta pode mudar e prova que os dois lados devolvem os mesmos números. Roda no seu navegador: seu SQL nunca sai da sua máquina.",
+      cta: "Converta seu SQL, grátis", share: "Compartilhar no LinkedIn", again: "Tentar de novo", routes: "Rotas de migração",
+      shareText: "Acertei {s}/10 no “Qual banco diz que 7 / 2 = 3?”" },
+  };
+  const $ = (id) => document.getElementById(id);
+  let i = 0, score = 0, answered = false;
+  const L = () => (window.SP && SP.lang === "pt" ? "pt" : "en");
+  const u = () => UI[L()];
+  const withLang = (href) => (L() === "pt" ? href.replace("routes/", "routes/pt/") + (href.startsWith("app.html") ? "&lang=pt" : "") : href);
+  function texts() {
+    const x = u();
+    $("t-kicker").textContent = x.kicker; $("t-title").textContent = x.title; $("t-lead").textContent = x.lead; $("start").textContent = x.start;
+    $("t-done").textContent = x.done; $("t-pitch").textContent = x.pitch; $("t-cta").textContent = x.cta; $("share").textContent = x.share;
+    $("again").textContent = x.again; $("nav-routes").textContent = x.routes; $("nav-routes").href = L() === "pt" ? "routes/pt/" : "routes/";
+    $("t-cta").href = L() === "pt" ? "app.html?lang=pt" : "app.html";
+    document.title = x.title + " · Shiftproof";
+  }
+  function show(id) { ["intro", "play", "done"].forEach((s) => $(s).classList.toggle("qz-hidden", s !== id)); window.scrollTo(0, 0); }
+  function render() {
+    const q = Q[i], t = q[L()], x = u();
+    answered = false;
+    $("bar").style.width = (i * 10) + "%";
+    $("num").textContent = x.n.replace("{i}", i + 1);
+    $("q").textContent = t.q; $("code").textContent = q.code;
+    $("opts").innerHTML = "";
+    t.o.forEach((o, k) => { const b = document.createElement("button"); b.textContent = o; b.onclick = () => pick(k); $("opts").appendChild(b); });
+    $("why").classList.add("qz-hidden"); $("next").classList.add("qz-hidden"); $("more").classList.add("qz-hidden");
+  }
+  function pick(k) {
+    if (answered) return; answered = true;
+    const q = Q[i], t = q[L()], x = u(), bs = $("opts").querySelectorAll("button");
+    if (k === q.ok) score++;
+    bs.forEach((b, j) => { b.disabled = true; if (j === q.ok) b.classList.add("right"); else if (j === k) b.classList.add("wrong"); });
+    $("why").innerHTML = "<b></b> "; $("why").firstChild.textContent = k === q.ok ? x.right : x.wrong; $("why").appendChild(document.createTextNode(t.w));
+    $("why").classList.remove("qz-hidden");
+    $("next").textContent = i === Q.length - 1 ? x.last : x.next; $("next").classList.remove("qz-hidden");
+    $("more").textContent = x.more; $("more").href = withLang(q.route); $("more").classList.remove("qz-hidden");
+    $("bar").style.width = ((i + 1) * 10) + "%";
+    $("next").focus();
+  }
+  function finish() {
+    const x = u();
+    $("score").innerHTML = ""; $("score").append(String(score)); const s = document.createElement("span"); s.textContent = "/10"; $("score").append(s);
+    $("verdict").textContent = x.v[score <= 4 ? 0 : score <= 7 ? 1 : 2];
+    const url = "https://telpe.ai/shiftproof/quiz.html" + (L() === "pt" ? "?lang=pt" : "");
+    $("share").href = "https://www.linkedin.com/sharing/share-offsite/?url=" + encodeURIComponent(url);
+    $("share").title = x.shareText.replace("{s}", score);
+    show("done");
+  }
+  $("start").onclick = () => { i = 0; score = 0; show("play"); render(); };
+  $("again").onclick = () => { i = 0; score = 0; show("play"); render(); };
+  $("next").onclick = () => { i++; if (i < Q.length) render(); else finish(); };
+  document.addEventListener("DOMContentLoaded", () => { texts(); if (window.SP) SP.onLang(() => { texts(); if (!$("play").classList.contains("qz-hidden")) render(); if (!$("done").classList.contains("qz-hidden")) finish(); }); });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Migração de Trino para Amazon Redshift: o que muda no seu SQL · Shiftproof</title>
+<meta name="description" content="3 diferenças que o motor do Shiftproof corrige ou aponta quando o SQL vai do Trino para o Amazon Redshift, cada uma com a query antes e depois.">
+<link rel="canonical" href="https://telpe.ai/shiftproof/routes/pt/trino-to-redshift.html">
+<link rel="alternate" hreflang="en" href="https://telpe.ai/shiftproof/routes/trino-to-redshift.html">
+<link rel="alternate" hreflang="pt-BR" href="https://telpe.ai/shiftproof/routes/pt/trino-to-redshift.html">
+<meta name="theme-color" content="#ffffff">
+<link rel="stylesheet" href="../../assets/sp.css?b=20261210q">
+<link rel="stylesheet" href="../../routes/routes.css?b=20261210q">
+</head>
+<body>
+<header class="top"><div class="wrap">
+<a class="brand" href="../../"><span class="mark" aria-hidden="true"><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b></span>Shiftproof <small>by Telpe AI</small></a>
+<nav><a class="hide-sm" href="./">Todas as rotas de migração</a><a class="hide-sm" href="../trino-to-redshift.html" hreflang="en">EN</a>
+<a class="btn primary small" href="../../app.html?from=trino&amp;to=redshift&amp;lang=pt">Abrir o conversor</a></nav>
+</div></header>
+<main class="wrap rp">
+<p class="kicker">Rota de migração</p>
+<h1>Trino <span class="arrow">→</span> Amazon Redshift</h1>
+<p class="lead">Quando o SQL vai do Trino para o Amazon Redshift, estas são as 3 coisas que o motor do Shiftproof 1.0 corrige ou aponta. Cada uma vem da conversão de uma query comum nesta rota; o SQL abaixo é a saída real do motor.</p>
+<p class="ctas"><a class="btn primary" href="../../app.html?from=trino&amp;to=redshift&amp;lang=pt">Abrir esta rota no conversor</a> <a class="btn ghost" href="../../quiz.html?lang=pt">Fazer o quiz de 10 perguntas</a></p>
+<ol class="rfs">
+<li class="rf"><p class="rf-msg"><span class="tag chk">conferir</span> url_extract_host() foi copiada como está: o conversor não a conhece em Trino. Confirme que existe em Amazon Redshift, ou crie uma UDF.</p><div class="rf-code"><div><small>Trino</small><pre>SELECT url_extract_host(referrer) AS host FROM web.visits</pre></div><div><small>Amazon Redshift, pelo Shiftproof</small><pre>SELECT
+  URL_EXTRACT_HOST(referrer) AS host
+FROM web.visits</pre></div></div></li>
+<li class="rf"><p class="rf-msg"><span class="tag fix">corrigido</span> Índice de array: começa em 1 em Trino e em 0 em Amazon Redshift. Os índices foram ajustados.</p><div class="rf-code"><div><small>Trino</small><pre>SELECT tags[1] AS first_tag FROM web.visits</pre></div><div><small>Amazon Redshift, pelo Shiftproof</small><pre>SELECT
+  tags[0] AS first_tag
+FROM web.visits</pre></div></div></li>
+<li class="rf"><p class="rf-msg"><span class="tag fix">corrigido</span> CAST(price AS DECIMAL): DECIMAL sem precisão é DECIMAL(38, 0) em Trino e DECIMAL(18, 0) em Amazon Redshift. Escrito como DECIMAL(38, 0) para manter os dígitos.</p><div class="rf-code"><div><small>Trino</small><pre>SELECT CAST(price AS DECIMAL) AS price_dec FROM sales.orders</pre></div><div><small>Amazon Redshift, pelo Shiftproof</small><pre>SELECT
+  CAST(price AS DECIMAL(38, 0)) AS price_dec
+FROM sales.orders</pre></div></div></li>
+</ol>
+<section class="prove">
+<h2>Depois, prove que os números não mudaram</h2>
+<p>O Shiftproof escreve uma query de impressão digital por objeto para os dois bancos: linhas, não nulos e distintos por coluna, mais soma, mínimo e máximo das colunas numéricas. Rode você mesmo, ou deixe a linha de comando rodar os dois lados da sua máquina:</p>
+<pre>python cli.py verify --from trino --to redshift views/ \
+  --source-url "..." --target-url "..."</pre>
+<p>Toda mudança no motor é testada no CI contra PostgreSQL, MySQL, Trino, Spark, DuckDB e SQLite de verdade. O Amazon Redshift ainda não rodou ao vivo nos nossos testes, então a checagem de paridade é o passo que diz se a conversão está certa.</p>
+<p>O conversor roda no seu navegador e a linha de comando roda na sua máquina: seu SQL e seus dados nunca chegam até nós.</p>
+</section>
+<nav class="more"><h2>Outras rotas a partir do Trino</h2><div><a href="trino-to-spark.html">Spark SQL</a><a href="trino-to-databricks.html">Databricks</a><a href="trino-to-hive.html">Hive</a><a href="trino-to-bigquery.html">BigQuery</a><a href="trino-to-snowflake.html">Snowflake</a><a href="trino-to-postgres.html">PostgreSQL</a><a href="trino-to-mysql.html">MySQL</a><a href="trino-to-tsql.html">SQL Server</a><a href="trino-to-oracle.html">Oracle</a><a href="trino-to-duckdb.html">DuckDB</a><a href="trino-to-clickhouse.html">ClickHouse</a><a href="trino-to-sqlite.html">SQLite</a><a href="trino-to-teradata.html">Teradata</a></div></nav>
+</main>
+<footer class="foot"><div class="wrap">O Shiftproof é feito pela Telpe AI. Sem vínculo com nenhum fornecedor de banco citado aqui.</div></footer>
+</body>
+</html>

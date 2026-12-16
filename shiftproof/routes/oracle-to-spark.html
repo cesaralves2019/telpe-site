@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Oracle to Spark SQL migration: what changes in your SQL · Shiftproof</title>
+<meta name="description" content="3 differences the Shiftproof engine fixes or flags when SQL moves from Oracle to Spark SQL, each with the query before and after.">
+<link rel="canonical" href="https://telpe.ai/shiftproof/routes/oracle-to-spark.html">
+<link rel="alternate" hreflang="en" href="https://telpe.ai/shiftproof/routes/oracle-to-spark.html">
+<link rel="alternate" hreflang="pt-BR" href="https://telpe.ai/shiftproof/routes/pt/oracle-to-spark.html">
+<meta name="theme-color" content="#ffffff">
+<link rel="stylesheet" href="../assets/sp.css?b=20261210q">
+<link rel="stylesheet" href="../routes/routes.css?b=20261210q">
+</head>
+<body>
+<header class="top"><div class="wrap">
+<a class="brand" href="../"><span class="mark" aria-hidden="true"><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b></span>Shiftproof <small>by Telpe AI</small></a>
+<nav><a class="hide-sm" href="./">All migration routes</a><a class="hide-sm" href="pt/oracle-to-spark.html" hreflang="pt-BR">PT</a>
+<a class="btn primary small" href="../app.html?from=oracle&amp;to=spark">Open the converter</a></nav>
+</div></header>
+<main class="wrap rp">
+<p class="kicker">Migration route</p>
+<h1>Oracle <span class="arrow">→</span> Spark SQL</h1>
+<p class="lead">When SQL moves from Oracle to Spark SQL, these are the 3 things the Shiftproof 1.0 engine fixes or flags. Each one comes from converting a common query on this route; the SQL below is the engine&#x27;s real output.</p>
+<p class="ctas"><a class="btn primary" href="../app.html?from=oracle&amp;to=spark">Open this route in the converter</a> <a class="btn ghost" href="../quiz.html">Take the 10-question quiz</a></p>
+<ol class="rfs">
+<li class="rf"><p class="rf-msg"><span class="tag chk">check</span> CAST(price AS NUMBER): DECIMAL with no precision has no digit limit in Oracle, but means DECIMAL(10, 0) in Spark SQL (it would round to 0 decimals). Written as DECIMAL(38, 10): adjust if your values need more.</p><div class="rf-code"><div><small>Oracle</small><pre>SELECT CAST(price AS DECIMAL) AS price_dec FROM sales.orders</pre></div><div><small>Spark SQL, by Shiftproof</small><pre>SELECT
+  CAST(price AS DECIMAL(38, 10)) AS price_dec
+FROM sales.orders</pre></div></div></li>
+<li class="rf"><p class="rf-msg"><span class="tag chk">check</span> The converter could not fully translate this to Spark SQL: Argument &#x27;format&#x27; is not supported for expression &#x27;ToChar&#x27; when targeting Spark.. Check that part by hand.</p><div class="rf-code"><div><small>Oracle</small><pre>SELECT TO_CHAR(created_at, &#x27;YYYY-MM-DD&#x27;) AS d FROM crm.customers</pre></div><div><small>Spark SQL, by Shiftproof</small><pre>SELECT
+  CAST(created_at AS STRING) AS d
+FROM crm.customers</pre></div></div></li>
+<li class="rf"><p class="rf-msg"><span class="tag fix">fixed</span> ORDER BY: Oracle and Spark SQL sort NULLs differently by default. Added NULLS FIRST / NULLS LAST to keep Oracle&#x27;s order.</p><div class="rf-code"><div><small>Oracle</small><pre>SELECT customer_id FROM sales.orders ORDER BY shipped_at</pre></div><div><small>Spark SQL, by Shiftproof</small><pre>SELECT
+  customer_id
+FROM sales.orders
+ORDER BY
+  shipped_at NULLS LAST</pre></div></div></li>
+</ol>
+<section class="prove">
+<h2>Then prove the numbers did not move</h2>
+<p>Shiftproof writes one fingerprint query per object for both engines: row count, non-NULL and distinct counts per column, plus the sum, minimum and maximum of numeric columns. Run them yourself, or let the command line run both sides from your machine:</p>
+<pre>python cli.py verify --from oracle --to spark views/ \
+  --source-url "..." --target-url "..."</pre>
+<p>Every change to the engine is tested in CI against live PostgreSQL, MySQL, Trino, Spark, DuckDB and SQLite. Oracle has not yet been run live in our tests, so the parity check is the step that tells you the conversion is right.</p>
+<p>The converter runs in your browser and the command line runs on your machine: your SQL and data never reach us.</p>
+</section>
+<nav class="more"><h2>Other routes from Oracle</h2><div><a href="oracle-to-hive.html">Hive</a><a href="oracle-to-bigquery.html">BigQuery</a><a href="oracle-to-mysql.html">MySQL</a><a href="oracle-to-tsql.html">SQL Server</a><a href="oracle-to-sqlite.html">SQLite</a><a href="oracle-to-teradata.html">Teradata</a></div></nav>
+</main>
+<footer class="foot"><div class="wrap">Shiftproof is made by Telpe AI. Not affiliated with any of the database vendors named here.</div></footer>
+</body>
+</html>

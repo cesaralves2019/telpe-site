@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Teradata to Trino migration: what changes in your SQL · Shiftproof</title>
+<meta name="description" content="4 differences the Shiftproof engine fixes or flags when SQL moves from Teradata to Trino, each with the query before and after.">
+<link rel="canonical" href="https://telpe.ai/shiftproof/routes/teradata-to-trino.html">
+<link rel="alternate" hreflang="en" href="https://telpe.ai/shiftproof/routes/teradata-to-trino.html">
+<link rel="alternate" hreflang="pt-BR" href="https://telpe.ai/shiftproof/routes/pt/teradata-to-trino.html">
+<meta name="theme-color" content="#ffffff">
+<link rel="stylesheet" href="../assets/sp.css?b=20261210q">
+<link rel="stylesheet" href="../routes/routes.css?b=20261210q">
+</head>
+<body>
+<header class="top"><div class="wrap">
+<a class="brand" href="../"><span class="mark" aria-hidden="true"><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b></span>Shiftproof <small>by Telpe AI</small></a>
+<nav><a class="hide-sm" href="./">All migration routes</a><a class="hide-sm" href="pt/teradata-to-trino.html" hreflang="pt-BR">PT</a>
+<a class="btn primary small" href="../app.html?from=teradata&amp;to=trino">Open the converter</a></nav>
+</div></header>
+<main class="wrap rp">
+<p class="kicker">Migration route</p>
+<h1>Teradata <span class="arrow">→</span> Trino</h1>
+<p class="lead">When SQL moves from Teradata to Trino, these are the 4 things the Shiftproof 1.0 engine fixes or flags. Each one comes from converting a common query on this route; the SQL below is the engine&#x27;s real output.</p>
+<p class="ctas"><a class="btn primary" href="../app.html?from=teradata&amp;to=trino">Open this route in the converter</a> <a class="btn ghost" href="../quiz.html">Take the 10-question quiz</a></p>
+<ol class="rfs">
+<li class="rf"><p class="rf-msg"><span class="tag chk">check</span> Teradata-only statement kept as it is: COLLECT STATISTICS ON bank.accounts COLUMN (custo…. Trino will not run it; remove it or find the Trino equivalent.</p><div class="rf-code"><div><small>Teradata</small><pre>COLLECT STATISTICS ON bank.accounts COLUMN (customer_id)</pre></div><div><small>Trino, by Shiftproof</small><pre>COLLECT STATISTICS ON bank.accounts COLUMN (customer_id)</pre></div></div></li>
+<li class="rf"><p class="rf-msg"><span class="tag fix">fixed</span> CAST(price AS DECIMAL): DECIMAL with no precision is DECIMAL(5, 0) in Teradata and DECIMAL(38, 0) in Trino. Written as DECIMAL(5, 0) to keep the digits.</p><div class="rf-code"><div><small>Teradata</small><pre>SELECT CAST(price AS DECIMAL) AS price_dec FROM sales.orders</pre></div><div><small>Trino, by Shiftproof</small><pre>SELECT
+  CAST(price AS DECIMAL(5, 0)) AS price_dec
+FROM sales.orders</pre></div></div></li>
+<li class="rf"><p class="rf-msg"><span class="tag fix">fixed</span> ORDER BY: Teradata and Trino sort NULLs differently by default. Added NULLS FIRST / NULLS LAST to keep Teradata&#x27;s order.</p><div class="rf-code"><div><small>Teradata</small><pre>SELECT customer_id FROM sales.orders ORDER BY shipped_at</pre></div><div><small>Trino, by Shiftproof</small><pre>SELECT
+  customer_id
+FROM sales.orders
+ORDER BY
+  shipped_at NULLS FIRST</pre></div></div></li>
+<li class="rf"><p class="rf-msg"><span class="tag fix">fixed</span> ZEROIFNULL() has no Trino equivalent by that name. Rewritten as COALESCE(balance, 0).</p><div class="rf-code"><div><small>Teradata</small><pre>SEL customer_id, ZEROIFNULL(balance) AS b FROM bank.accounts</pre></div><div><small>Trino, by Shiftproof</small><pre>SELECT
+  customer_id,
+  COALESCE(balance, 0) AS b
+FROM bank.accounts</pre></div></div></li>
+</ol>
+<section class="prove">
+<h2>Then prove the numbers did not move</h2>
+<p>Shiftproof writes one fingerprint query per object for both engines: row count, non-NULL and distinct counts per column, plus the sum, minimum and maximum of numeric columns. Run them yourself, or let the command line run both sides from your machine:</p>
+<pre>python cli.py verify --from teradata --to trino views/ \
+  --source-url "..." --target-url "..."</pre>
+<p>Every change to the engine is tested in CI against live PostgreSQL, MySQL, Trino, Spark, DuckDB and SQLite. Teradata has not yet been run live in our tests, so the parity check is the step that tells you the conversion is right.</p>
+<p>The converter runs in your browser and the command line runs on your machine: your SQL and data never reach us.</p>
+</section>
+<nav class="more"><h2>Other routes from Teradata</h2><div><a href="teradata-to-athena.html">Amazon Athena</a><a href="teradata-to-presto.html">Presto</a><a href="teradata-to-spark.html">Spark SQL</a><a href="teradata-to-databricks.html">Databricks</a><a href="teradata-to-hive.html">Hive</a><a href="teradata-to-bigquery.html">BigQuery</a><a href="teradata-to-snowflake.html">Snowflake</a><a href="teradata-to-redshift.html">Amazon Redshift</a><a href="teradata-to-postgres.html">PostgreSQL</a><a href="teradata-to-mysql.html">MySQL</a><a href="teradata-to-tsql.html">SQL Server</a><a href="teradata-to-oracle.html">Oracle</a><a href="teradata-to-duckdb.html">DuckDB</a><a href="teradata-to-clickhouse.html">ClickHouse</a><a href="teradata-to-sqlite.html">SQLite</a></div></nav>
+</main>
+<footer class="foot"><div class="wrap">Shiftproof is made by Telpe AI. Not affiliated with any of the database vendors named here.</div></footer>
+</body>
+</html>
