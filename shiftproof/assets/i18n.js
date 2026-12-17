@@ -2,6 +2,8 @@
 // data-i18n-html (trusted markup written here) or data-i18n-ph (placeholder).
 (function () {
   const WAITLIST = "https://github.com/cesaralves2019/telpe-site/issues/1";
+  // Feedback and conversion reports: a new GitHub issue, filled in, that the person reviews before sending.
+  const FEEDBACK = "https://github.com/cesaralves2019/telpe-site/issues/new";
   // PLAYGROUND: one switch for demos. true = no prices, plans, licences or limits anywhere on the
   // site: every feature is open (assets/account.js reads it) and the paid copy is hidden (sp.css,
   // .playground rules) or replaced by the texts in PG below. false = back to the paid launch setup.
@@ -271,6 +273,9 @@
       "app.lvl.fixed": "fixed",
       "app.lvl.info": "note",
       "app.noFindings": "Nothing to flag: converted as is.",
+      "app.wrong": "Wrong conversion?",
+      "app.wrongTip": "Opens a public issue on GitHub with this statement and its conversion. Remove anything private before you send it.",
+      "nav.feedback": "Feedback",
       "app.line": "line {n}",
       "app.dependsOn": "reads {list}",
       "app.order": "Build order: {list}",
@@ -697,6 +702,9 @@
       "app.lvl.fixed": "corrigido",
       "app.lvl.info": "nota",
       "app.noFindings": "Nada a apontar: convertido como está.",
+      "app.wrong": "Conversão errada?",
+      "app.wrongTip": "Abre uma issue pública no GitHub com este comando e a conversão. Tire tudo que for privado antes de enviar.",
+      "nav.feedback": "Feedback",
       "app.line": "linha {n}",
       "app.dependsOn": "lê {list}",
       "app.order": "Ordem de montagem: {list}",
@@ -915,7 +923,7 @@
     apply();
     listeners.forEach((f) => f(lang));
   }
-  window.SP = { t, apply, setLang, onLang: (f) => listeners.push(f), get lang() { return lang; }, WAITLIST, PLAYGROUND,
+  window.SP = { t, apply, setLang, onLang: (f) => listeners.push(f), get lang() { return lang; }, WAITLIST, FEEDBACK, PLAYGROUND,
                 // pages with their own texts (bi-i18n.js) add them here
                 add: (l, o) => Object.assign(D[l], o) };
   document.addEventListener("DOMContentLoaded", () => {

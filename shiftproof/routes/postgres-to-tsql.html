@@ -4,13 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PostgreSQL to SQL Server migration: what changes in your SQL · Shiftproof</title>
-<meta name="description" content="5 differences the Shiftproof engine fixes or flags when SQL moves from PostgreSQL to SQL Server, each with the query before and after.">
+<meta name="description" content="6 differences the Shiftproof engine fixes or flags when SQL moves from PostgreSQL to SQL Server, each with the query before and after.">
 <link rel="canonical" href="https://telpe.ai/shiftproof/routes/postgres-to-tsql.html">
 <link rel="alternate" hreflang="en" href="https://telpe.ai/shiftproof/routes/postgres-to-tsql.html">
 <link rel="alternate" hreflang="pt-BR" href="https://telpe.ai/shiftproof/routes/pt/postgres-to-tsql.html">
 <meta name="theme-color" content="#ffffff">
-<link rel="stylesheet" href="../assets/sp.css?b=20261217a">
-<link rel="stylesheet" href="../routes/routes.css?b=20261217a">
+<link rel="stylesheet" href="../assets/sp.css?b=20261217b">
+<link rel="stylesheet" href="../routes/routes.css?b=20261217b">
 </head>
 <body>
 <header class="top"><div class="wrap">
@@ -21,7 +21,7 @@
 <main class="wrap rp">
 <p class="kicker">Migration route</p>
 <h1>PostgreSQL <span class="arrow">→</span> SQL Server</h1>
-<p class="lead">When SQL moves from PostgreSQL to SQL Server, these are the 5 things the Shiftproof 1.0 engine fixes or flags. Each one comes from converting a common query on this route; the SQL below is the engine&#x27;s real output.</p>
+<p class="lead">When SQL moves from PostgreSQL to SQL Server, these are the 6 things the Shiftproof 1.0 engine fixes or flags. Each one comes from converting a common query on this route; the SQL below is the engine&#x27;s real output.</p>
 <p class="ctas"><a class="btn primary" href="../app.html?from=postgres&amp;to=tsql">Open this route in the converter</a> <a class="btn ghost" href="../quiz.html">Take the 10-question quiz</a></p>
 <ol class="rfs">
 <li class="rf"><p class="rf-msg"><span class="tag chk">check</span> Text comparison: SQL Server&#x27;s default collation ignores case (&#x27;Active&#x27; = &#x27;active&#x27;), PostgreSQL does not. Equality, IN, GROUP BY, DISTINCT and PARTITION BY on text can give different rows.</p><div class="rf-code"><div><small>PostgreSQL</small><pre>SELECT customer_id, SUM(qty) / COUNT(*) AS avg_qty FROM sales.orders GROUP BY customer_id</pre></div><div><small>SQL Server, by Shiftproof</small><pre>SELECT
@@ -44,6 +44,9 @@ WHERE
 FROM sales.orders
 GROUP BY
   customer_id</pre></div></div></li>
+<li class="rf"><p class="rf-msg"><span class="tag chk">check</span> AVG(qty): SQL Server returns AVG of an integer column as an integer (the decimals are cut); PostgreSQL keeps the decimals. If the column is an integer, the averages will differ.</p><div class="rf-code"><div><small>PostgreSQL</small><pre>SELECT AVG(qty) AS avg_qty FROM sales.orders</pre></div><div><small>SQL Server, by Shiftproof</small><pre>SELECT
+  AVG(qty) AS avg_qty
+FROM sales.orders</pre></div></div></li>
 <li class="rf"><p class="rf-msg"><span class="tag fix">fixed</span> Array subscript: arrays start at 1 in PostgreSQL and at 0 in SQL Server. Indexes were shifted.</p><div class="rf-code"><div><small>PostgreSQL</small><pre>SELECT (ARRAY[10, 20, 30])[1] AS first_item</pre></div><div><small>SQL Server, by Shiftproof</small><pre>SELECT
   (
     ARRAY(10, 20, 30)

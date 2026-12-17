@@ -87,10 +87,25 @@ def test_dax_formulas_that_translate_on_their_own(expr, formula):
     assert r["level"] == "auto"
 
 
-def test_time_intelligence_is_left_to_a_person():
+def test_time_intelligence_becomes_a_table_calculation():
     r = d2t("CALCULATE([Total Sales], SAMEPERIODLASTYEAR('Calendar'[Date]))")
-    assert r["level"] == "manual"
-    assert r["formula"] == "NULL"
+    assert r["level"] == "review" and r["formula"] == "LOOKUP([Total Sales], -1)"
+    r = d2t("TOTALYTD([Total Sales], 'Calendar'[Date])")
+    assert r["level"] == "review" and r["formula"] == "RUNNING_SUM([Total Sales])"
+    r = d2t("CALCULATE([Total Sales], DATESINPERIOD('Calendar'[Date], MAX('Calendar'[Date]), -3, MONTH))")
+    assert r["formula"] == "WINDOW_SUM([Total Sales], -2, 0)"
+    # a moving window that is not a sum, or one Tableau has no shape for, stays with a person
+    r = d2t("CALCULATE([Total Sales], DATESBETWEEN('Calendar'[Date], DATE(2024, 1, 1), DATE(2024, 6, 30)))")
+    assert r["level"] == "manual" and r["formula"] == "NULL"
+
+
+def test_quick_wins_both_ways():
+    fields = {n: {"kind": "column", "type": t, "table": "Orders", "out": n} for n, t in (("Sales", "real"), ("Region", "string"), ("User", "string"))}
+    r = biformula.tableau_to_dax("{EXCLUDE [Region]: SUM([Sales])}", fields, "Orders")
+    assert r["dax"] == "CALCULATE(SUM('Orders'[Sales]), REMOVEFILTERS('Orders'[Region]))" and r["level"] == "review"
+    assert biformula.tableau_to_dax("PERCENTILE([Sales], 0.9)", fields, "Orders")["dax"] == "PERCENTILE.INC('Orders'[Sales], 0.9)"
+    assert biformula.tableau_to_dax("[User] = USERNAME()", fields, "Orders")["level"] == "review"
+    assert d2t("USERPRINCIPALNAME()")["formula"] == "USERNAME()"
 
 
 def test_total_over_all_rows_is_wrapped_so_it_mixes_with_aggregates():
@@ -115,7 +130,8 @@ def test_tableau_to_power_bi_model(to_pbi):
     assert "measure 'Profit ratio' = DIVIDE(SUM('Orders'[Profit]), SUM('Orders'[Sales]))" in orders
     assert "Sql.Database" in orders
     # a formula a person must rebuild stays blank, with the original kept next to it
-    assert "BLANK()" in orders and "RUNNING_SUM(SUM([Sales]))" in orders
+    # a table calculation: its aggregate becomes a base measure; the running sum lives on the chart
+    assert "measure 'Running sales (base)' = SUM('Orders'[Sales])" in orders
 
 
 def test_tableau_to_power_bi_report(to_pbi):
@@ -132,7 +148,9 @@ def test_tableau_to_power_bi_report(to_pbi):
     by = {v["name"]: v for v in to_pbi["visuals"]}
     assert by["Sales by region"]["level"] == "auto"
     assert by["Schedule"]["level"] == "manual"
-    assert by["Running total"]["level"] == "manual"
+    assert by["Running total"]["level"] == "review"
+    vis = [f["content"] for f in r_full_files(to_pbi) if f["path"].endswith("visual.json") and "NativeVisualCalculation" in f["content"]]
+    assert len(vis) == 1 and '"Expression": "RUNNINGSUM([Running sales (base)])"' in vis[0] and '"hidden": true' in vis[0]
 
 
 def test_power_bi_to_tableau_model(to_tab):
@@ -147,7 +165,7 @@ def test_power_bi_to_tableau_model(to_tab):
     assert calcs["Total Sales"] == "SUM([Amount])"
     assert calcs["Orders"] == "COUNTD([OrderId])"
     levels = {c["name"]: c["level"] for c in r["calcs"]}
-    assert levels["Sales LY"] == "manual" and levels["Online Sales"] == "review" and levels["Margin"] == "auto"
+    assert levels["Sales LY"] == "review" and levels["Online Sales"] == "review" and levels["Margin"] == "auto"
 
 
 def test_power_bi_to_tableau_sheets_and_dashboard(to_tab):
@@ -185,3 +203,17 @@ def test_exports_of_the_same_visual_are_compared_by_value():
     assert r["diffs"][0]["key"] == ["East"]
     same = json.loads(bi.compare_exports(a, a.replace(",", "\t").replace("1\t234.50", "1,234.50")))
     assert same["same"]
+
+
+def r_full_files(r):
+    return r.get("full_files") or []
+
+
+def test_table_calculations_become_visual_calculations():
+    fields = {n: {"kind": "column", "type": "real", "table": "Orders", "out": n} for n in ("Sales", "Profit")}
+    v = biformula.tableau_to_visual("ZN(SUM([Sales])) - LOOKUP(ZN(SUM([Sales])), -1)", fields, "Orders")
+    assert v["expr"] == "{{B0}} - PREVIOUS({{B0}})" and v["bases"] == ["COALESCE(SUM('Orders'[Sales]), 0)"] and v["level"] == "review"
+    assert biformula.tableau_to_visual("WINDOW_AVG(SUM([Sales]), -2, 0)", fields, "Orders")["expr"] == "AVERAGEX(WINDOW(-2, REL, 0, REL, ROWS), {{B0}})"
+    assert biformula.tableau_to_visual("RANK_DENSE(SUM([Profit]), 'asc')", fields, "Orders")["expr"] == "RANK(DENSE, ROWS, ORDERBY({{B0}}, ASC))"
+    assert biformula.tableau_to_visual("SIZE()", fields, "Orders")["level"] == "manual"
+    assert biformula.tableau_to_visual("SUM([Sales])", fields, "Orders") is None

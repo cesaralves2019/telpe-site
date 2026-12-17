@@ -4,13 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Migração de Oracle para Spark SQL: o que muda no seu SQL · Shiftproof</title>
-<meta name="description" content="5 diferenças que o motor do Shiftproof corrige ou aponta quando o SQL vai do Oracle para o Spark SQL, cada uma com a query antes e depois.">
+<meta name="description" content="6 diferenças que o motor do Shiftproof corrige ou aponta quando o SQL vai do Oracle para o Spark SQL, cada uma com a query antes e depois.">
 <link rel="canonical" href="https://telpe.ai/shiftproof/routes/pt/oracle-to-spark.html">
 <link rel="alternate" hreflang="en" href="https://telpe.ai/shiftproof/routes/oracle-to-spark.html">
 <link rel="alternate" hreflang="pt-BR" href="https://telpe.ai/shiftproof/routes/pt/oracle-to-spark.html">
 <meta name="theme-color" content="#ffffff">
-<link rel="stylesheet" href="../../assets/sp.css?b=20261217a">
-<link rel="stylesheet" href="../../routes/routes.css?b=20261217a">
+<link rel="stylesheet" href="../../assets/sp.css?b=20261217b">
+<link rel="stylesheet" href="../../routes/routes.css?b=20261217b">
 </head>
 <body>
 <header class="top"><div class="wrap">
@@ -21,7 +21,7 @@
 <main class="wrap rp">
 <p class="kicker">Rota de migração</p>
 <h1>Oracle <span class="arrow">→</span> Spark SQL</h1>
-<p class="lead">Quando o SQL vai do Oracle para o Spark SQL, estas são as 5 coisas que o motor do Shiftproof 1.0 corrige ou aponta. Cada uma vem da conversão de uma query comum nesta rota; o SQL abaixo é a saída real do motor.</p>
+<p class="lead">Quando o SQL vai do Oracle para o Spark SQL, estas são as 6 coisas que o motor do Shiftproof 1.0 corrige ou aponta. Cada uma vem da conversão de uma query comum nesta rota; o SQL abaixo é a saída real do motor.</p>
 <p class="ctas"><a class="btn primary" href="../../app.html?from=oracle&amp;to=spark&amp;lang=pt">Abrir esta rota no conversor</a> <a class="btn ghost" href="../../quiz.html?lang=pt">Fazer o quiz de 10 perguntas</a></p>
 <ol class="rfs">
 <li class="rf"><p class="rf-msg"><span class="tag chk">conferir</span> CAST(price AS NUMBER): DECIMAL sem precisão não tem limite em Oracle, mas em Spark SQL vira DECIMAL(10, 0) (arredondaria para 0 casas). Escrito como DECIMAL(38, 10): ajuste se seus valores precisarem de mais.</p><div class="rf-code"><div><small>Oracle</small><pre>SELECT CAST(price AS DECIMAL) AS price_dec FROM sales.orders</pre></div><div><small>Spark SQL, pelo Shiftproof</small><pre>SELECT
@@ -40,6 +40,10 @@ ORDER BY
 FROM crm.customers</pre></div></div></li>
 <li class="rf"><p class="rf-msg"><span class="tag fix">corrigido</span> FROM DUAL removido: Spark SQL seleciona constantes sem tabela.</p><div class="rf-code"><div><small>Oracle</small><pre>SELECT SYSDATE AS now_ts FROM dual</pre></div><div><small>Spark SQL, pelo Shiftproof</small><pre>SELECT
   CURRENT_TIMESTAMP() AS now_ts</pre></div></div></li>
+<li class="rf"><p class="rf-msg"><span class="tag fix">corrigido</span> Filtro de ROWNUM reescrito como LIMIT: Spark SQL não tem ROWNUM.</p><div class="rf-code"><div><small>Oracle</small><pre>SELECT customer_id FROM crm.customers WHERE ROWNUM &lt;= 10</pre></div><div><small>Spark SQL, pelo Shiftproof</small><pre>SELECT
+  customer_id
+FROM crm.customers
+LIMIT 10</pre></div></div></li>
 </ol>
 <section class="prove">
 <h2>Depois, confira que os números não mudaram</h2>

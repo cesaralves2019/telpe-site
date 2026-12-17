@@ -197,6 +197,8 @@
   <url><loc>https://telpe.ai/shiftproof/routes/pt/redshift-to-snowflake.html</loc></url>
   <url><loc>https://telpe.ai/shiftproof/routes/redshift-to-mysql.html</loc></url>
   <url><loc>https://telpe.ai/shiftproof/routes/pt/redshift-to-mysql.html</loc></url>
+  <url><loc>https://telpe.ai/shiftproof/routes/redshift-to-tsql.html</loc></url>
+  <url><loc>https://telpe.ai/shiftproof/routes/pt/redshift-to-tsql.html</loc></url>
   <url><loc>https://telpe.ai/shiftproof/routes/redshift-to-oracle.html</loc></url>
   <url><loc>https://telpe.ai/shiftproof/routes/pt/redshift-to-oracle.html</loc></url>
   <url><loc>https://telpe.ai/shiftproof/routes/redshift-to-duckdb.html</loc></url>

@@ -21,6 +21,7 @@ import re
 
 import sqlglot
 from sqlglot import exp
+from sqlglot import transforms as sqlglot_transforms
 from sqlglot.dialects.dialect import Dialect
 from sqlglot.errors import ErrorLevel, ParseError, TokenError
 from sqlglot.tokens import Tokenizer, TokenType
@@ -217,6 +218,50 @@ T = {
                      "'' é NULL no Oracle: comparar com '' nunca é verdadeiro e '' gravado vira NULL. Em {dst} é texto vazio, então {expr} pode trazer linhas que o Oracle nunca trazia."),
     "oracle_concat_null": ("fixed", "{expr}: Oracle's || skips NULLs ('a' || NULL = 'a'); in {dst} the whole result would be NULL. Each side is wrapped in COALESCE(..., '').",
                            "{expr}: o || do Oracle ignora NULL ('a' || NULL = 'a'); em {dst} o resultado inteiro viraria NULL. Cada lado ganhou COALESCE(..., '')."),
+    "ddl_type": ("fixed", "{col}: {old} has no exact match in {dst}. Written as {new}.",
+                 "{col}: {old} não tem equivalente exato em {dst}. Escrito como {new}."),
+    "ddl_type_warn": ("warning", "{col}: {old} became {new} in {dst}. {why}",
+                      "{col}: {old} virou {new} em {dst}. {why_pt}"),
+    "ddl_oracle_date": ("fixed", "{col}: Oracle's DATE also keeps the time of day. Written as {new} so the hours are not lost.",
+                        "{col}: o DATE do Oracle também guarda a hora. Escrito como {new} para não perder as horas."),
+    "ddl_identity": ("fixed", "{col}: the auto-numbered column was written with {dst}'s own syntax.",
+                     "{col}: a coluna numerada automaticamente foi escrita com a sintaxe de {dst}."),
+    "ddl_identity_none": ("warning", "{col}: {dst} has no auto-numbered columns. The numbering was removed: fill the column on load (for example with ROW_NUMBER() or a UUID).",
+                          "{col}: {dst} não tem coluna numerada automaticamente. A numeração foi retirada: preencha a coluna na carga (por exemplo com ROW_NUMBER() ou um UUID)."),
+    "ddl_keys_dropped": ("warning", "Primary, foreign and unique keys and CHECK rules were removed: {dst} does not accept them in CREATE TABLE. Check duplicates and orphan rows in the load instead.",
+                         "Chaves primárias, estrangeiras e únicas e regras CHECK foram retiradas: {dst} não as aceita no CREATE TABLE. Confira duplicados e linhas órfãs na carga."),
+    "ddl_keys_info": ("info", "{dst} keeps primary and foreign keys as information only: it does not stop duplicates or orphan rows.",
+                      "{dst} guarda chaves primárias e estrangeiras só como informação: não impede duplicados nem linhas órfãs."),
+    "ddl_properties": ("warning", "Storage options from {src} were removed ({what}). Set the format, location and partitioning again for {dst}.",
+                       "Opções de armazenamento de {src} foram retiradas ({what}). Defina de novo formato, local e partição para {dst}."),
+    "ddl_partition_cols": ("fixed", "Partition columns {cols} are declared apart in {src}; they were added back as normal columns.",
+                           "As colunas de partição {cols} são declaradas à parte em {src}; voltaram como colunas normais."),
+    "ddl_clickhouse_engine": ("fixed", "ClickHouse needs a table engine: added ENGINE = MergeTree ORDER BY {order}.",
+                              "O ClickHouse exige um motor de tabela: acrescentado ENGINE = MergeTree ORDER BY {order}."),
+    "oracle_outer_join": ("fixed", "{expr}: Oracle's (+) outer join was rewritten as LEFT JOIN. Without it, {dst} would drop the rows that have no match.",
+                          "{expr}: o outer join (+) do Oracle virou LEFT JOIN. Sem isso, {dst} perderia as linhas sem correspondência."),
+    "instr_occurrence": ("warning", "{expr}: Oracle's INSTR with an occurrence or a negative start position has no direct equivalent in {dst}; the conversion finds the first match from the left. Rewrite it by hand (for example with REGEXP_INSTR).",
+                         "{expr}: o INSTR do Oracle com ocorrência ou posição inicial negativa não tem equivalente direto em {dst}; a conversão acha a primeira ocorrência a partir da esquerda. Reescreva à mão (por exemplo com REGEXP_INSTR)."),
+    "substr_negative": ("fixed", "{expr}: a negative start counts from the end in {src}; {dst} would return the whole text or nothing. Rewritten with RIGHT().",
+                        "{expr}: posição inicial negativa conta a partir do fim em {src}; {dst} devolveria o texto inteiro ou nada. Reescrito com RIGHT()."),
+    "substr_negative_expr": ("warning", "{expr}: a negative start counts from the end in {src}, but not in {dst}. If the start can be negative, rewrite it with RIGHT().",
+                             "{expr}: posição inicial negativa conta a partir do fim em {src}, mas não em {dst}. Se a posição puder ser negativa, reescreva com RIGHT()."),
+    "tsql_float": ("fixed", "{expr}: FLOAT is an 8-byte number in SQL Server; in {dst} it would become a 4-byte REAL and lose digits. Written as DOUBLE.",
+                   "{expr}: FLOAT é um número de 8 bytes no SQL Server; em {dst} viraria REAL de 4 bytes e perderia dígitos. Escrito como DOUBLE."),
+    "tsql_avg_int": ("warning", "{expr}: SQL Server returns AVG of an integer column as an integer (the decimals are cut); {other} keeps the decimals. If the column is an integer, the averages will differ.",
+                     "{expr}: o SQL Server devolve AVG de coluna inteira como inteiro (corta os decimais); {other} mantém os decimais. Se a coluna for inteira, as médias vão diferir."),
+    "date_plus_int": ("fixed", "{expr}: date + number adds days in {src}; in {dst} it would give a different value or fail. Rewritten as a date addition in days.",
+                      "{expr}: data + número soma dias em {src}; em {dst} daria outro valor ou erro. Reescrito como soma de dias."),
+    "oracle_empty_target": ("warning", "{expr}: '' is an empty string in {src} but NULL in Oracle. Comparisons with '' are never true there, and '' stored becomes NULL.",
+                            "{expr}: '' é texto vazio em {src} mas NULL no Oracle. Lá, comparar com '' nunca é verdadeiro, e '' gravado vira NULL."),
+    "rownum_limit": ("fixed", "ROWNUM filter rewritten as LIMIT: {dst} has no ROWNUM.",
+                     "Filtro de ROWNUM reescrito como LIMIT: {dst} não tem ROWNUM."),
+    "rownum": ("warning", "{expr}: ROWNUM does not exist in {dst}, and with ORDER BY Oracle numbers the rows before sorting. Rewrite it with ROW_NUMBER() OVER (...) or LIMIT.",
+               "{expr}: ROWNUM não existe em {dst}, e com ORDER BY o Oracle numera as linhas antes de ordenar. Reescreva com ROW_NUMBER() OVER (...) ou LIMIT."),
+    "lateral_view": ("warning", "LATERAL VIEW is Hive and Spark syntax; {dst} does not accept it. Rewrite it with {dst}'s own way to unnest arrays.",
+                     "LATERAL VIEW é sintaxe de Hive e Spark; {dst} não aceita. Reescreva com a forma de {dst} de abrir arrays."),
+    "insert_partition": ("warning", "INSERT ... PARTITION (...) is Hive and Spark syntax; {dst} does not accept it. Write the partition value as a column and replace the partition with DELETE + INSERT or MERGE.",
+                         "INSERT ... PARTITION (...) é sintaxe de Hive e Spark; {dst} não aceita. Grave o valor da partição como coluna e troque a partição com DELETE + INSERT ou MERGE."),
     "oracle_dual": ("fixed", "FROM DUAL removed: {dst} selects constants without a table.",
                     "FROM DUAL removido: {dst} seleciona constantes sem tabela."),
     "dow": ("fixed", "{expr}: day-of-week numbers differ ({src} and {dst} start the week on different days or count from 0 or 1). Rewritten to give {src}'s numbers.",
@@ -734,6 +779,12 @@ _SRC_TEXT = {}
 
 
 ZERO_AS_ONE = {"spark", "databricks", "hive", "oracle"}  # SUBSTR(s, 0, n) starts at 1 there
+# SUBSTR(s, -3) counts from the end there; elsewhere a negative start is before the text
+NEG_SUBSTR = {"oracle", "mysql", "spark", "databricks", "hive", "bigquery", "snowflake", "duckdb", "sqlite", "trino",
+              "presto", "athena", "clickhouse"}
+# DATE + n adds n days there
+DATE_PLUS_DAYS = {"postgres", "redshift", "oracle", "snowflake", "spark", "databricks", "hive", "duckdb", "teradata"}
+SPARK_FAMILY = {"spark", "databricks", "hive"}
 
 
 def _rewrite(tree, c, findings, flags):
@@ -818,7 +869,7 @@ def _rewrite(tree, c, findings, flags):
 
     if (c.src in CI_COLLATION) != (c.dst in CI_COLLATION) and (
             tree.find(exp.Group, exp.Distinct) or any(w.args.get("partition_by") for w in tree.find_all(exp.Window))
-            or any(isinstance(x, exp.Literal) and x.is_string for n in tree.find_all(exp.EQ, exp.NEQ, exp.In) for x in n.iter_expressions())):
+            or any(isinstance(x, exp.Literal) and x.is_string for n in tree.find_all(exp.EQ, exp.NEQ, exp.In, exp.LT, exp.GT, exp.LTE, exp.GTE) for x in n.iter_expressions())):
         flags.add("collation_eq")
 
     # 2c. ROUND of a computed value: DuckDB and SQLite round the binary double, the others the decimal
@@ -858,7 +909,8 @@ def _rewrite(tree, c, findings, flags):
     # already translates with the right offset.
     dow = {"postgres": ("duckdb", "DAYOFWEEK"), "redshift": ("duckdb", "DAYOFWEEK"), "duckdb": ("duckdb", "DAYOFWEEK"),
            "trino": ("trino", "DAY_OF_WEEK"), "presto": ("trino", "DAY_OF_WEEK"), "athena": ("trino", "DAY_OF_WEEK"),
-           "spark": ("spark", "DAYOFWEEK"), "databricks": ("spark", "DAYOFWEEK"), "hive": ("spark", "DAYOFWEEK")}
+           "spark": ("spark", "DAYOFWEEK"), "databricks": ("spark", "DAYOFWEEK"), "hive": ("spark", "DAYOFWEEK"),
+           "tsql": ("spark", "DAYOFWEEK")}  # SQL Server with the default DATEFIRST 7: Sunday = 1
     if c.src in dow and fam(c.src) != fam(c.dst) and c.src != c.dst:
         for ex in list(tree.find_all(exp.Extract)):
             unit = ex.this.name.upper() if isinstance(ex.this, (exp.Var, exp.Identifier, exp.Column)) else ""
@@ -930,6 +982,81 @@ def _rewrite(tree, c, findings, flags):
                 if isinstance(tbl, exp.Table) and tbl.name.lower() == "dual" and not tbl.args.get("db") and not sel.args.get("joins"):
                     findings.append(c.f("oracle_dual"))
                     sel.set("from_" if "from_" in sel.args else "from", None)
+
+    # 2h. second review (Dec 2026): more results that changed without a word, or output the target rejects
+    if c.src == "oracle" and c.dst != "oracle":
+        if any(col.args.get("join_mark") for col in tree.find_all(exp.Column)):
+            for sel in list(tree.find_all(exp.Select)):
+                if any(col.args.get("join_mark") for col in sel.find_all(exp.Column)):
+                    where = sel.args.get("where")
+                    findings.append(c.f("oracle_outer_join", expr=_short(where.this if where else sel, c.src)))
+            sqlglot_transforms.eliminate_join_marks(tree)
+        for sp in list(tree.find_all(exp.StrPosition)):
+            occ, pos = sp.args.get("occurrence"), sp.args.get("position")
+            neg = isinstance(pos, exp.Neg) or (isinstance(pos, exp.Literal) and pos.this.startswith("-"))
+            if (occ is not None and not (isinstance(occ, exp.Literal) and occ.this == "1")) or neg:
+                findings.append(c.f("instr_occurrence", expr=_short(sp, c.src)))
+        for col in list(tree.find_all(exp.Column)):
+            if col.name.upper() != "ROWNUM" or col.table or col.find_ancestor(exp.Select) is None:
+                continue
+            sel = col.find_ancestor(exp.Select)
+            cmp = col.parent
+            where = sel.args.get("where")
+            simple = (isinstance(cmp, (exp.LTE, exp.LT)) and cmp.this is col and isinstance(cmp.expression, exp.Literal)
+                      and where is not None and where.this is cmp and not sel.args.get("order") and not sel.args.get("limit"))
+            if simple:
+                n = int(cmp.expression.this) - (1 if isinstance(cmp, exp.LT) else 0)
+                findings.append(c.f("rownum_limit"))
+                sel.set("where", None)
+                sel.set("limit", exp.Limit(expression=exp.Literal.number(n)))
+            else:
+                findings.append(c.f("rownum", expr=_short(col if cmp is None or isinstance(cmp, exp.Select) else cmp, c.src)))
+                break
+    if c.src in NEG_SUBSTR and c.dst not in NEG_SUBSTR:
+        for sub in list(tree.find_all(exp.Substring)):
+            st = sub.args.get("start")
+            if isinstance(st, exp.Neg) and isinstance(st.this, exp.Literal) and not st.this.is_string:
+                findings.append(c.f("substr_negative", expr=_short(sub, c.src)))
+                right = exp.Right(this=sub.this.copy(), expression=st.this.copy())
+                ln = sub.args.get("length")
+                sub.replace(exp.Substring(this=right, start=exp.Literal.number(1), length=ln.copy()) if ln is not None else right)
+            elif isinstance(st, exp.Neg):
+                findings.append(c.f("substr_negative_expr", expr=_short(sub, c.src)))
+    if c.src == "tsql" and c.dst != "tsql":
+        for dt in list(tree.find_all(exp.DataType)):
+            if dt.this == exp.DataType.Type.FLOAT:
+                p = dt.expressions[0].this.this if dt.expressions and isinstance(dt.expressions[0].this, exp.Literal) else "53"
+                if int(p) > 24:
+                    findings.append(c.f("tsql_float", expr=_short(dt.parent if dt.parent is not None else dt, c.src)))
+                    dt.replace(exp.DataType.build("DOUBLE"))
+    if (c.src == "tsql") != (c.dst == "tsql"):
+        for av in tree.find_all(exp.Avg):
+            arg = av.this
+            if isinstance(arg, exp.Cast) or (arg is not None and arg.find(exp.Div, exp.Mul, exp.Cast)) or (
+                    isinstance(arg, exp.Literal) and "." in arg.this):
+                continue
+            findings.append(c.f("tsql_avg_int", expr=_short(av, c.src), other=c.dname if c.src == "tsql" else c.sname))
+            break
+    if c.src in DATE_PLUS_DAYS and c.dst not in DATE_PLUS_DAYS:
+        def _is_date(x):
+            return isinstance(x, exp.CurrentDate) or (isinstance(x, exp.Cast) and x.to.is_type(exp.DataType.Type.DATE))
+        for op in list(tree.find_all(exp.Add, exp.Sub)):
+            a, b = op.this, op.expression
+            if _is_date(a) and isinstance(b, exp.Literal) and not b.is_string:
+                n = b.copy() if isinstance(op, exp.Add) else exp.Literal.number(-int(b.this))
+                findings.append(c.f("date_plus_int", expr=_short(op, c.src)))
+                op.replace(exp.DateAdd(this=a.copy(), expression=n, unit=exp.Var(this="DAY")))
+    if c.dst == "oracle" and c.src != "oracle":
+        for lit in tree.find_all(exp.Literal):
+            if lit.is_string and lit.this == "":
+                findings.append(c.f("oracle_empty_target", expr=_short(lit.parent if lit.parent is not None else lit, c.src)))
+                break
+    if c.src in SPARK_FAMILY and c.dst not in SPARK_FAMILY:
+        if any(l.args.get("view") for l in tree.find_all(exp.Lateral)):
+            findings.append(c.f("lateral_view"))
+        ins = tree if isinstance(tree, exp.Insert) else tree.find(exp.Insert)
+        if ins is not None and (ins.find(exp.Partition) is not None):
+            findings.append(c.f("insert_partition"))
 
     # 3. ordered array aggregation on Spark-family targets (collect_list has no order)
     if fam(c.dst) == "spark":
@@ -1035,7 +1162,238 @@ def _generate(node, c, pretty=True):
 
 
 def _anonymous_names(tree):
-    return list(dict.fromkeys(fn.name.lower() for fn in tree.find_all(exp.Anonymous)))
+    return list(dict.fromkeys(fn.name.lower() for fn in tree.find_all(exp.Anonymous, exp.AnonymousAggFunc)))
+
+
+# ---------------------------------------------------------------- tables (CREATE TABLE ... (columns))
+
+_TEXT_BIG = {"postgres": "TEXT", "redshift": "VARCHAR(65535)", "snowflake": "VARCHAR", "bigquery": "STRING",
+             "spark": "STRING", "databricks": "STRING", "hive": "STRING", "athena": "STRING", "trino": "VARCHAR",
+             "presto": "VARCHAR", "tsql": "NVARCHAR(MAX)", "oracle": "CLOB", "mysql": "LONGTEXT", "duckdb": "VARCHAR",
+             "clickhouse": "String", "sqlite": "TEXT", "teradata": "CLOB"}
+_BINARY = {"postgres": "BYTEA", "redshift": "VARBYTE", "snowflake": "BINARY", "bigquery": "BYTES", "spark": "BINARY",
+           "databricks": "BINARY", "hive": "BINARY", "athena": "BINARY", "trino": "VARBINARY", "presto": "VARBINARY",
+           "tsql": "VARBINARY(MAX)", "oracle": "BLOB", "mysql": "LONGBLOB", "duckdb": "BLOB", "clickhouse": "String",
+           "sqlite": "BLOB", "teradata": "BLOB"}
+_JSONT = {"postgres": "JSONB", "redshift": "SUPER", "snowflake": "VARIANT", "bigquery": "JSON", "spark": "STRING",
+          "databricks": "STRING", "hive": "STRING", "athena": "STRING", "trino": "JSON", "presto": "JSON",
+          "tsql": "NVARCHAR(MAX)", "oracle": "CLOB", "mysql": "JSON", "duckdb": "JSON", "clickhouse": "String",
+          "sqlite": "TEXT", "teradata": "JSON"}
+_UUID = {"postgres": "UUID", "tsql": "UNIQUEIDENTIFIER", "duckdb": "UUID", "clickhouse": "UUID", "trino": "UUID", "presto": "UUID"}
+_NO_ARRAYS = {"tsql", "oracle", "mysql", "sqlite", "teradata", "redshift"}
+_UNSIGNED = {"mysql", "clickhouse", "duckdb"}
+_IDENTITY_GEN = {"postgres", "oracle", "databricks", "teradata", "tsql", "redshift", "snowflake"}
+_KEYS_NONE = {"bigquery", "spark", "hive", "athena", "trino", "presto", "clickhouse"}
+_KEYS_INFO = {"snowflake", "redshift", "databricks", "bigquery"}
+_VARCHAR_NEEDS_LEN = {"tsql", "mysql", "oracle", "teradata"}
+T_ = exp.DataType.Type
+
+
+def _type_sql(dt, dialect):
+    return dt.sql(dialect)
+
+
+def _ddl_type(dt, col, c, findings):
+    """Return the DataType to write for one column (or None to keep it), adding findings."""
+    t, dst = dt.this, c.dst
+    old = _type_sql(dt, c.src)
+    build = lambda s: exp.DataType.build(s, dialect=dst)
+
+    def fixed(new, code="ddl_type"):
+        nt = build(new) if isinstance(new, str) else new
+        findings.append(c.f(code, col=col, old=old, new=nt.sql(dst)))
+        return nt
+
+    def warn(new, why, why_pt):
+        nt = build(new) if isinstance(new, str) else new
+        f = c.f("ddl_type_warn", col=col, old=old, new=nt.sql(dst), why=why, why_pt=why_pt)
+        findings.append(f)
+        return nt
+
+    is_max = any(isinstance(p.this, exp.Var) and p.this.name.upper() == "MAX" for p in dt.expressions) or "(MAX)" in old.upper()
+    if c.src == "oracle" and t == T_.DATE and dst != "oracle":
+        new = {"tsql": "DATETIME2", "mysql": "DATETIME", "bigquery": "DATETIME"}.get(dst, "TIMESTAMP")
+        return fixed(new, "ddl_oracle_date")
+    if dst == "oracle" and t in (T_.DATETIME, T_.DATETIME2, T_.SMALLDATETIME, T_.TIMESTAMPNTZ):
+        return fixed("TIMESTAMP")
+    if dst == "oracle" and t == T_.BOOLEAN:
+        return fixed("NUMBER(1)")
+    if t in (T_.TEXT, T_.LONGTEXT, T_.MEDIUMTEXT) and (c.src in ("tsql", "oracle", "mysql", "teradata") or dst == "mysql") or is_max and t in (T_.VARCHAR, T_.NVARCHAR):
+        return fixed(_TEXT_BIG[dst]) if build(_TEXT_BIG[dst]).sql(dst) != old else None
+    if t in (T_.VARCHAR, T_.NVARCHAR) and not dt.expressions and dst in _VARCHAR_NEEDS_LEN:
+        return fixed(_TEXT_BIG[dst])
+    if t in (T_.IMAGE, T_.LONGBLOB, T_.MEDIUMBLOB, T_.BLOB) or (t == T_.VARBINARY and is_max):
+        if c.src == dst:
+            return None
+        return fixed(_BINARY[dst])
+    if t in (T_.JSON, T_.JSONB, T_.VARIANT, T_.OBJECT, T_.SUPER):
+        new = _JSONT[dst]
+        if build(new).sql(dst).upper() == old.upper():
+            return None
+        if new in ("STRING", "NVARCHAR(MAX)", "CLOB", "TEXT", "String"):
+            return warn(new, "JSON is stored as text: read it with the JSON functions of the new engine.",
+                        "O JSON fica guardado como texto: leia com as funções de JSON do banco novo.")
+        return fixed(new)
+    if t in (T_.UUID,) or old.upper() == "UNIQUEIDENTIFIER":
+        new = _UUID.get(dst) or ("STRING" if fam(dst) in ("spark", "bigquery") or dst in ("bigquery", "athena") else "VARCHAR(36)")
+        return fixed(new) if build(new).sql(dst).upper() != old.upper() else None
+    if t in (T_.MONEY, T_.SMALLMONEY):
+        return fixed("DECIMAL(19, 4)" if t == T_.MONEY else "DECIMAL(10, 4)")
+    if t == T_.BIT and dst != "tsql" and not dt.expressions:
+        return fixed("NUMBER(1)" if dst == "oracle" else "BOOLEAN")
+    if t in (T_.UTINYINT, T_.USMALLINT, T_.UMEDIUMINT, T_.UINT, T_.UBIGINT) and dst not in _UNSIGNED:
+        new = {T_.UTINYINT: "SMALLINT", T_.USMALLINT: "INT", T_.UMEDIUMINT: "INT", T_.UINT: "BIGINT", T_.UBIGINT: "DECIMAL(20, 0)"}[t]
+        if c.src == "tsql" and t == T_.UTINYINT:
+            return fixed(new)  # SQL Server TINYINT is 0 to 255
+        return fixed(new)
+    if t in (T_.TINYINT, T_.SMALLINT, T_.INT, T_.BIGINT, T_.MEDIUMINT) and dt.expressions:
+        new = exp.DataType(this=t)
+        if t == T_.TINYINT and c.src == "mysql" and dt.expressions and dt.expressions[0].this.this == "1":
+            return warn(new, "MySQL often uses TINYINT(1) as a true/false flag: use BOOLEAN if that is what it holds.",
+                        "O MySQL costuma usar TINYINT(1) como verdadeiro/falso: use BOOLEAN se for o caso.")
+        return new  # display width only: no finding needed
+    if t in (T_.ENUM, T_.ENUM8, T_.ENUM16, T_.SET):
+        vals = [e.name for e in dt.expressions if isinstance(e, exp.Literal)]
+        n = max([len(v) for v in vals] or [50])
+        new = f"VARCHAR({n})" if dst not in ("bigquery", "spark", "databricks", "hive", "athena") else "STRING"
+        return warn(new, "The list of allowed values is gone: add a CHECK rule or test the values on load.",
+                    "A lista de valores permitidos sumiu: acrescente uma regra CHECK ou teste os valores na carga.")
+    if t == T_.ARRAY and dst in _NO_ARRAYS:
+        return warn(_JSONT[dst], "The new engine has no array columns: the array is kept as JSON.",
+                    "O banco novo não tem colunas de array: o array fica como JSON.")
+    if t == T_.TIMESTAMPLTZ and dst not in ("snowflake", "oracle", "databricks", "spark"):
+        new = {"tsql": "DATETIMEOFFSET", "bigquery": "TIMESTAMP", "mysql": "TIMESTAMP"}.get(dst, "TIMESTAMPTZ")
+        return fixed(new)
+    if dst == "bigquery" and t in (T_.DATETIME, T_.DATETIME2, T_.SMALLDATETIME, T_.TIMESTAMPNTZ) or (
+            dst == "bigquery" and t == T_.TIMESTAMP and c.src not in ("bigquery",)):
+        return exp.DataType(this=T_.DATETIME)  # BigQuery TIMESTAMP is an instant in UTC; DATETIME is the wall clock
+    if t == T_.XML and dst not in ("tsql", "oracle", "postgres"):
+        return warn(_TEXT_BIG[dst], "XML is stored as text.", "O XML fica guardado como texto.")
+    return None
+
+
+def _ddl(tree, text, name, c, findings):
+    """CREATE TABLE with a column list: types, auto-numbering, keys and storage options for the target."""
+    schema = tree.this
+    cols = [e for e in schema.expressions if isinstance(e, exp.ColumnDef)]
+    props = tree.args.get("properties")
+    if props is not None and c.src != c.dst:
+        part_cols, what = [], []
+        for pr in props.expressions:
+            if isinstance(pr, exp.PartitionedByProperty) and isinstance(pr.this, exp.Schema):
+                part_cols += [e.copy() for e in pr.this.expressions if isinstance(e, exp.ColumnDef)]
+            what.append(pr.key.replace("property", "").replace("_", " ") or "option")
+        if part_cols and c.cross:
+            for pc in part_cols:
+                schema.append("expressions", pc)
+            findings.append(c.f("ddl_partition_cols", cols=", ".join(pc.name for pc in part_cols)))
+            cols += part_cols
+        if c.cross:
+            findings.append(c.f("ddl_properties", what=", ".join(dict.fromkeys(what))))
+            tree.set("properties", None)
+
+    pk_cols = []
+    for cd in cols:
+        dt = cd.args.get("kind")
+        col = cd.name
+        ident = False
+        if isinstance(dt, exp.DataType) and dt.this in (T_.SERIAL, T_.BIGSERIAL, T_.SMALLSERIAL):
+            cd.set("kind", exp.DataType(this={T_.SERIAL: T_.INT, T_.BIGSERIAL: T_.BIGINT, T_.SMALLSERIAL: T_.SMALLINT}[dt.this]))
+            ident = True
+        elif isinstance(dt, exp.DataType) and c.src != c.dst:
+            new = _ddl_type(dt, col, c, findings)
+            if new is not None:
+                cd.set("kind", new)
+        keep = []
+        for cc in cd.args.get("constraints") or []:
+            k = cc.args.get("kind")
+            if isinstance(k, (exp.GeneratedAsIdentityColumnConstraint, exp.AutoIncrementColumnConstraint)) and not (
+                    isinstance(k, exp.GeneratedAsIdentityColumnConstraint) and k.args.get("expression") is not None):
+                ident = True
+                continue
+            if isinstance(k, exp.PrimaryKeyColumnConstraint):
+                pk_cols.append(col)
+            keep.append(cc)
+        cd.set("constraints", keep)
+        if ident:
+            kt = cd.args.get("kind")
+            if c.dst not in ("oracle", "tsql", "snowflake") and isinstance(kt, exp.DataType) and kt.this in (T_.DECIMAL, T_.BIGDECIMAL) and (
+                    len(kt.expressions) < 2 or kt.expressions[1].this.this == "0"):
+                cd.set("kind", exp.DataType(this=T_.BIGINT))  # auto-numbering needs an integer column there
+            if c.dst in _IDENTITY_GEN:
+                kind = exp.GeneratedAsIdentityColumnConstraint(this=False, start=exp.Literal.number(1), increment=exp.Literal.number(1))
+                cd.set("constraints", [exp.ColumnConstraint(kind=kind)] + list(cd.args.get("constraints") or []))
+                findings.append(c.f("ddl_identity", col=col))
+            elif c.dst == "mysql":
+                cd.set("constraints", [exp.ColumnConstraint(kind=exp.AutoIncrementColumnConstraint())] + list(cd.args.get("constraints") or []))
+                findings.append(c.f("ddl_identity", col=col))
+            elif c.dst == "sqlite" and col in pk_cols:
+                cd.set("kind", exp.DataType(this=T_.INT))
+                findings.append(c.f("ddl_identity", col=col))
+            else:
+                findings.append(c.f("ddl_identity_none", col=col))
+        # a column that became BOOLEAN keeps a 0/1 default as FALSE/TRUE
+        nk = cd.args.get("kind")
+        if isinstance(nk, exp.DataType) and nk.this == T_.BOOLEAN:
+            for cc in cd.args.get("constraints") or []:
+                k = cc.args.get("kind")
+                if isinstance(k, exp.DefaultColumnConstraint) and isinstance(k.this, (exp.Literal, exp.Paren)):
+                    v = k.this.this if isinstance(k.this, exp.Paren) else k.this
+                    if isinstance(v, exp.Literal) and v.this in ("0", "1"):
+                        k.set("this", exp.Boolean(this=v.this == "1"))
+    for e in schema.expressions:
+        if isinstance(e, (exp.Constraint, exp.PrimaryKey)):
+            for pk in e.find_all(exp.PrimaryKey):
+                pk_cols += [i.name for i in pk.expressions]
+
+    has_keys = any(isinstance(e, (exp.Constraint, exp.PrimaryKey, exp.ForeignKey, exp.UniqueColumnConstraint)) for e in schema.expressions) or any(
+        isinstance(cc.args.get("kind"), (exp.PrimaryKeyColumnConstraint, exp.Reference, exp.UniqueColumnConstraint, exp.CheckColumnConstraint))
+        for cd in cols for cc in cd.args.get("constraints") or [])
+    if has_keys and c.cross:
+        if c.dst in _KEYS_NONE:
+            schema.set("expressions", [e for e in schema.expressions if isinstance(e, exp.ColumnDef)])
+            for cd in cols:
+                cd.set("constraints", [cc for cc in cd.args.get("constraints") or [] if not isinstance(
+                    cc.args.get("kind"), (exp.PrimaryKeyColumnConstraint, exp.Reference, exp.UniqueColumnConstraint, exp.CheckColumnConstraint))])
+            findings.append(c.f("ddl_keys_dropped"))
+        elif c.dst in _KEYS_INFO:
+            findings.append(c.f("ddl_keys_info"))
+            if c.dst == "databricks":  # a key column must be NOT NULL there
+                for cd in cols:
+                    if cd.name in pk_cols and not any(isinstance(cc.args.get("kind"), exp.NotNullColumnConstraint) for cc in cd.args.get("constraints") or []):
+                        cd.append("constraints", exp.ColumnConstraint(kind=exp.NotNullColumnConstraint()))
+    def _rank(cc):
+        k = cc.args.get("kind")
+        if isinstance(k, exp.NotNullColumnConstraint):
+            return 0 if c.dst == "databricks" else 2
+        if isinstance(k, (exp.GeneratedAsIdentityColumnConstraint, exp.AutoIncrementColumnConstraint, exp.DefaultColumnConstraint)):
+            return 1
+        return 3
+    for cd in cols:  # Oracle wants DEFAULT and IDENTITY before the constraints; Databricks NOT NULL first
+        cd.set("constraints", sorted(cd.args.get("constraints") or [], key=_rank))
+    if c.dst == "clickhouse" and c.src != "clickhouse":
+        order = "(" + ", ".join(pk_cols) + ")" if pk_cols else "tuple()"
+        tree.set("properties", exp.Properties(expressions=[
+            exp.EngineProperty(this=exp.var("MergeTree")),
+            exp.Order(expressions=[exp.Ordered(this=exp.column(x)) for x in pk_cols]) if pk_cols else exp.Order(expressions=[exp.Ordered(this=exp.Anonymous(this="tuple"))])]))
+        findings.append(c.f("ddl_clickhouse_engine", order=order))
+
+    _rewrite(tree, c, findings, set())
+    if c.dst == "clickhouse":
+        for cd in cols:  # a sorting key cannot be Nullable
+            if cd.name in pk_cols and isinstance(cd.args.get("kind"), exp.DataType):
+                cd.args["kind"].set("nullable", False)
+    try:
+        target_sql, unsupported = _generate(tree, c)
+    except Exception as e:  # pragma: no cover
+        detail = str(e)[:200]
+        return {"name": name, "kind": "error", "source": text, "target_sql": "", "select_sql": "", "deps": [],
+                "findings": [c.f("parse_error", detail=detail)], "error": detail}
+    for u in unsupported:
+        findings.append(c.f("unsupported", detail=u))
+    sel = exp.select(*[exp.column(cd.name) for cd in cols]).from_(exp.to_table(name)) if cols else exp.select("*").from_(exp.to_table(name))
+    return {"name": name, "kind": "ddl", "source": text, "target_sql": target_sql, "select_sql": sel.sql(c.dst),
+            "deps": [], "findings": findings, "error": None}
 
 
 # ---------------------------------------------------------------- one statement
@@ -1083,9 +1441,11 @@ def convert_statement(text, index, c, name_hint=None):
             name = _table_name(tbl)
         kind = "view" if tree.args["kind"].upper() == "VIEW" else "table"
         body = tree.expression
-        if kind == "table" and tree.args.get("properties") is not None and c.cross:
+        if kind == "table" and tree.args.get("properties") is not None and c.cross and body is not None:
             findings.append(c.f("ctas"))
             tree.set("properties", None)
+        if body is None and kind == "table" and isinstance(target, exp.Schema):
+            return _ddl(tree, text, name, c, findings)
         if body is None:
             msg = "CREATE without AS SELECT"
             return {"name": name, "kind": "error", "source": text, "target_sql": "", "select_sql": "", "deps": [],
@@ -1692,7 +2052,8 @@ def convert(text, options_json="{}"):
                         flat = " ".join(it["target_sql"].split())
                     it["flat_sql"] = _restore_hostvars(flat, it.get("placeholders") or [])
     items = [it for it in items if not it.get("superseded")]
-    live = [it for it in items if it["kind"] not in ("error", "procedure", "command")]
+    live = [it for it in items if it["kind"] not in ("error", "procedure", "command", "ddl")]
+    tables = [it for it in items if it["kind"] == "ddl"]
     order, deps = _order(live, c, batch_findings) if live else ([], {})
     files = []
     allowed = outputs_for(dst, src)
@@ -1701,6 +2062,14 @@ def convert(text, options_json="{}"):
         pass
     elif live:
         fmt, files = build_outputs(live, order, deps, c, dict(opts, output=fmt))
+    if tables and fmt not in ("assessment", "cobol"):
+        # tables first: everything else reads them
+        head = f"generated by Shiftproof {ENGINE_VERSION} (https://telpe.ai/shiftproof/) from {c.sname} to {c.dname}"
+        parts = [f"-- Tables for {c.dname}, {head}", "-- Run this file first: the views and queries read these tables.", ""]
+        for it in tables:
+            parts += [f"-- {it['name']}", it["target_sql"] + ";", ""]
+        files.insert(0, {"path": f"shiftproof_tables_{c.dst}.sql", "content": "\n".join(parts)})
+        order = [it["name"] for it in tables] + order
     if from_py or from_cobol:
         for it in items:  # show placeholders as they were written
             if it.get("placeholders"):
@@ -1757,17 +2126,18 @@ THEMES = [
      "Totals, averages and rounding can come out different after the move.",
      "Totais, médias e arredondamentos podem sair diferentes depois da troca.",
      {"int_div", "int_div_literal", "div_to_typed", "decimal_default", "decimal_unbounded", "mysql_div_scale", "sum_div",
-      "round_float", "db2_decimal"}),
+      "round_float", "db2_decimal", "tsql_float", "tsql_avg_int"}),
     ("text", "Text matching, ordering and grouping", "Comparação, ordem e agrupamento de texto",
      "Filters, groupings and sort orders on text can return different rows.",
      "Filtros, agrupamentos e ordenações em texto podem devolver linhas diferentes.",
      {"like_case", "like_case_warn", "collation_eq", "regexp_group", "db2_char", "nulls_order", "array_agg_order",
-      "array_agg_order_multi", "substr_zero", "tsql_len", "tsql_plus_concat", "oracle_empty", "oracle_concat_null"}),
+      "array_agg_order_multi", "substr_zero", "tsql_len", "tsql_plus_concat", "oracle_empty", "oracle_concat_null", "substr_negative",
+      "substr_negative_expr", "instr_occurrence", "oracle_empty_target"}),
     ("types", "Dates, JSON and data types", "Datas, JSON e tipos de dado",
      "Dates, JSON and conversions behave differently: some queries can fail or return empty values.",
      "Datas, JSON e conversões se comportam diferente: algumas consultas podem falhar ou devolver vazio.",
      {"cast_json", "cast_strict_to_lenient", "cast_lenient_to_strict", "json_extract", "json_scalar", "map_subscript",
-      "array_index", "datetime_pattern", "timezone", "datediff_version", "db2_days", "db2_duration", "td_date_int", "db2_cast_fn", "dow", "tsql_datediff", "tsql_datediff_day"}),
+      "array_index", "datetime_pattern", "timezone", "datediff_version", "db2_days", "db2_duration", "td_date_int", "db2_cast_fn", "dow", "tsql_datediff", "tsql_datediff_day", "date_plus_int"}),
     ("functions", "Functions without a direct equivalent", "Funções sem equivalente direto",
      "Some functions were rewritten or do not exist on the new engine; an engineer confirms each one.",
      "Algumas funções foram reescritas ou não existem no banco novo; um engenheiro confere cada uma.",
@@ -1775,7 +2145,8 @@ THEMES = [
     ("structure", "Objects and dependencies", "Objetos e dependências",
      "Names, duplicates and dependencies between objects that need a decision.",
      "Nomes, duplicados e dependências entre objetos que pedem uma decisão.",
-     {"ctas", "dup_view", "catalog_prefix", "cycle", "not_portable", "db2_dummy", "db2_isolation", "oracle_dual"}),
+     {"ctas", "dup_view", "catalog_prefix", "cycle", "not_portable", "db2_dummy", "db2_isolation", "oracle_dual", "oracle_outer_join", "rownum_limit", "rownum",
+      "lateral_view", "insert_partition"}),
     ("procedural", "Procedures, scripts and programs", "Procedures, scripts e programas",
      "Procedural logic is rewritten by hand: it is where most of the effort goes.",
      "A lógica procedural é reescrita à mão: é onde vai a maior parte do esforço.",
@@ -1926,7 +2297,7 @@ def convert_project(files_json, options_json="{}"):
                 for it in r["items"] for f in it["findings"] if f["level"] in ("error", "warning")]
         per_file.append({"path": path, "counts": r["counts"], "status": worst, "findings": todo, **nums})
         if r["files"]:
-            body = r["files"][0]["content"]
+            body = "\n".join(x["content"] for x in r["files"]) if per_fmt == "sql" else r["files"][0]["content"]
             name = path if src == "cobol" else re.sub(r"\.(py|bteq|btq|ddl|prc|pks|pkb|txt)$", "", path, flags=re.I)
             if src != "cobol" and not name.lower().endswith(".sql"):
                 name += ".sql"
@@ -1938,7 +2309,7 @@ def convert_project(files_json, options_json="{}"):
             out.append({"path": "output/" + f["path"], "content": f["content"]})
     if "parity" in chosen["outputs"] and chosen["output"] != "parity":
         par = json.loads(convert(whole, json.dumps(dict(opts, output="parity"))))
-        out += par["files"]
+        out += [x for x in par["files"] if not x["path"].startswith("shiftproof_tables_")]
     md, csv = assessment(chosen, lang)
     out.append({"path": "shiftproof_assessment.md", "content": md})
     out.append({"path": "shiftproof_assessment.csv", "content": csv})

@@ -4,13 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>MySQL to SQL Server migration: what changes in your SQL · Shiftproof</title>
-<meta name="description" content="3 differences the Shiftproof engine fixes or flags when SQL moves from MySQL to SQL Server, each with the query before and after.">
+<meta name="description" content="4 differences the Shiftproof engine fixes or flags when SQL moves from MySQL to SQL Server, each with the query before and after.">
 <link rel="canonical" href="https://telpe.ai/shiftproof/routes/mysql-to-tsql.html">
 <link rel="alternate" hreflang="en" href="https://telpe.ai/shiftproof/routes/mysql-to-tsql.html">
 <link rel="alternate" hreflang="pt-BR" href="https://telpe.ai/shiftproof/routes/pt/mysql-to-tsql.html">
 <meta name="theme-color" content="#ffffff">
-<link rel="stylesheet" href="../assets/sp.css?b=20261217a">
-<link rel="stylesheet" href="../routes/routes.css?b=20261217a">
+<link rel="stylesheet" href="../assets/sp.css?b=20261217b">
+<link rel="stylesheet" href="../routes/routes.css?b=20261217b">
 </head>
 <body>
 <header class="top"><div class="wrap">
@@ -21,11 +21,14 @@
 <main class="wrap rp">
 <p class="kicker">Migration route</p>
 <h1>MySQL <span class="arrow">→</span> SQL Server</h1>
-<p class="lead">When SQL moves from MySQL to SQL Server, these are the 3 things the Shiftproof 1.0 engine fixes or flags. Each one comes from converting a common query on this route; the SQL below is the engine&#x27;s real output.</p>
+<p class="lead">When SQL moves from MySQL to SQL Server, these are the 4 things the Shiftproof 1.0 engine fixes or flags. Each one comes from converting a common query on this route; the SQL below is the engine&#x27;s real output.</p>
 <p class="ctas"><a class="btn primary" href="../app.html?from=mysql&amp;to=tsql">Open this route in the converter</a> <a class="btn ghost" href="../quiz.html">Take the 10-question quiz</a></p>
 <ol class="rfs">
 <li class="rf"><p class="rf-msg"><span class="tag chk">check</span> Division 7 / 2: MySQL keeps only 4 extra decimals in a division (div_precision_increment), the other engine keeps all of them. Results differ after the 4th decimal; ROUND both sides if that matters.</p><div class="rf-code"><div><small>MySQL</small><pre>SELECT 7 / 2 AS ratio</pre></div><div><small>SQL Server, by Shiftproof</small><pre>SELECT
   CAST(7 AS FLOAT) / NULLIF(2, 0) AS ratio</pre></div></div></li>
+<li class="rf"><p class="rf-msg"><span class="tag chk">check</span> AVG(qty): SQL Server returns AVG of an integer column as an integer (the decimals are cut); MySQL keeps the decimals. If the column is an integer, the averages will differ.</p><div class="rf-code"><div><small>MySQL</small><pre>SELECT AVG(qty) AS avg_qty FROM sales.orders</pre></div><div><small>SQL Server, by Shiftproof</small><pre>SELECT
+  AVG(qty) AS avg_qty
+FROM sales.orders</pre></div></div></li>
 <li class="rf"><p class="rf-msg"><span class="tag fix">fixed</span> CAST(price AS DECIMAL): DECIMAL with no precision is DECIMAL(10, 0) in MySQL and DECIMAL(18, 0) in SQL Server. Written as DECIMAL(10, 0) to keep the digits.</p><div class="rf-code"><div><small>MySQL</small><pre>SELECT CAST(price AS DECIMAL) AS price_dec FROM sales.orders</pre></div><div><small>SQL Server, by Shiftproof</small><pre>SELECT
   CAST(price AS NUMERIC(10, 0)) AS price_dec
 FROM sales.orders</pre></div></div></li>

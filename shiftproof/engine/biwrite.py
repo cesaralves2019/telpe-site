@@ -278,7 +278,18 @@ def _field(u):
 
 def _proj(us):
     out = []
+    names = {u["name"] for u in us if not u.get("visual")}
     for i, u in enumerate(us):
+        if u.get("visual"):
+            # a Tableau table calculation: its base measures, then the visual calculation that reads them
+            for b in u["visual"]["bases"]:
+                if b["name"] not in names:
+                    names.add(b["name"])
+                    f, ref = _field(b)
+                    out.append({"field": f, "queryRef": ref, "nativeQueryRef": b["name"], "hidden": True})
+            out.append({"field": {"NativeVisualCalculation": {"Language": "dax", "Expression": u["visual"]["expr"], "Name": u["name"]}},
+                        "queryRef": "select" if i == 0 else f"select{i}", "nativeQueryRef": u["name"]})
+            continue
         f, ref = _field(u)
         p = {"field": f, "queryRef": ref, "nativeQueryRef": u["name"]}
         if not u.get("measure"):

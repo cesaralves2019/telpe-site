@@ -800,9 +800,14 @@ class TabToDax:
                             "INCLUDE com mais de uma dimensão precisa ser refeito com SUMMARIZE.")
                 return "BLANK()"
             return ("__include__", q_dax_table(f["table"]) + q_dax_col(f["out"]), self.x(e, False))
+        self.measure = True
+        if kind == "EXCLUDE" and dims and all(d[0] == "field" and self.fields.get(d[1], {}).get("kind") == "column" for d in dims):
+            cols = ", ".join(q_dax_table(self.fields[d[1]]["table"]) + q_dax_col(self.fields[d[1]]["out"]) for d in dims)
+            self.n.flag("review", "EXCLUDE became CALCULATE(..., REMOVEFILTERS(...)): it matches when the excluded columns are on the visual or in a slicer.",
+                        "O EXCLUDE virou CALCULATE(..., REMOVEFILTERS(...)): bate quando as colunas excluídas estão no visual ou numa segmentação.")
+            return f"CALCULATE({self.x(e, False)}, REMOVEFILTERS({cols}))"
         self.n.flag("manual", "EXCLUDE depends on the dimensions shown in each view. Rebuild it with CALCULATE and REMOVEFILTERS on the excluded columns.",
                     "O EXCLUDE depende das dimensões mostradas em cada visualização. Refaça com CALCULATE e REMOVEFILTERS nas colunas excluídas.")
-        self.measure = True
         return "BLANK()"
 
     def call(self, node, in_agg):
@@ -952,6 +957,16 @@ class TabToDax:
             self.n.flag("manual", f"{name}: DAX has no regular expressions. Move it to Power Query or to the database.",
                         f"{name}: o DAX não tem expressões regulares. Leve para o Power Query ou para o banco.")
             return "BLANK()"
+        if name == "USERNAME" and n == 0:
+            self.n.flag("review", "USERNAME() became USERPRINCIPALNAME(), the sign-in e-mail in Power BI. Tableau gives the Tableau user name: "
+                                  "check that the values you compare it with match. If it filters rows, make it a row-level security role.",
+                        "USERNAME() virou USERPRINCIPALNAME(), o e-mail de login no Power BI. O Tableau dá o nome de usuário do Tableau: "
+                        "confira se os valores comparados batem. Se ele filtra linhas, transforme em papel de segurança por linha.")
+            return "USERPRINCIPALNAME()"
+        if name == "PERCENTILE" and n == 2 and args[0][0] == "field" and self.fields.get(args[0][1], {}).get("kind") == "column":
+            self.measure = True
+            f = self.fields[args[0][1]]
+            return f"PERCENTILE.INC({q_dax_table(f['table'])}{q_dax_col(f['out'])}, {X(1)})"
         if name in ("USERNAME", "FULLNAME", "USERDOMAIN", "ISMEMBEROF", "ISUSERNAME", "ISFULLNAME"):
             self.n.flag("manual", f"{name} is user security. In Power BI it becomes a row-level security role with USERPRINCIPALNAME().",
                         f"{name} é segurança por usuário. No Power BI vira um papel de segurança por linha com USERPRINCIPALNAME().")
@@ -1206,10 +1221,20 @@ class DaxToTab:
             return X(0)
         if name == "CALCULATE" and n >= 1:
             return self.calculate(args, in_agg)
+        if name in ("TOTALYTD", "TOTALQTD", "TOTALMTD") and n == 2:
+            ti = self.time_intel(("call", "DATES" + name[5:], [args[1]]), args[0], in_agg, label=name)
+            if ti is not None:
+                return ti
         if name in self.TIME_INTEL:
             self.n.flag("manual", f"{name} is time intelligence. In Tableau use a date filter, a table calculation such as LOOKUP(..., -1) or a relative date calculation.",
                         f"{name} é inteligência de tempo. No Tableau use filtro de data, um cálculo de tabela como LOOKUP(..., -1) ou um cálculo de data relativa.")
             return "NULL"
+        if name in ("USERPRINCIPALNAME", "USERNAME") and n == 0:
+            self.n.flag("review", f"{name}() became USERNAME(), the Tableau user name. Power BI gives the sign-in e-mail: check that the values you compare it with match. "
+                                  "Row-level security roles become user filters on the data source.",
+                        f"{name}() virou USERNAME(), o nome de usuário do Tableau. O Power BI dá o e-mail de login: confira se os valores comparados batem. "
+                        "Papéis de segurança por linha viram filtros de usuário na fonte de dados.")
+            return "USERNAME()"
         if name in self.FILTER_FNS:
             self.n.flag("manual", f"{name} works on the filter context, which Tableau does not have. Rebuild it with a LOD expression or a filter.",
                         f"{name} trabalha no contexto de filtro, que o Tableau não tem. Refaça com uma expressão LOD ou um filtro.")
@@ -1298,6 +1323,52 @@ class DaxToTab:
         self.n.flag("manual", f"No Tableau translation for {name}().", f"Sem tradução para o Tableau de {name}().")
         return "NULL"
 
+    def time_intel(self, fn, expr, in_agg, label=None):
+        """CALCULATE(expr, <time function>) and TOTALxTD -> a Tableau table calculation, or None."""
+        name, a = fn[1], fn[2]
+        shown = label or name
+        unit = lambda node: node[1].upper() if node and node[0] == "id" else None
+
+        def lit(node):
+            if node[0] == "num" and "." not in node[1]:
+                return int(node[1])
+            if node[0] == "un" and node[1] == "-" and node[2][0] == "num":
+                return -int(node[2][1])
+            return None
+        e = self.x(expr, in_agg)
+        additive = expr[0] == "call" and expr[1] in ("SUM", "COUNT", "COUNTA", "COUNTROWS", "COUNTX", "SUMX")
+        if name in ("DATESYTD", "DATESQTD", "DATESMTD"):
+            period = {"DATESYTD": ("year", "ano"), "DATESQTD": ("quarter", "trimestre"), "DATESMTD": ("month", "mês")}[name]
+            if not additive and expr[0] != "meas":
+                return None
+            self.n.flag("review", f"{shown} became RUNNING_SUM: set Compute Using to the date and restart every {period[0]}. "
+                                  "It is right for sums and counts only.",
+                        f"{shown} virou RUNNING_SUM: em Calcular usando, escolha a data e reinicie a cada {period[1]}. "
+                        "Só está certo para somas e contagens.")
+            return f"RUNNING_SUM({e})"
+        if name in ("SAMEPERIODLASTYEAR", "PREVIOUSYEAR", "PREVIOUSQUARTER", "PREVIOUSMONTH", "PREVIOUSDAY"):
+            per = {"SAMEPERIODLASTYEAR": "year", "PREVIOUSYEAR": "year", "PREVIOUSQUARTER": "quarter", "PREVIOUSMONTH": "month", "PREVIOUSDAY": "day"}[name]
+            k = -1
+        elif name == "DATESINPERIOD" and len(a) == 4 and lit(a[2]) is not None and lit(a[2]) < 0 and unit(a[3]) and (
+                additive or expr[0] == "meas") and a[1][0] == "call" and a[1][1] in ("MAX", "LASTDATE"):
+            k, per = -lit(a[2]) - 1, unit(a[3]).lower()
+            pt = {"year": "ano", "quarter": "trimestre", "month": "mês", "day": "dia"}.get(per, per)
+            self.n.flag("review", f"DATESINPERIOD became WINDOW_SUM(..., -{k}, 0): a moving total over {k + 1} marks, right when the view shows one mark per {per} "
+                                  "and for sums and counts only.",
+                        f"DATESINPERIOD virou WINDOW_SUM(..., -{k}, 0): um total móvel de {k + 1} marcas, certo quando a visualização mostra uma marca por {pt} "
+                        "e só para somas e contagens.")
+            return f"WINDOW_SUM({e}, -{k}, 0)"
+        elif name in ("DATEADD", "PARALLELPERIOD") and len(a) == 3 and lit(a[1]) is not None and unit(a[2]):
+            per, k = unit(a[2]).lower(), lit(a[1])
+        else:
+            return None
+        pt = {"year": "ano", "quarter": "trimestre", "month": "mês", "day": "dia"}.get(per, per)
+        self.n.flag("review", f"{name} became LOOKUP(..., {k}): it is right when the view shows one mark per {per} along the date. "
+                              f"With a finer date level, change the offset (for example -12 for months against last year).",
+                    f"{name} virou LOOKUP(..., {k}): está certo quando a visualização mostra uma marca por {pt} ao longo da data. "
+                    f"Com um nível de data menor, mude o deslocamento (por exemplo -12 para meses contra o ano anterior).")
+        return f"LOOKUP({e}, {k})"
+
     def lod(self, text, in_agg):
         """A level of detail expression is a row-level value in Tableau: next to aggregates it needs an aggregate around it."""
         return text if (in_agg or self.is_column) else f"MIN({text})"
@@ -1328,6 +1399,10 @@ class DaxToTab:
                 return self.lod(f"{{EXCLUDE {excl} : {self.x(expr, True)}}}", in_agg)
             else:
                 inner = f[1] if f[0] == "call" else "a table expression"
+                if f[0] == "call" and f[1] in self.TIME_INTEL and len(args) == 2:
+                    ti = self.time_intel(f, expr, in_agg)
+                    if ti is not None:
+                        return ti
                 if f[0] == "call" and f[1] in self.TIME_INTEL:
                     self.n.flag("manual", f"CALCULATE with {f[1]} is time intelligence. In Tableau use a date filter or a table calculation such as LOOKUP(..., -1).",
                                 f"CALCULATE com {f[1]} é inteligência de tempo. No Tableau use filtro de data ou um cálculo de tabela como LOOKUP(..., -1).")
@@ -1374,3 +1449,167 @@ def dax_to_tableau(expr, columns, measures, home, is_column=False):
     if tr.n.level == "manual":
         return {"formula": "NULL", "draft": out, "level": "manual", "why": tr.n.why, "helpers": []}
     return {"formula": out, "level": tr.n.level, "why": tr.n.why, "helpers": sorted(set(tr.helpers))}
+
+
+# ------------------------------------------------------------------ Tableau table calculations -> Power BI visual calculations
+# A table calculation runs over the marks of one sheet. Power BI's visual calculations do the same over the rows of
+# one visual, so the formula becomes a visual calculation on each chart that uses it. The aggregates inside it become
+# ordinary model measures ("bases"), which the visual calculation reads by name.
+
+VC_AGGX = {"SUM": "SUMX", "AVG": "AVERAGEX", "MIN": "MINX", "MAX": "MAXX", "COUNT": "COUNTX", "MEDIAN": "MEDIANX"}
+VC_MANUAL = {"FIRST", "LAST", "SIZE", "PREVIOUS_VALUE", "RANK_MODIFIED", "RANK_PERCENTILE", "WINDOW_STDEV", "WINDOW_VAR",
+             "WINDOW_PERCENTILE", "WINDOW_CORR", "WINDOW_COVAR", "SCRIPT_REAL", "SCRIPT_STR", "SCRIPT_INT", "SCRIPT_BOOL",
+             "MODEL_EXTENSION_REAL", "MODEL_PERCENTILE", "MODEL_QUANTILE"}
+
+
+def has_table_calc(node):
+    return any(n[0] == "call" and n[1] in T_TABLE_CALC and n[1] != "TOTAL" for n in walk(node))
+
+
+def _int_lit(node):
+    if node[0] == "num" and "." not in node[1]:
+        return int(node[1])
+    if node[0] == "un" and node[1] == "-" and node[2][0] == "num" and "." not in node[2][1]:
+        return -int(node[2][1])
+    if node[0] == "paren":
+        return _int_lit(node[1])
+    return None
+
+
+def tableau_to_visual(formula, fields, home):
+    """A Tableau formula with table calculations -> {"expr", "bases": [dax], "level", "why"}, or None without one.
+
+    In "expr", base measure i is written {{B<i>}}; the caller puts in the measure names."""
+    try:
+        tree = parse_tableau(formula)
+    except FormulaError:
+        return None
+    if not has_table_calc(tree):
+        return None
+    n = Notes()
+    bases = []
+    holes = {}
+
+    def base(node):
+        tr = TabToDax(fields, home)
+        try:
+            dax = tr.run(node)
+        except FormulaError as e:
+            n.flag("manual", f"Could not translate ({e}).", f"Não foi possível traduzir ({e}).")
+            dax = "BLANK()"
+        if isinstance(dax, tuple):
+            dax = f"SUMX(VALUES({dax[1]}), CALCULATE({dax[2]}))"
+        for w in tr.n.why:
+            n.flag(w["level"], w["en"], w["pt"])
+        if tr.lods:
+            n.flag("manual", "A FIXED expression inside a table calculation: rebuild it by hand.",
+                   "Uma expressão FIXED dentro de um cálculo de tabela: refaça à mão.")
+        if dax not in bases:
+            bases.append(dax)
+        return "{{B%d}}" % bases.index(dax)
+
+    def vc(node):
+        """Visual-calculation DAX for a node that holds a table calculation or an aggregate."""
+        if not has_table_calc(node):
+            if tableau_is_agg(node, lambda nm: fields.get(nm, {}).get("kind") == "aggcalc"):
+                return base(node)
+            return None  # constants and operators: translated with the skeleton
+        if node[0] == "call" and node[1] in T_TABLE_CALC:
+            return tc(node)
+        return None
+
+    def tc(node):
+        name, args = node[1], node[2]
+        if name in VC_MANUAL:
+            n.flag("manual", f"{name} has no visual-calculation equivalent: rebuild it by hand.",
+                   f"{name} não tem equivalente em cálculo visual: refaça à mão.")
+            return "BLANK()"
+        A = [skeleton(a) for a in args]
+        if name == "INDEX":
+            return "ROWNUMBER(ROWS)"
+        if name == "RUNNING_SUM" and len(A) == 1:
+            return f"RUNNINGSUM({A[0]})"
+        if name.startswith("RUNNING_") and len(A) == 1:
+            fn = VC_AGGX.get(name.split("_", 1)[1])
+            if fn:
+                return f"{fn}(WINDOW(1, ABS, 0, REL, ROWS), {A[0]})"
+        if name.startswith("WINDOW_") and len(A) in (1, 3):
+            fn = VC_AGGX.get(name.split("_", 1)[1])
+            if fn:
+                if len(A) == 1:
+                    return f"{fn}(WINDOW(1, ABS, -1, ABS, ROWS), {A[0]})"
+                a, b = _int_lit(args[1]), _int_lit(args[2])
+                if a is not None and b is not None:
+                    return f"{fn}(WINDOW({a}, REL, {b}, REL, ROWS), {A[0]})"
+        if name == "LOOKUP" and len(A) == 2:
+            k = _int_lit(args[1])
+            if k == -1:
+                return f"PREVIOUS({A[0]})"
+            if k == 1:
+                return f"NEXT({A[0]})"
+            if k == 0:
+                return A[0]
+            if k is not None:
+                return f"CALCULATE({A[0]}, OFFSET({k}, ROWS))"
+        if name in ("RANK", "RANK_DENSE", "RANK_UNIQUE") and len(A) in (1, 2):
+            order = "ASC" if len(args) == 2 and args[1][0] == "str" and args[1][1].lower() == "asc" else "DESC"
+            if name == "RANK_UNIQUE":
+                return f"ROWNUMBER(ROWS, ORDERBY({A[0]}, {order}))"
+            return f"RANK({'DENSE' if name == 'RANK_DENSE' else 'SKIP'}, ROWS, ORDERBY({A[0]}, {order}))"
+        n.flag("manual", f"{name} with these arguments has no visual-calculation form: rebuild it by hand.",
+               f"{name} com estes argumentos não tem forma em cálculo visual: refaça à mão.")
+        return "BLANK()"
+
+    def skeleton(node):
+        """Translate node: pieces with aggregates or table calculations become holes, the rest goes through TabToDax."""
+        direct = vc(node)
+        if direct is not None:
+            return direct
+        k = node[0]
+        if k in ("field",):
+            f = fields.get(node[1], {})
+            if f.get("kind") in ("column", "rowcalc"):
+                n.flag("manual", f"[{node[1]}] is read row by row inside a table calculation: rebuild it by hand.",
+                       f"[{node[1]}] é lido linha a linha dentro de um cálculo de tabela: refaça à mão.")
+                return "BLANK()"
+        # replace every child that needs a hole with a placeholder field, translate, then fill the holes
+        sub = {}
+
+        def mark(x):
+            if isinstance(x, tuple) and x and isinstance(x[0], str):
+                v = vc(x)
+                if v is not None:
+                    key = f"zzvc{len(holes)}zz"
+                    holes[key] = v
+                    sub[key] = v
+                    return ("field", key)
+                if has_table_calc(x) or tableau_is_agg(x, lambda nm: fields.get(nm, {}).get("kind") == "aggcalc"):
+                    return tuple(mark(p) for p in x) if x[0] not in ("call",) else (x[0], x[1], [mark(a) for a in x[2]])
+                return x
+            if isinstance(x, list):
+                return [mark(y) for y in x]
+            if isinstance(x, tuple):
+                return tuple(mark(y) for y in x)
+            return x
+        marked = mark(node) if node[0] != "call" else (node[0], node[1], [mark(a) for a in node[2]])
+        fx = dict(fields)
+        for key in sub:
+            fx[key] = {"kind": "aggcalc", "out": key, "table": home, "type": "real"}
+        tr = TabToDax(fx, home)
+        try:
+            dax = tr.run(marked)
+        except FormulaError as e:
+            n.flag("manual", f"Could not translate ({e}).", f"Não foi possível traduzir ({e}).")
+            return "BLANK()"
+        for w in tr.n.why:
+            n.flag(w["level"], w["en"], w["pt"])
+        for key, v in sub.items():
+            dax = dax.replace(q_dax_col(key), v)
+        return dax
+
+    expr = skeleton(tree)
+    n.flag("review", "Rebuilt as a visual calculation on each chart that uses it. Tableau runs table calculations across the table by default "
+                     "('Compute using'); check that the direction matches the chart.",
+           "Refeito como cálculo visual em cada gráfico que o usa. O Tableau roda cálculos de tabela pela tabela por padrão "
+           "('Calcular usando'); confira se a direção bate com o gráfico.")
+    return {"expr": expr, "bases": bases, "level": n.level, "why": n.why}
