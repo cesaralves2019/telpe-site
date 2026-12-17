@@ -28,7 +28,8 @@ LEVELS = ["info", "fixed", "warning", "error"]
 FREE_VERIFY = 3  # objects compared without a Pro key
 
 
-EXT = {shiftproof.PYSPARK: (".py",), "cobol": (".cbl", ".cob", ".cpy", ".pco", ".sqb", ".CBL", ".COB")}
+EXT = {shiftproof.PYSPARK: (".py",), "cobol": (".cbl", ".cob", ".cpy", ".pco", ".sqb", ".CBL", ".COB"),
+       "abap": (".abap", ".asddls", ".ddls", ".acds", ".tabl.xml", ".dtel.xml", ".astabldt")}
 
 
 def _collect(paths, source):
@@ -56,14 +57,21 @@ def _collect(paths, source):
 
 
 def _run(files, args, output=None, filename=None):
-    if args.source in (shiftproof.PYSPARK, "cobol"):
+    context = ""
+    if args.source == "abap":
+        # Dictionary files (abapGit .tabl.xml / .dtel.xml, a DD03L export) are context, not code
+        ctx = [(p, t) for p, t in files if p.lower().endswith((".xml", ".csv"))]
+        files = [(p, t) for p, t in files if (p, t) not in ctx]
+        context = "\n".join(t for _, t in ctx) + "\n" + "\n".join(open(f, encoding="utf-8").read() for f in getattr(args, "sap_context", None) or [])
+        text = "\n".join(f"*@@shiftproof-file {p}\n{t}" for p, t in files)
+    elif args.source in (shiftproof.PYSPARK, "cobol"):
         text = "\n\n".join(t for _, t in files)
     else:
         text = "\n\n".join(t.strip().rstrip(";") + ";" for _, t in files)
     opts = {"source": args.source, "target": args.target, "output": output or getattr(args, "output", None),
             "mode": getattr(args, "mode", "materialize"), "target_db": getattr(args, "target_db", ""),
             "s3_path": getattr(args, "s3_path", ""), "lang": getattr(args, "lang", "en"),
-            "filename": filename or ""}
+            "filename": filename or "", "sap_context": context, "sap_client": getattr(args, "sap_client", "") or ""}
     return json.loads(shiftproof.convert(text, json.dumps(opts)))
 
 
@@ -244,13 +252,15 @@ def _verify(args):
 def main(argv=None):
     ap = argparse.ArgumentParser(prog="shiftproof", description="Move SQL between data engines and prove it returns the same answer.")
     sub = ap.add_subparsers(dest="cmd", required=True)
-    engines = sorted(shiftproof.DIALECTS) + [shiftproof.PYSPARK] + sorted(shiftproof.LEGACY)
+    engines = sorted(shiftproof.DIALECTS) + [shiftproof.PYSPARK] + sorted(shiftproof.LEGACY) + sorted(shiftproof.SAP)
 
     def common(p):
         p.add_argument("paths", nargs="+", help="files, folders or globs ('-' for stdin)")
         p.add_argument("--from", dest="source", required=True, choices=engines)
-        p.add_argument("--to", dest="target", required=True, choices=sorted(shiftproof.DIALECTS))
+        p.add_argument("--to", dest="target", required=True, choices=sorted(shiftproof.DIALECTS) + sorted(shiftproof.TARGETS_EXTRA))
         p.add_argument("--lang", default="en", choices=["en", "pt"])
+        p.add_argument("--sap-context", action="append", help="SAP source: ABAP Dictionary definitions (define table, DD03L export, abapGit .tabl.xml)")
+        p.add_argument("--sap-client", default="", help="SAP source: the client (MANDT) to add where ABAP filters by it implicitly")
 
     p = sub.add_parser("convert", help="write the converted output files")
     common(p)

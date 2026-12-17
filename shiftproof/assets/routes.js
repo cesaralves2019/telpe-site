@@ -5,9 +5,13 @@ export const DIALECTS = {
   mysql: "MySQL", tsql: "SQL Server", oracle: "Oracle", duckdb: "DuckDB", clickhouse: "ClickHouse", sqlite: "SQLite",
   teradata: "Teradata",
 };
-export const SOURCES = { pyspark: "PySpark / AWS Glue job (.py)", ...DIALECTS, db2: "IBM Db2", cobol: "COBOL + embedded SQL (Db2)" };
+export const SOURCES = { pyspark: "PySpark / AWS Glue job (.py)", ...DIALECTS, db2: "IBM Db2", cobol: "COBOL + embedded SQL (Db2)",
+  abap: "SAP ABAP (ABAP SQL, CDS, AMDP, BW)" };
+// targets: every SQL engine, plus SAP (ABAP SQL and CDS views)
+export const TARGETS = { ...DIALECTS, abap: "SAP ABAP (ABAP SQL, CDS)" };
 export const SPARKISH = new Set(["spark", "databricks", "hive"]);
 export function outputsFor(target, source) {
+  if (target === "abap") return ["cds", "abap", "assessment"];
   if (source === "cobol") return ["cobol", "sql", "assessment", "parity"];
   let out = ["sql", "dbt"];
   if (SPARKISH.has(target)) out = (target === "hive" ? ["glue", "pyspark"] : ["glue", "pyspark", "databricks"]).concat(out);

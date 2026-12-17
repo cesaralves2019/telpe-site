@@ -8,12 +8,15 @@ let ready = null;
 async function boot() {
   const { loadPyodide } = await import(PYODIDE + "pyodide.mjs");
   const py = await loadPyodide({ indexURL: PYODIDE });
-  const [whl, src] = await Promise.all([
+  const [whl, src, sap] = await Promise.all([
     fetch(ENGINE + WHEEL).then((r) => { if (!r.ok) throw new Error("engine " + r.status); return r.arrayBuffer(); }),
     fetch(ENGINE + "shiftproof.py?b=" + BUILD).then((r) => { if (!r.ok) throw new Error("engine " + r.status); return r.text(); }),
+    // SAP ABAP (ABAP SQL, CDS, AMDP, BW routines), imported by shiftproof.py when the source or target is ABAP
+    fetch(ENGINE + "sap.py?b=" + BUILD).then((r) => { if (!r.ok) throw new Error("engine " + r.status); return r.text(); }),
   ]);
   py.unpackArchive(new Uint8Array(whl), "wheel");
   py.FS.writeFile("/home/pyodide/shiftproof.py", src);
+  py.FS.writeFile("/home/pyodide/sap.py", sap);
   py.runPython("import sys; sys.path.insert(0, '/home/pyodide')");
   const mod = py.pyimport("shiftproof");
   return { convert: mod.convert, report: mod.report_markdown, project: mod.convert_project, kit: mod.copy_kit };

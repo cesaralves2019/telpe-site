@@ -1,9 +1,9 @@
 // Shiftproof converter page.
-import * as ws from "./workspace-ui.js?b=20261217b";
-import { writeZip } from "./zip.js?b=20261217b";
-import { DIALECTS, SOURCES, outputsFor } from "./routes.js?b=20261217b";
+import * as ws from "./workspace-ui.js?b=20261217c";
+import { writeZip } from "./zip.js?b=20261217c";
+import { TARGETS as DIALECTS, SOURCES, outputsFor } from "./routes.js?b=20261217c";
 const FREE_LIMIT = 3;
-const BUILD = "20261217b";
+const BUILD = "20261217c";
 const $ = (s) => document.querySelector(s);
 // "Wrong conversion?": a GitHub issue filled with the route, the statement, the output and the findings
 function wrongUrl(it) {
@@ -20,9 +20,88 @@ const t = (k, v) => window.SP.t(k, v);
 const PRESETS = [
   ["athena", "spark", "glue"], ["snowflake", "databricks", "databricks"], ["pyspark", "athena", "sql"],
   ["teradata", "snowflake", "assessment"], ["cobol", "oracle", "cobol"], ["oracle", "postgres", "assessment"],
+  ["abap", "snowflake", "sql"],
 ];
+// table definitions for the ABAP example (SAP context): client, keys and types make the conversion exact
+const SAP_CONTEXT_SAMPLE = `define table vbak {
+  key mandt : mandt not null;
+  key vbeln : vbeln_va not null;
+  erdat : erdat;
+  auart : auart;
+  vkorg : vkorg;
+  netwr : netwr_ap;
+  waerk : waers;
+  kunnr : kunnr;
+  faksk : abap.char(2);
+}
+define table vbap {
+  key mandt : mandt not null;
+  key vbeln : vbeln_va not null;
+  key posnr : posnr_va not null;
+  matnr : matnr;
+  kwmeng : kwmeng;
+  netwr : netwr_ap;
+}`;
 
 const SAMPLES = {
+  abap: `REPORT zsales_report.
+
+TABLES: vbak.
+SELECT-OPTIONS: s_vkorg FOR vbak-vkorg,
+                s_erdat FOR vbak-erdat.
+PARAMETERS: p_auart TYPE vbak-auart DEFAULT 'TA'.
+
+DATA lt_orders TYPE STANDARD TABLE OF vbak.
+
+START-OF-SELECTION.
+  " Orders of the period: selection ranges, IS INITIAL, implicit client
+  SELECT vbeln erdat vkorg netwr waerk
+    FROM vbak
+    INTO CORRESPONDING FIELDS OF TABLE lt_orders
+    WHERE vkorg IN s_vkorg
+      AND erdat IN s_erdat
+      AND auart EQ p_auart
+      AND faksk IS INITIAL.
+
+  " Items of those orders
+  IF lt_orders IS NOT INITIAL.
+    SELECT vbeln, posnr, matnr, kwmeng, netwr
+      FROM vbap
+      FOR ALL ENTRIES IN @lt_orders
+      WHERE vbeln = @lt_orders-vbeln
+      INTO TABLE @DATA(lt_items).
+  ENDIF.
+
+  " Top customers
+  SELECT FROM vbak AS h
+    INNER JOIN vbap AS i ON h~vbeln = i~vbeln
+    LEFT OUTER JOIN kna1 AS k ON k~kunnr = h~kunnr
+    FIELDS h~kunnr, k~name1, SUM( i~netwr ) AS total,
+           division( SUM( i~kwmeng ), COUNT(*), 2 ) AS avg_qty
+    WHERE h~erdat <= @sy-datum
+    GROUP BY h~kunnr, k~name1
+    ORDER BY total DESCENDING
+    INTO TABLE @DATA(lt_top)
+    UP TO 10 ROWS.
+
+*@@shiftproof-file Z_I_SALESITEM.asddls
+@AccessControl.authorizationCheck: #CHECK
+@EndUserText.label: 'Sales order items'
+define view entity Z_I_SalesItem
+  as select from vbap as i
+    inner join vbak as h on h.vbeln = i.vbeln
+  association [0..1] to kna1 as _Customer on $projection.SoldTo = _Customer.kunnr
+{
+  key i.vbeln as SalesOrder,
+  key i.posnr as Item,
+      h.kunnr as SoldTo,
+      _Customer.name1 as CustomerName,
+      cast( i.netwr as abap.dec( 15, 2 ) ) as NetAmount,
+      dats_days_between( h.erdat, $session.system_date ) as AgeDays,
+      case when i.matnr = '' then 'SERVICE' else 'MATERIAL' end as ItemType
+}
+where h.auart = 'TA'
+`,
   presto: `-- Example: three Athena views that depend on each other
 CREATE OR REPLACE VIEW "AwsDataCatalog"."sales"."orders_clean" AS
 SELECT
@@ -249,6 +328,8 @@ let tab = "report";
 function status(text, err) { const s = $("#status"); s.textContent = text; s.classList.toggle("err", !!err); }
 function toast(text, ms) { const el = $("#toast"); el.textContent = text; el.classList.add("on"); setTimeout(() => el.classList.remove("on"), ms || 1400); }
 function esc(s) { return String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
+// one converted statement as it is pasted: SQL ends with ";", ABAP SQL already ends with "." and CDS has no terminator
+function stmt(it) { return last && last.target === "abap" ? it.target_sql : it.target_sql + ";"; }
 function rich(s) { return esc(s).replace(/`([^`]+)`/g, "<code>$1</code>"); }
 
 function fillOutputs() {
@@ -261,12 +342,14 @@ function fillOutputs() {
 function syncJobOpts() {
   const job = ["glue", "pyspark"].includes($("#output").value);
   document.querySelectorAll(".job-opt").forEach((el) => { el.hidden = !job; });
+  $("#sapopts").hidden = $("#from").value !== "abap";
 }
 function options() {
   return { source: $("#from").value, target: $("#to").value, output: $("#output").value,
            mode: $("#mode").value, target_db: $("#db").value, s3_path: $("#s3").value,
            limit: ws.account.state().pro ? 0 : FREE_LIMIT,
-           lang: window.SP.lang, filename: lastFile || "program.cbl" };
+           lang: window.SP.lang, filename: lastFile || "program.cbl",
+           sap_context: $("#from").value === "abap" ? $("#sapctx").value : "", sap_client: $("#sapclient").value.trim() };
 }
 function remember() {
   localStorage.setItem("sp.from", $("#from").value);
@@ -326,7 +409,7 @@ function render() {
   } else if (tab === "sql") {
     last.items.forEach((it, i) => {
       if (["error", "procedure", "command"].includes(it.kind)) return;
-      html += `<div class="out-head"><b>${esc(it.name)}</b><button class="btn ghost small" data-copy="sql:${i}">${esc(t("app.copy"))}</button></div><pre class="out">${esc(it.target_sql)};</pre>`;
+      html += `<div class="out-head"><b>${esc(it.name)}</b><button class="btn ghost small" data-copy="sql:${i}">${esc(t("app.copy"))}</button></div><pre class="out">${esc(stmt(it))}</pre>`;
     });
   } else {
     const files = last.files || [];
@@ -358,7 +441,7 @@ function downloadFiles() {
 async function aiReview() {
   const outEl = $("#ai-out");
   const live = last ? last.items.filter((i) => i.kind !== "error") : [];
-  const script = ["pyspark", "cobol"].includes($("#from").value) ? $("#sql").value : "";
+  const script = ["pyspark", "cobol", "abap"].includes($("#from").value) ? $("#sql").value : "";
   if (!live.length && !script.trim()) { outEl.textContent = t("ai.need"); outEl.classList.add("on"); return; }
   const key = $("#ai-key").value.trim();
   if (!key) { outEl.textContent = t("ai.needKey"); outEl.classList.add("on"); $("#ai-key").focus(); return; }
@@ -392,7 +475,7 @@ function fillSelects() {
   renderPresets();
 }
 function renderPresets() {
-  const label = (f) => f === "pyspark" ? "Glue / PySpark .py" : f === "cobol" ? "COBOL" : SOURCES[f];
+  const label = (f) => f === "pyspark" ? "Glue / PySpark .py" : f === "cobol" ? "COBOL" : f === "abap" ? "SAP ABAP" : SOURCES[f];
   $("#presets").innerHTML = PRESETS.map(([f, to2, o], i) => `<button class="preset" data-i="${i}">${esc(label(f))} → ${esc(to2 === "spark" && o === "glue" ? "AWS Glue" : DIALECTS[to2])}${o === "assessment" ? " · " + esc(t("out.assessment")) : ""}</button>`).join("");
 }
 function applyPreset(i) {
@@ -401,6 +484,7 @@ function applyPreset(i) {
   $("#from").value = f; $("#to").value = to; fillOutputs(); $("#output").value = o; syncJobOpts();
   const cur = $("#sql").value;
   if (changedSource || !cur.trim() || Object.values(SAMPLES).includes(cur)) $("#sql").value = sampleFor(f);
+  if (f === "abap" && !$("#sapctx").value.trim()) $("#sapctx").value = SAP_CONTEXT_SAMPLE;
   run();
 }
 
@@ -416,17 +500,28 @@ document.addEventListener("DOMContentLoaded", () => {
     if ((e.ctrlKey || e.metaKey) && e.key === "Enter") { e.preventDefault(); run(); }
     if (e.key === "Tab" && !e.shiftKey) { e.preventDefault(); const ta = e.target, s = ta.selectionStart; ta.setRangeText("  ", s, ta.selectionEnd, "end"); }
   });
-  $("#sample").addEventListener("click", () => { $("#sql").value = sampleFor($("#from").value); run(); });
+  $("#sample").addEventListener("click", () => {
+    $("#sql").value = sampleFor($("#from").value);
+    if ($("#from").value === "abap" && !$("#sapctx").value.trim()) $("#sapctx").value = SAP_CONTEXT_SAMPLE;
+    run();
+  });
   $("#clear").addEventListener("click", () => { $("#sql").value = ""; localStorage.removeItem("sp.sql"); last = null; render(); $("#sql").focus(); });
   $("#swap").addEventListener("click", () => {
     const f = $("#from").value, to = $("#to").value;
-    const converted = last ? last.items.filter((i) => !["error", "procedure", "command"].includes(i.kind)).map((i) => i.target_sql + ";").join("\n\n") : "";
-    $("#from").value = to; $("#to").value = f === "pyspark" ? "spark" : (f === "db2" || f === "cobol") ? "postgres" : f;
+    const converted = last ? last.items.filter((i) => !["error", "procedure", "command"].includes(i.kind)).map(stmt).join("\n\n") : "";
+    // SAP ABAP works both ways; the other legacy sources come back as PostgreSQL
+    $("#from").value = SOURCES[to] ? to : "postgres"; $("#to").value = f === "pyspark" ? "spark" : (f === "db2" || f === "cobol") ? "postgres" : f;
     fillOutputs();
     if (converted) $("#sql").value = converted;
     run();
   });
-  $("#from").addEventListener("change", () => { fillOutputs(); const cur = $("#sql").value; if (!cur.trim() || Object.values(SAMPLES).includes(cur)) $("#sql").value = sampleFor($("#from").value); run(); });
+  $("#from").addEventListener("change", () => {
+    fillOutputs();
+    const cur = $("#sql").value;
+    if (!cur.trim() || Object.values(SAMPLES).includes(cur)) $("#sql").value = sampleFor($("#from").value);
+    if ($("#from").value === "abap" && !$("#sapctx").value.trim()) $("#sapctx").value = SAP_CONTEXT_SAMPLE;
+    run();
+  });
   $("#to").addEventListener("change", () => { fillOutputs(); run(); });
   $("#output").addEventListener("change", () => { syncJobOpts(); tab = "files"; run(); });
   $("#presets").addEventListener("click", (e) => { const b = e.target.closest(".preset"); if (b) applyPreset(+b.dataset.i); });
@@ -435,7 +530,16 @@ document.addEventListener("DOMContentLoaded", () => {
     if (files.some((f) => /\.py$/i.test(f.name))) { $("#from").value = "pyspark"; fillOutputs(); }
     if (files.some((f) => /\.(cbl|cob|cpy|pco|sqb)$/i.test(f.name))) { $("#from").value = "cobol"; fillOutputs(); }
     if (files.some((f) => /\.(bteq|btq)$/i.test(f.name))) { $("#from").value = "teradata"; fillOutputs(); }
-    const py = $("#from").value === "pyspark", cob = $("#from").value === "cobol";
+    if (files.some((f) => /\.(abap|asddls|ddls|acds|astabldt)$/i.test(f.name))) { $("#from").value = "abap"; fillOutputs(); }
+    const py = $("#from").value === "pyspark", cob = $("#from").value === "cobol", sap = $("#from").value === "abap";
+    if (sap) {
+      // SAP: dictionary files (abapGit .tabl/.dtel XML, DD03L export .csv) go to the SAP context, code to the editor
+      const ctx = files.filter((f) => /\.(xml|csv)$/i.test(f.name)), code = files.filter((f) => !/\.(xml|csv)$/i.test(f.name));
+      if (ctx.length) $("#sapctx").value = (await Promise.all(ctx.map((f) => f.text()))).join("\n");
+      lastFile = code.length ? code[0].name : null;
+      if (code.length) $("#sql").value = (await Promise.all(code.map((f) => f.text().then((x) => code.length > 1 ? `*@@shiftproof-file ${f.name}\n${x}` : x)))).join("\n");
+      e.target.value = ""; run(); return;
+    }
     lastFile = files.length ? files[0].name : null;
     const texts = await Promise.all(files.map((f) => f.text().then((x) => cob ? x : py ? `# file: ${f.name}\n${x}` : `-- file: ${f.name}\n${x.trim().replace(/;\s*$/, "")};`)));
     $("#sql").value = texts.join("\n\n"); e.target.value = ""; run();
@@ -443,13 +547,15 @@ document.addEventListener("DOMContentLoaded", () => {
   document.querySelectorAll(".tabs button").forEach((b) => b.addEventListener("click", () => { tab = b.dataset.tab; render(); }));
   $("#out").addEventListener("click", (e) => {
     const c = e.target.closest("[data-copy]");
-    if (c) { const [kind, i] = c.dataset.copy.split(":"); copy(kind === "file" ? last.files[+i].content : last.items[+i].target_sql + ";"); }
+    if (c) { const [kind, i] = c.dataset.copy.split(":"); copy(kind === "file" ? last.files[+i].content : stmt(last.items[+i])); }
     if (e.target.closest("#dl")) downloadFiles();
     if (e.target.closest("#open-ws")) $("#ws-btn").click();
     if (e.target.closest("#copy-md") && lastMd) copy(lastMd[window.SP.lang] || lastMd.en);
   });
   $("#ai-run").addEventListener("click", aiReview);
-  ["#mode", "#db", "#s3"].forEach((s) => $(s).addEventListener("change", () => { if (last) run(); }));
+  ["#mode", "#db", "#s3", "#sapctx", "#sapclient"].forEach((s) => $(s).addEventListener("change", () => { if (last) run(); }));
+  $("#sapctx").value = localStorage.getItem("sp.sapctx") || ($("#from").value === "abap" ? SAP_CONTEXT_SAMPLE : "");
+  $("#sapctx").addEventListener("input", () => localStorage.setItem("sp.sapctx", $("#sapctx").value));
   window.SP.onLang(() => { fillOutputs(); renderPresets(); render(); });
   ws.init({ restore: (r) => {
     $("#from").value = r.from; $("#to").value = r.to; fillOutputs();

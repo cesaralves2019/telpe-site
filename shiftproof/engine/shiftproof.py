@@ -41,6 +41,11 @@ PYSPARK = "pyspark"  # source only: a PySpark / AWS Glue job script; its SQL is 
 # and then read as PostgreSQL, whose rules are the closest (typed division, FETCH FIRST, ||).
 LEGACY = {"db2": "IBM Db2", "cobol": "COBOL + embedded SQL (Db2)"}
 PARSE_AS = {"db2": "postgres", "cobol": "postgres"}
+# SAP (source only): ABAP programs and classes, CDS views, AMDP, BW routines, read by sap.py into
+# standard SQL first. The Dictionary (table definitions) can come with it as context.
+SAP = {"abap": "SAP ABAP (ABAP SQL, CDS, AMDP, BW)"}
+# SAP as a target: SQL from any source rendered as ABAP SQL and CDS view entities (sap.py).
+TARGETS_EXTRA = {"abap": "SAP ABAP (ABAP SQL, CDS)"}
 
 FAMILY = {"athena": "presto", "presto": "presto", "trino": "presto",
           "spark": "spark", "databricks": "spark", "hive": "spark"}
@@ -58,10 +63,14 @@ OUTPUTS = {
     "parity": "Parity checks",
     "assessment": "Migration assessment",
     "cobol": "COBOL program with converted SQL",
+    "cds": "CDS view entities (ABAP Development Tools)",
+    "abap": "ABAP SQL program",
 }
 
 
 def outputs_for(target, source=None):
+    if target == "abap":
+        return ["cds", "abap", "assessment"]
     if source == "cobol":
         return ["cobol", "sql", "assessment", "parity"]
     out = ["sql", "dbt"]
@@ -1408,15 +1417,16 @@ def _procedure(text, index, c, name_hint):
             "findings": [c.f("procedural", what=what.lower(), lines=lines)], "error": None, "proc": what.lower(), "loc": lines}
 
 
-def convert_statement(text, index, c, name_hint=None):
+def convert_statement(text, index, c, name_hint=None, tree=None):
+    """tree: an already parsed statement (SAP sources build it themselves); text is then only for the report."""
     findings, flags = [], set()
-    if PROC_START.match(_strip_comments(text).lstrip()) and not re.match(r"\s*DECLARE\s+\w+\s+CURSOR", text, re.I):
+    if tree is None and PROC_START.match(_strip_comments(text).lstrip()) and not re.match(r"\s*DECLARE\s+\w+\s+CURSOR", text, re.I):
         return _procedure(text, index, c, name_hint)
     if c.legacy:
         text, notes = _db2_normalize(text)
         findings += [c.f(code, **kw) for code, kw in notes]
     try:
-        tree = sqlglot.parse_one(text, read=c.src)
+        tree = tree if tree is not None else sqlglot.parse_one(text, read=c.src)
     except (ParseError, TokenError) as e:
         detail = str(e).split("\n")[0][:200]
         return {"name": name_hint or f"query_{index}", "kind": "error", "source": text, "target_sql": "", "select_sql": "",
@@ -1595,7 +1605,7 @@ def build_outputs(items, order, deps, c, opts):
         for n in order:
             it = by[n]
             sql = it["target_sql"]
-            if it["kind"] == "query" and it.get("from_py"):
+            if it["kind"] == "query" and (it.get("from_py") or it.get("as_view")):
                 sql, _ = _generate(exp.Create(this=exp.to_table(_short_name(n)), kind="VIEW", expression=sqlglot.parse_one(it["select_sql"], read=c.dst), replace=True), c)
             parts += [f"-- {n}", sql + ";", ""]
         files.append({"path": f"shiftproof_{c.dst}.sql", "content": "\n".join(parts)})
@@ -1668,7 +1678,7 @@ def build_outputs(items, order, deps, c, opts):
         for n in order:
             it = by[n]
             sql = it["target_sql"]
-            if it["kind"] == "query":
+            if it["kind"] == "query" and not it.get("dml"):
                 sql, _ = _generate(exp.Create(this=exp.to_table(_short_name(n)), kind="VIEW", replace=True,
                                               expression=sqlglot.parse_one(it["select_sql"], read=c.dst)), c)
             cells.append(f"-- {n}\n{sql}")
@@ -1710,7 +1720,7 @@ def build_outputs(items, order, deps, c, opts):
             for it in items:
                 for key, expr in it.get("placeholders") or []:
                     f["content"] = re.sub(r"[`\"\[]?" + re.escape(key) + r"[`\"\]]?",
-                                          (lambda m, e=expr: e) if c.origin == "cobol" else "{{ " + expr + " }}", f["content"])
+                                          (lambda m, e=expr: e) if c.origin in ("cobol", "abap") else "{{ " + expr + " }}", f["content"])
     return fmt, files
 
 
@@ -1965,21 +1975,66 @@ def _spark_script(items, order, deps, c, opts, glue, head):
     return "\n".join(L)
 
 
+# ---------------------------------------------------------------- SAP items
+
+# PostgreSQL is only the carrier for SAP SQL here, so findings about PostgreSQL's own behaviour do not apply.
+_NOT_FOR_SAP = {"sum_div", "int_div", "int_div_literal", "div_to_typed"}
+
+
+def _abap_item(x, index, c, opts, ddic):
+    """One item extracted by sap.py -> a normal item, converted to the target."""
+    import sap
+    if x.get("kind") == "procedure":
+        lines = x.get("loc") or (x["text"].count("\n") + 1)
+        return {"name": x["proc"], "kind": "procedure", "source": x["text"], "target_sql": x["text"], "select_sql": "", "deps": [],
+                "findings": x["findings"], "error": None, "proc": "abap", "loc": lines, "_ph": []}
+    sql, findings, ph, name, flags = sap.to_sql(x, c, opts, ddic)
+    tree = flags.get("tree")
+    name = name or f"abap_line_{x['line']}"
+    if flags.get("raw"):
+        detail = "not read as SQL"
+        it = {"name": name, "kind": "error", "source": sql, "target_sql": "", "select_sql": "", "deps": [],
+              "findings": findings + ([c.f("parse_error", detail=sql[:200])] if not any(f["level"] == "error" for f in findings) else []),
+              "error": detail, "_ph": ph}
+        return it
+    it = convert_statement(sql, index, c, name_hint=name, tree=tree)
+    if it is None:
+        return None
+    seen, merged = set(), []
+    for f in findings + [f for f in it["findings"] if f["code"] not in _NOT_FOR_SAP]:
+        if (f["code"], f["en"]) not in seen:
+            seen.add((f["code"], f["en"]))
+            merged.append(f)
+    it["findings"] = merged
+    it["source"] = x.get("source_text") or it["source"]
+    if flags.get("as_view") and it["kind"] == "query" and re.match(r"\s*(SELECT|WITH|\()", it["source"], re.I):
+        it["as_view"] = True
+    if it["kind"] == "query" and not re.match(r"\s*(SELECT|WITH|\()", sql, re.I):
+        it["dml"] = True
+    it["_ph"] = ph
+    return it
+
+
 # ---------------------------------------------------------------- entry point
 
 def convert(text, options_json="{}"):
     opts = json.loads(options_json or "{}")
     src = opts.get("source") or "athena"
     dst = opts.get("target") or "spark"
-    if dst not in DIALECTS:
+    if dst not in DIALECTS and dst not in TARGETS_EXTRA:
         dst = "spark"
-    if src not in DIALECTS and src not in LEGACY and src != PYSPARK:
+    if src not in DIALECTS and src not in LEGACY and src not in SAP and src != PYSPARK:
         src = "athena"
-    from_py, from_cobol = src == PYSPARK, src == "cobol"
-    c = Ctx("spark" if from_py else src, dst)
+    from_py, from_cobol, from_abap = src == PYSPARK, src == "cobol", src == "abap"
+    to_abap = dst == "abap"
+    c = Ctx("spark" if from_py else "postgres" if from_abap else src, "postgres" if to_abap else dst)
     c.origin = src
+    if to_abap:
+        c.dname, c.cross = "SAP ABAP", True
     if from_py:
         c.sname = "PySpark (Spark SQL)"
+    if from_abap:
+        c.sname, c.legacy, c.cross = "SAP ABAP", False, True
     fmt_req = opts.get("output")
     # The assessment is about the whole codebase, so the free per-run limit does not apply to it.
     limit = 0 if fmt_req == "assessment" else int(opts.get("limit") or 0)
@@ -2004,6 +2059,14 @@ def convert(text, options_json="{}"):
             en, ptx = how if how else (NO_PRECOMPILER[0].format(dst=c.dname), NO_PRECOMPILER[1].format(dst=c.dname))
             batch_findings.append(c.f("cobol_precompiler", how=en, how_pt=ptx))
         raw = [(line, s, name, ph) for line, name, s, ph in stmts]
+    elif from_abap:
+        import sap
+        ddic = sap.Ddic()
+        sap.load_context(opts.get("sap_context") or "", ddic)
+        abap_raw, notes = sap.extract(text, c, opts, ddic)
+        for code, kw in notes:
+            batch_findings.append(kw if code == "__finding__" else sap.finding(c, code, **kw))
+        raw = [(x["line"], x, None, []) for x in abap_raw]
     else:
         if src == "teradata":
             text, cmds = strip_bteq(text)
@@ -2017,7 +2080,11 @@ def convert(text, options_json="{}"):
 
     items, seen = [], {}
     for i, (line, s, name, ph) in enumerate(raw, 1):
-        it = convert_statement(s, i, c, name_hint=name)
+        if from_abap:
+            it = _abap_item(s, i, c, opts, ddic)
+            ph = it.pop("_ph", [])
+        else:
+            it = convert_statement(s, i, c, name_hint=name)
         if it is None:
             continue
         it["line"] = line
@@ -2026,6 +2093,8 @@ def convert(text, options_json="{}"):
             it["placeholders"] = ph
             if from_cobol:
                 it["findings"].insert(0, c.f("cobol_host_vars", vars=", ".join(dict.fromkeys(p[1] for p in ph))))
+            elif from_abap:
+                pass
             else:
                 it["findings"].insert(0, c.f("py_fstring", vars=", ".join("{" + p[1] + "}" for p in ph)))
         if from_py:
@@ -2052,17 +2121,29 @@ def convert(text, options_json="{}"):
                         flat = " ".join(it["target_sql"].split())
                     it["flat_sql"] = _restore_hostvars(flat, it.get("placeholders") or [])
     items = [it for it in items if not it.get("superseded")]
+    if to_abap:
+        import sap
+        names, used = {}, set()
+        for it in items:
+            if it["kind"] not in ("error", "procedure", "command") and it.get("target_sql"):
+                sap.render_item(it, c, names, used, prefer_cds=fmt_req != "abap")
     live = [it for it in items if it["kind"] not in ("error", "procedure", "command", "ddl")]
     tables = [it for it in items if it["kind"] == "ddl"]
     order, deps = _order(live, c, batch_findings) if live else ([], {})
     files = []
     allowed = outputs_for(dst, src)
     fmt = fmt_req if fmt_req in allowed else allowed[0]
-    if fmt in ("assessment", "cobol"):
+    if to_abap:
+        import sap
+        if fmt != "assessment":
+            allx = tables + live
+            order_all = [it["name"] for it in tables] + order
+            files = sap.abap_outputs(allx, order_all, c, fmt, f"generated by Shiftproof {ENGINE_VERSION} (https://telpe.ai/shiftproof/) from {c.sname} to {c.dname}")
+    elif fmt in ("assessment", "cobol"):
         pass
     elif live:
         fmt, files = build_outputs(live, order, deps, c, dict(opts, output=fmt))
-    if tables and fmt not in ("assessment", "cobol"):
+    if tables and fmt not in ("assessment", "cobol") and not to_abap:
         # tables first: everything else reads them
         head = f"generated by Shiftproof {ENGINE_VERSION} (https://telpe.ai/shiftproof/) from {c.sname} to {c.dname}"
         parts = [f"-- Tables for {c.dname}, {head}", "-- Run this file first: the views and queries read these tables.", ""]
@@ -2070,10 +2151,10 @@ def convert(text, options_json="{}"):
             parts += [f"-- {it['name']}", it["target_sql"] + ";", ""]
         files.insert(0, {"path": f"shiftproof_tables_{c.dst}.sql", "content": "\n".join(parts)})
         order = [it["name"] for it in tables] + order
-    if from_py or from_cobol:
+    if from_py or from_cobol or from_abap:
         for it in items:  # show placeholders as they were written
             if it.get("placeholders"):
-                it["target_sql"] = (_restore_hostvars(it["target_sql"], it["placeholders"]) if from_cobol
+                it["target_sql"] = (_restore_hostvars(it["target_sql"], it["placeholders"]) if (from_cobol or from_abap)
                                     else _restore_placeholders(it["target_sql"], it["placeholders"]))
     counts = {"error": 0, "warning": 0, "fixed": 0, "info": 0}
     for f in [f for it in items for f in it["findings"]] + batch_findings:
@@ -2099,7 +2180,8 @@ def convert(text, options_json="{}"):
 
 # ---------------------------------------------------------------- whole projects
 
-_CODE_FILE = re.compile(r"\.(sql|hql|py|cbl|cob|cpy|pco|sqb|bteq|btq|ddl|prc|pks|pkb|txt)$", re.I)
+_CODE_FILE = re.compile(r"\.(sql|hql|py|cbl|cob|cpy|pco|sqb|bteq|btq|ddl|prc|pks|pkb|txt|abap|asddls|ddls|acds|astabldt)$", re.I)
+_SAP_CONTEXT_FILE = re.compile(r"\.(tabl|dtel|ttyp)\.xml$|\.csv$", re.I)
 
 
 def _numbers(items):
@@ -2171,7 +2253,7 @@ def _hours_by_status(items):
 
 
 def _name(d):
-    return "PySpark" if d == PYSPARK else LEGACY.get(d) or DIALECTS.get(d, d)
+    return "PySpark" if d == PYSPARK else "SAP ABAP" if d in SAP else LEGACY.get(d) or DIALECTS.get(d, d)
 
 
 def executive(items, summary, per_file=None, inputs=None, src="", dst="", lang="en"):
@@ -2262,6 +2344,8 @@ def _executive_md(ex, lang):
 
 
 def _join_sources(files, src):
+    if src == "abap":
+        return "\n".join(f"*@@shiftproof-file {f.get('path') or 'file'}\n{f['text']}" for f in files)
     if src in (PYSPARK, "cobol"):
         return "\n\n".join(f["text"] for f in files)
     return "\n\n".join(f["text"].strip().rstrip(";") + ";" for f in files if f["text"].strip())
@@ -2274,11 +2358,14 @@ def convert_project(files_json, options_json="{}"):
     files = [f for f in json.loads(files_json or "[]") if isinstance(f, dict) and f.get("text") is not None]
     if is_dbt(files):
         return convert_dbt(files_json, options_json)
-    files = [f for f in files if _CODE_FILE.search(str(f.get("path") or "file.sql"))]
     opts = json.loads(options_json or "{}")
     opts.pop("limit", None)
     lang = opts.get("lang") or "en"
     src = opts.get("source") or "athena"
+    if src == "abap":
+        ctx = [f for f in files if _SAP_CONTEXT_FILE.search(str(f.get("path") or ""))]
+        opts["sap_context"] = (opts.get("sap_context") or "") + "\n" + "\n".join(f["text"] for f in ctx)
+    files = [f for f in files if _CODE_FILE.search(str(f.get("path") or "file.sql"))]
     per_fmt = "cobol" if src == "cobol" else "sql"
     out, per_file = [], []
     for f in files:
@@ -2298,7 +2385,7 @@ def convert_project(files_json, options_json="{}"):
         per_file.append({"path": path, "counts": r["counts"], "status": worst, "findings": todo, **nums})
         if r["files"]:
             body = "\n".join(x["content"] for x in r["files"]) if per_fmt == "sql" else r["files"][0]["content"]
-            name = path if src == "cobol" else re.sub(r"\.(py|bteq|btq|ddl|prc|pks|pkb|txt)$", "", path, flags=re.I)
+            name = path if src == "cobol" else re.sub(r"\.(py|bteq|btq|ddl|prc|pks|pkb|txt|abap|asddls|ddls|acds|astabldt)$", "", path, flags=re.I)
             if src != "cobol" and not name.lower().endswith(".sql"):
                 name += ".sql"
             out.append({"path": "converted/" + name, "content": body})
@@ -2874,5 +2961,5 @@ def copy_kit(tables_json, options_json="{}"):
 
 
 def meta():
-    return json.dumps({"dialects": DIALECTS, "legacy": LEGACY, "outputs": OUTPUTS,
+    return json.dumps({"dialects": DIALECTS, "legacy": LEGACY, "sap": SAP, "targets_extra": TARGETS_EXTRA, "outputs": OUTPUTS,
                        "outputs_for": {d: outputs_for(d) for d in DIALECTS}, "engine": ENGINE_VERSION})

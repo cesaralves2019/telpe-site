@@ -8,14 +8,25 @@ PostgreSQL, MySQL, SQL Server, Oracle, DuckDB, ClickHouse, SQLite. PySpark / AWS
 Legacy sources: IBM Db2, COBOL programs with EXEC SQL (the program is written back with the converted SQL),
 Teradata BTEQ scripts; stored procedures are kept whole and flagged.
 
+SAP ABAP, both directions (`engine/sap.py`). As a source: ABAP SQL in programs, classes and function modules
+(old and strict syntax), CDS views and view entities (associations, parameters, `$session`), CDS analytical
+queries (`@Analytics.query`, `provider contract analytical_query`), AMDP SQLScript methods, and BW
+transformation routines (start/end routines, field routines). The client (MANDT), selection ranges
+(`IN s_xxx`), `FOR ALL ENTRIES`, `IS INITIAL`, `SELECT SINGLE`, `UP TO n ROWS`, `ORDER BY PRIMARY KEY`, `div`,
+`division` and the date functions keep SAP's meaning; BW lookup loops (`LOOP AT ... READ TABLE ...`) become one
+`UPDATE`. ABAP logic that is not data access is listed for rewrite, never dropped. Optional SAP context makes
+it exact: `define table` sources, a DD03L export (CSV/TSV) or abapGit `.tabl.xml` / `.dtel.xml` files. As a
+target: CDS view entities, `define table`, and ABAP SQL (7.54+ strict syntax) in a class or a program.
+Classic BEx queries (RSZ tables) have no text form to read; CDS analytical queries are supported.
+
 Outputs: SQL script in dependency order, dbt models (`ref()` / `source()`), AWS Glue job, PySpark script,
 Databricks notebook, Athena deploy script (boto3), parity checks, migration assessment (Markdown + CSV, no
-statement limit), COBOL program.
+statement limit), COBOL program, SAP CDS views + ABAP class (abapGit layout), ABAP program.
 
 ## Whole project (Pro)
 
 `/shiftproof/project.html`: drop a folder or a `.zip` (stored or deflate; up to 5,000 files and 64 MB of code).
-Every SQL, PySpark, BTEQ, PL/SQL and COBOL file is converted on its own and keeps its path under `converted/`;
+Every SQL, PySpark, BTEQ, PL/SQL, COBOL and ABAP/CDS file is converted on its own and keeps its path under `converted/`;
 the chosen output, `shiftproof_checks.sql`, the assessment and the report cover all files together, so
 dependencies across files are respected. Free shows the readiness dashboard and the assessment; Pro downloads
 the converted project as a `.zip` and prints a PDF report (the browser's own Save as PDF). Engine:
@@ -71,7 +82,7 @@ Reads in batches, creates each table from the values it sees, writes, then compa
 
 ```bash
 pip install sqlglot==30.40.0
-curl -sO "https://telpe.ai/shiftproof/engine/{shiftproof,cli,verify,license,copydata,prcomment,bi,bicli,biformula,biread,biwrite}.py"
+curl -sO "https://telpe.ai/shiftproof/engine/{shiftproof,cli,verify,license,copydata,prcomment,bi,bicli,biformula,biread,biwrite,sap}.py"
 
 python cli.py engines
 python cli.py check   --from athena --to spark views/ --fail-on warning   # exit 1 when something needs a look
@@ -79,6 +90,8 @@ python cli.py convert --from bigquery --to snowflake --output dbt --checks model
 python cli.py report  --from snowflake --to databricks models/ --lang pt > report.md
 python cli.py assess  --from teradata --to snowflake bteq/ --csv inventory.csv
 python cli.py convert --from cobol --to oracle src/*.cbl --out migrated/
+python cli.py convert --from abap --to snowflake src/ --sap-context ddic/dd03l.csv --sap-client 100 --out migrated/
+python cli.py convert --from postgres --to abap --output cds views/ --out sap/
 ```
 
 ## Parity run on both databases (`verify`)

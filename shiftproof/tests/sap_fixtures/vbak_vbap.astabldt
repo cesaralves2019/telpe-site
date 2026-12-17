@@ -1,0 +1,19 @@
+define table vbak {
+  key mandt : mandt not null;
+  key vbeln : vbeln_va not null;
+  erdat : erdat;
+  auart : auart;
+  vkorg : vkorg;
+  netwr : netwr_ap;
+  waerk : waers;
+  kunnr : kunnr;
+  faksk : abap.char(2);
+}
+define table vbap {
+  key mandt : mandt not null;
+  key vbeln : vbeln_va not null;
+  key posnr : posnr_va not null;
+  matnr : matnr;
+  kwmeng : kwmeng;
+  netwr : netwr_ap;
+}
