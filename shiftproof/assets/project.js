@@ -1,15 +1,17 @@
 // Shiftproof project page: a whole folder or .zip converted at once, in this tab.
-import * as ws from "./workspace-ui.js?b=20261217b";
-import { writeZip, readZip, decodeText } from "./zip.js?b=20261217b";
-import { DIALECTS, SOURCES, outputsFor } from "./routes.js?b=20261217b";
-const BUILD = "20261217b";
+import * as ws from "./workspace-ui.js?b=20261217c";
+import { writeZip, readZip, decodeText } from "./zip.js?b=20261217c";
+import { TARGETS as DIALECTS, SOURCES, outputsFor } from "./routes.js?b=20261217c";
+const BUILD = "20261217c";
 const $ = (s) => document.querySelector(s);
 const t = (k, v) => window.SP.t(k, v);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const rich = (s) => esc(s).replace(/`([^`]+)`/g, "<code>$1</code>");
 
 // What counts as code in a project. Everything else (README, images, lock files) is left out.
-const CODE = /\.(sql|hql|py|cbl|cob|cpy|pco|sqb|bteq|btq|ddl|prc|pks|pkb)$/i;
+const CODE = /\.(sql|hql|py|cbl|cob|cpy|pco|sqb|bteq|btq|ddl|prc|pks|pkb|abap|asddls|ddls|acds|astabldt)$/i;
+// SAP dictionary files (abapGit table / data element XML, DD03L export): read as context for ABAP code
+const SAP_CTX = /\.(tabl|dtel|ttyp)\.xml$|\.csv$/i;
 // Folders that are never the user's own code.
 const SKIP = /(^|\/)(__MACOSX|node_modules|\.git|\.venv|venv|target|dbt_packages|logs)\//;
 const MAX_FILES = 5000, MAX_BYTES = 64 * 1024 * 1024;
@@ -65,9 +67,10 @@ function fillOutputs() {
 function guessSource(files) {
   const n = (re) => files.filter((f) => re.test(f.path)).length;
   const cob = n(/\.(cbl|cob|cpy|pco|sqb)$/i), py = n(/\.py$/i), bteq = n(/\.(bteq|btq)$/i), plsql = n(/\.(pks|pkb|prc)$/i);
-  const best = Math.max(cob, py, bteq, plsql);
+  const sap = n(/\.(abap|asddls|ddls|acds|astabldt)$/i) + n(SAP_CTX);
+  const best = Math.max(cob, py, bteq, plsql, sap);
   if (!best || best < files.length / 2) return null;
-  return best === cob ? "cobol" : best === py ? "pyspark" : best === bteq ? "teradata" : "oracle";
+  return best === cob ? "cobol" : best === py ? "pyspark" : best === bteq ? "teradata" : best === sap ? "abap" : "oracle";
 }
 
 // ------------------------------------------------------------------ reading what was dropped
@@ -124,13 +127,13 @@ function load(files, name, demo = false) {
     files = files.map((f) => ({ ...f, path: f.path.slice(name.length + 1) }));
   }
   const dbt = isDbt(files);
-  if (!dbt) files = files.filter((f) => CODE.test(f.path));
+  if (!dbt) files = files.filter((f) => CODE.test(f.path) || (SAP_CTX.test(f.path) && files.some((g) => /\.(abap|asddls|ddls|acds|astabldt)$/i.test(g.path))));
   files.sort((a, b) => a.path.localeCompare(b.path));
   project = { name: name || "project", files, dbt, demo };
   fillOutputs();
   last = null;
   const g = dbt || demo ? null : guessSource(files);
-  if (g && g !== $("#from").value) { $("#from").value = g; if (g === "cobol" && $("#to").value === "spark") $("#to").value = "oracle"; fillOutputs(); }
+  if (g && g !== $("#from").value) { $("#from").value = g; if (g === "cobol" && $("#to").value === "spark") $("#to").value = "oracle"; if (g === "abap" && $("#to").value === "abap") $("#to").value = "snowflake"; fillOutputs(); }
   renderFiles(); render();
   if (!files.length) { status(t("pj.none"), true); return; }
   run();

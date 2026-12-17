@@ -89,6 +89,8 @@ h3 { font-size: 20px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.
 .band.ink { background: var(--ink); color: #fff; }
 .band.ink h2, .band.ink h3 { color: #fff; }
 .band.ink .sub, .band.ink p { color: #a8a8a8; }
+.band.ink .btn.ghost { color: #fff; border-color: #fff; margin-left: 8px; }
+.band.ink .btn.ghost:hover { background: #fff; color: var(--ink); }
 
 .first { display: grid; grid-template-rows: auto minmax(320px, 1fr) auto; min-height: min(calc(100svh - 60px), 900px); padding-top: clamp(24px, 4vw, 52px); }
 .first-top { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 40px; align-items: end; }
@@ -163,7 +165,7 @@ h3 { font-size: 20px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.
 .sheet tr.diff td:last-child::after { content: " ≠"; }
 .sheet .cap { font-size: 13.5px; color: var(--ink-3); margin: 12px 0 0; }
 
-.legacy { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-top: 1px solid #3a3a3a; }
+.legacy { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); border-top: 1px solid #3a3a3a; }
 .legacy > div { padding: 22px 24px 6px 0; }
 .legacy > div + div { padding-left: 24px; border-left: 1px solid #2c2c2c; }
 .legacy p { font-size: 15px; margin: 8px 0 0; }
@@ -244,6 +246,12 @@ textarea#sql:focus { outline: none; background: #fffdfb; }
 .opts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; padding: 12px 14px; border-top: 1px solid var(--rule); background: var(--plate-2); }
 .opts:not(:has(.job-opt:not([hidden]))) { display: none; }
 .job-opt[hidden] { display: none !important; }
+.sapopts { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 1fr); gap: 10px; padding: 12px 14px; border-top: 1px solid var(--rule); background: var(--plate-2); }
+.sapopts[hidden] { display: none; }
+.sapopts label { font-size: 13px; font-weight: 500; color: var(--ink-3); display: flex; flex-direction: column; gap: 5px; }
+.sapopts textarea, .sapopts input { font: 13px/1.5 var(--mono, monospace); padding: 9px 10px; border: 1px solid var(--rule-2); border-radius: var(--r); background: var(--plate); color: var(--ink); width: 100%; resize: vertical; }
+.sapopts input { font: 16px var(--sans); min-height: 44px; }
+.sapopts p { grid-column: 1 / -1; margin: 0; color: var(--ink-3); }
 
 .tabs { display: flex; gap: 2px; background: var(--plate-2); border: 1px solid var(--rule); border-radius: 7px; padding: 2px; }
 .tabs button { border: 0; background: transparent; padding: 6px 11px; border-radius: 5px; font: 500 14px var(--sans); color: var(--ink-2); cursor: pointer; }
@@ -336,7 +344,7 @@ dialog#ws::backdrop { background: rgba(17, 18, 20, 0.45); }
   .top nav::-webkit-scrollbar { display: none; }
   .top nav > * { flex: none; }
   textarea#sql { min-height: 300px; }
-  .opts { grid-template-columns: minmax(0, 1fr); }
+  .opts, .sapopts { grid-template-columns: minmax(0, 1fr); }
   .route-line { grid-template-columns: minmax(0, 1fr) auto; }
   .route-line .acts { grid-column: 1 / -1; justify-content: flex-start; }
   .route-line .res { text-align: right; }
