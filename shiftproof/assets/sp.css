@@ -527,3 +527,6 @@ body.tool .bar { background: #fff; }
 .d-how li { margin: 0 0 8px; }
 .d-meta { color: var(--ink-3); font-size: 13px; margin-top: 26px; }
 @media (max-width: 640px) { .d-score { grid-template-columns: 1fr; } }
+
+/* Playground mode (PLAYGROUND in assets/i18n.js): nothing about prices, plans or licences. */
+.playground #pricing, .playground a[href$="#pricing"], .playground .paid, .playground .bi-free { display: none !important; }

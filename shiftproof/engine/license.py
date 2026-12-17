@@ -19,6 +19,9 @@ import time
 PUBLIC_KEY = "L5orDFyg9eBvAdDODMknHzL3Hu7aB8CJJuZ6/d4NOtU="
 # Set by .github/workflows/shiftproof-license.yml when the license server is deployed.
 ACTIVATE_URL = ""
+# Playground mode, the same switch as PLAYGROUND in assets/i18n.js: with no key, every Pro feature
+# is open. SHIFTPROOF_PLAYGROUND=0 turns it off (the tests do, to keep checking the paid limits).
+PLAYGROUND = True
 
 # ---------------------------------------------------------------- Ed25519 verification (RFC 8032, section 5.1.7)
 _P = 2 ** 255 - 19
@@ -220,6 +223,8 @@ def seat(token, claims, url=None, now=None):
 def current(token=None):
     """The license from --license, then SHIFTPROOF_LICENSE, with this machine's seat."""
     t = token or os.environ.get("SHIFTPROOF_LICENSE", "")
+    if not t and PLAYGROUND and os.environ.get("SHIFTPROOF_PLAYGROUND", "1") != "0":
+        return {"ok": True, "claims": {"v": 1, "plan": "playground", "sub": "playground", "iat": 0, "exp": 0}}
     if not t:
         return {"ok": False, "reason": "none"}
     r = check(t)
