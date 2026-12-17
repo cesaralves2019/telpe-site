@@ -148,6 +148,7 @@ def tableau_to_powerbi(model):
     params = by_ds.get("Parameters", {})
     pretty_names = {k[1]: v["out"] for k, v in fmap.items()}
     level_of = {}
+    visual_keys = set()
     for c in calcs:
         key = (c["ds"], c["id"])
         info = fmap[key]
@@ -155,6 +156,26 @@ def tableau_to_powerbi(model):
         fields.update(by_ds.get(c["ds"], {}))
         # translators know three kinds; a calc not yet classified cannot be here
         fields = {k: v for k, v in fields.items() if v["kind"] in ("column", "rowcalc", "aggcalc", "param")}
+        vr = bf.tableau_to_visual(c["formula"], fields, info["table"]) if info["kind"] == "aggcalc" else None
+        if vr and vr["level"] != "manual":
+            # a table calculation: base measures in the model, the calculation itself on each visual that shows it
+            expr, bases = vr["expr"], []
+            for i, bd in enumerate(vr["bases"]):
+                m = re.fullmatch(r"\[([^\]]+)\]", bd)
+                if m:
+                    home = next((v["table"] for v in fields.values() if v["kind"] == "aggcalc" and v["out"] == m.group(1)), info["table"])
+                    bases.append({"table": home, "name": m.group(1), "measure": True})
+                else:
+                    nm = _uniq(f"{info['out']} (base)" if len(vr["bases"]) == 1 else f"{info['out']} (base {i + 1})", measure_names)
+                    tables[info["table"]]["measures"].append({"name": nm, "dax": bd, "format": "", "desc": f"Base of the visual calculation [{info['out']}]."})
+                    bases.append({"table": info["table"], "name": nm, "measure": True})
+                expr = expr.replace("{{B%d}}" % i, bf.q_dax_col(bases[-1]["name"]))
+            info["visual"] = {"expr": expr, "bases": bases}
+            level_of[key] = vr["level"]
+            visual_keys.add(key)
+            out_calcs.append({"name": info["out"], "kind": "visual", "table": info["table"], "source": _pretty(c["formula"], pretty_names),
+                              "target": expr, "level": vr["level"], "why": vr["why"]})
+            continue
         r = bf.tableau_to_dax(c["formula"], fields, info["table"])
         dax = r["dax"]
         for i, lod in reversed(list(enumerate(r["lods"], 1))):
@@ -195,6 +216,11 @@ def tableau_to_powerbi(model):
             if tree is None:
                 continue
             for n in bf.walk(tree):
+                if n[0] == "field" and (c["ds"], n[1]) in visual_keys and oc["level"] != "manual" and oc["kind"] != "visual":
+                    oc["level"] = level_of[(c["ds"], c["id"])] = "manual"
+                    oc["why"].append({"level": "manual", "en": f"It reads [{pretty_names.get(n[1], n[1])}], a table calculation that lives on the charts in Power BI: rebuild it as a visual calculation too.",
+                                      "pt": f"Usa [{pretty_names.get(n[1], n[1])}], um cálculo de tabela que no Power BI fica nos gráficos: refaça também como cálculo visual."})
+                    again = True
                 if n[0] == "field" and level_of.get((c["ds"], n[1])) == "manual" and oc["level"] != "manual":
                     oc["level"] = level_of[(c["ds"], c["id"])] = "manual"
                     oc["why"].append({"level": "manual", "en": f"It reads [{pretty_names.get(n[1], n[1])}], which needs a person first.", "pt": f"Usa [{pretty_names.get(n[1], n[1])}], que precisa de uma pessoa antes."})
@@ -236,6 +262,8 @@ def tableau_to_powerbi(model):
         if info["kind"] == "param":
             return {"table": first_table, "name": info["out"], "measure": True}
         if info["kind"] == "aggcalc":
+            if info.get("visual"):
+                return {"table": info["table"], "name": info["out"], "measure": True, "calc": True, "visual": info["visual"]}
             return {"table": info["table"], "name": info["out"], "measure": True, "calc": True}
         agg = u.get("agg")
         if agg and agg != "attr":

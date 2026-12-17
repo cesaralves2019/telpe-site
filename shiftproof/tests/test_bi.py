@@ -115,7 +115,8 @@ def test_tableau_to_power_bi_model(to_pbi):
     assert "measure 'Profit ratio' = DIVIDE(SUM('Orders'[Profit]), SUM('Orders'[Sales]))" in orders
     assert "Sql.Database" in orders
     # a formula a person must rebuild stays blank, with the original kept next to it
-    assert "BLANK()" in orders and "RUNNING_SUM(SUM([Sales]))" in orders
+    # a table calculation: its aggregate becomes a base measure; the running sum lives on the chart
+    assert "measure 'Running sales (base)' = SUM('Orders'[Sales])" in orders
 
 
 def test_tableau_to_power_bi_report(to_pbi):
@@ -132,7 +133,9 @@ def test_tableau_to_power_bi_report(to_pbi):
     by = {v["name"]: v for v in to_pbi["visuals"]}
     assert by["Sales by region"]["level"] == "auto"
     assert by["Schedule"]["level"] == "manual"
-    assert by["Running total"]["level"] == "manual"
+    assert by["Running total"]["level"] == "review"
+    vis = [f["content"] for f in r_full_files(to_pbi) if f["path"].endswith("visual.json") and "NativeVisualCalculation" in f["content"]]
+    assert len(vis) == 1 and '"Expression": "RUNNINGSUM([Running sales (base)])"' in vis[0] and '"hidden": true' in vis[0]
 
 
 def test_power_bi_to_tableau_model(to_tab):
@@ -185,3 +188,17 @@ def test_exports_of_the_same_visual_are_compared_by_value():
     assert r["diffs"][0]["key"] == ["East"]
     same = json.loads(bi.compare_exports(a, a.replace(",", "\t").replace("1\t234.50", "1,234.50")))
     assert same["same"]
+
+
+def r_full_files(r):
+    return r.get("full_files") or []
+
+
+def test_table_calculations_become_visual_calculations():
+    fields = {n: {"kind": "column", "type": "real", "table": "Orders", "out": n} for n in ("Sales", "Profit")}
+    v = biformula.tableau_to_visual("ZN(SUM([Sales])) - LOOKUP(ZN(SUM([Sales])), -1)", fields, "Orders")
+    assert v["expr"] == "{{B0}} - PREVIOUS({{B0}})" and v["bases"] == ["COALESCE(SUM('Orders'[Sales]), 0)"] and v["level"] == "review"
+    assert biformula.tableau_to_visual("WINDOW_AVG(SUM([Sales]), -2, 0)", fields, "Orders")["expr"] == "AVERAGEX(WINDOW(-2, REL, 0, REL, ROWS), {{B0}})"
+    assert biformula.tableau_to_visual("RANK_DENSE(SUM([Profit]), 'asc')", fields, "Orders")["expr"] == "RANK(DENSE, ROWS, ORDERBY({{B0}}, ASC))"
+    assert biformula.tableau_to_visual("SIZE()", fields, "Orders")["level"] == "manual"
+    assert biformula.tableau_to_visual("SUM([Sales])", fields, "Orders") is None

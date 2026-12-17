@@ -1374,3 +1374,167 @@ def dax_to_tableau(expr, columns, measures, home, is_column=False):
     if tr.n.level == "manual":
         return {"formula": "NULL", "draft": out, "level": "manual", "why": tr.n.why, "helpers": []}
     return {"formula": out, "level": tr.n.level, "why": tr.n.why, "helpers": sorted(set(tr.helpers))}
+
+
+# ------------------------------------------------------------------ Tableau table calculations -> Power BI visual calculations
+# A table calculation runs over the marks of one sheet. Power BI's visual calculations do the same over the rows of
+# one visual, so the formula becomes a visual calculation on each chart that uses it. The aggregates inside it become
+# ordinary model measures ("bases"), which the visual calculation reads by name.
+
+VC_AGGX = {"SUM": "SUMX", "AVG": "AVERAGEX", "MIN": "MINX", "MAX": "MAXX", "COUNT": "COUNTX", "MEDIAN": "MEDIANX"}
+VC_MANUAL = {"FIRST", "LAST", "SIZE", "PREVIOUS_VALUE", "RANK_MODIFIED", "RANK_PERCENTILE", "WINDOW_STDEV", "WINDOW_VAR",
+             "WINDOW_PERCENTILE", "WINDOW_CORR", "WINDOW_COVAR", "SCRIPT_REAL", "SCRIPT_STR", "SCRIPT_INT", "SCRIPT_BOOL",
+             "MODEL_EXTENSION_REAL", "MODEL_PERCENTILE", "MODEL_QUANTILE"}
+
+
+def has_table_calc(node):
+    return any(n[0] == "call" and n[1] in T_TABLE_CALC and n[1] != "TOTAL" for n in walk(node))
+
+
+def _int_lit(node):
+    if node[0] == "num" and "." not in node[1]:
+        return int(node[1])
+    if node[0] == "un" and node[1] == "-" and node[2][0] == "num" and "." not in node[2][1]:
+        return -int(node[2][1])
+    if node[0] == "paren":
+        return _int_lit(node[1])
+    return None
+
+
+def tableau_to_visual(formula, fields, home):
+    """A Tableau formula with table calculations -> {"expr", "bases": [dax], "level", "why"}, or None without one.
+
+    In "expr", base measure i is written {{B<i>}}; the caller puts in the measure names."""
+    try:
+        tree = parse_tableau(formula)
+    except FormulaError:
+        return None
+    if not has_table_calc(tree):
+        return None
+    n = Notes()
+    bases = []
+    holes = {}
+
+    def base(node):
+        tr = TabToDax(fields, home)
+        try:
+            dax = tr.run(node)
+        except FormulaError as e:
+            n.flag("manual", f"Could not translate ({e}).", f"Não foi possível traduzir ({e}).")
+            dax = "BLANK()"
+        if isinstance(dax, tuple):
+            dax = f"SUMX(VALUES({dax[1]}), CALCULATE({dax[2]}))"
+        for w in tr.n.why:
+            n.flag(w["level"], w["en"], w["pt"])
+        if tr.lods:
+            n.flag("manual", "A FIXED expression inside a table calculation: rebuild it by hand.",
+                   "Uma expressão FIXED dentro de um cálculo de tabela: refaça à mão.")
+        if dax not in bases:
+            bases.append(dax)
+        return "{{B%d}}" % bases.index(dax)
+
+    def vc(node):
+        """Visual-calculation DAX for a node that holds a table calculation or an aggregate."""
+        if not has_table_calc(node):
+            if tableau_is_agg(node, lambda nm: fields.get(nm, {}).get("kind") == "aggcalc"):
+                return base(node)
+            return None  # constants and operators: translated with the skeleton
+        if node[0] == "call" and node[1] in T_TABLE_CALC:
+            return tc(node)
+        return None
+
+    def tc(node):
+        name, args = node[1], node[2]
+        if name in VC_MANUAL:
+            n.flag("manual", f"{name} has no visual-calculation equivalent: rebuild it by hand.",
+                   f"{name} não tem equivalente em cálculo visual: refaça à mão.")
+            return "BLANK()"
+        A = [skeleton(a) for a in args]
+        if name == "INDEX":
+            return "ROWNUMBER(ROWS)"
+        if name == "RUNNING_SUM" and len(A) == 1:
+            return f"RUNNINGSUM({A[0]})"
+        if name.startswith("RUNNING_") and len(A) == 1:
+            fn = VC_AGGX.get(name.split("_", 1)[1])
+            if fn:
+                return f"{fn}(WINDOW(1, ABS, 0, REL, ROWS), {A[0]})"
+        if name.startswith("WINDOW_") and len(A) in (1, 3):
+            fn = VC_AGGX.get(name.split("_", 1)[1])
+            if fn:
+                if len(A) == 1:
+                    return f"{fn}(WINDOW(1, ABS, -1, ABS, ROWS), {A[0]})"
+                a, b = _int_lit(args[1]), _int_lit(args[2])
+                if a is not None and b is not None:
+                    return f"{fn}(WINDOW({a}, REL, {b}, REL, ROWS), {A[0]})"
+        if name == "LOOKUP" and len(A) == 2:
+            k = _int_lit(args[1])
+            if k == -1:
+                return f"PREVIOUS({A[0]})"
+            if k == 1:
+                return f"NEXT({A[0]})"
+            if k == 0:
+                return A[0]
+            if k is not None:
+                return f"CALCULATE({A[0]}, OFFSET({k}, ROWS))"
+        if name in ("RANK", "RANK_DENSE", "RANK_UNIQUE") and len(A) in (1, 2):
+            order = "ASC" if len(args) == 2 and args[1][0] == "str" and args[1][1].lower() == "asc" else "DESC"
+            if name == "RANK_UNIQUE":
+                return f"ROWNUMBER(ROWS, ORDERBY({A[0]}, {order}))"
+            return f"RANK({'DENSE' if name == 'RANK_DENSE' else 'SKIP'}, ROWS, ORDERBY({A[0]}, {order}))"
+        n.flag("manual", f"{name} with these arguments has no visual-calculation form: rebuild it by hand.",
+               f"{name} com estes argumentos não tem forma em cálculo visual: refaça à mão.")
+        return "BLANK()"
+
+    def skeleton(node):
+        """Translate node: pieces with aggregates or table calculations become holes, the rest goes through TabToDax."""
+        direct = vc(node)
+        if direct is not None:
+            return direct
+        k = node[0]
+        if k in ("field",):
+            f = fields.get(node[1], {})
+            if f.get("kind") in ("column", "rowcalc"):
+                n.flag("manual", f"[{node[1]}] is read row by row inside a table calculation: rebuild it by hand.",
+                       f"[{node[1]}] é lido linha a linha dentro de um cálculo de tabela: refaça à mão.")
+                return "BLANK()"
+        # replace every child that needs a hole with a placeholder field, translate, then fill the holes
+        sub = {}
+
+        def mark(x):
+            if isinstance(x, tuple) and x and isinstance(x[0], str):
+                v = vc(x)
+                if v is not None:
+                    key = f"zzvc{len(holes)}zz"
+                    holes[key] = v
+                    sub[key] = v
+                    return ("field", key)
+                if has_table_calc(x) or tableau_is_agg(x, lambda nm: fields.get(nm, {}).get("kind") == "aggcalc"):
+                    return tuple(mark(p) for p in x) if x[0] not in ("call",) else (x[0], x[1], [mark(a) for a in x[2]])
+                return x
+            if isinstance(x, list):
+                return [mark(y) for y in x]
+            if isinstance(x, tuple):
+                return tuple(mark(y) for y in x)
+            return x
+        marked = mark(node) if node[0] != "call" else (node[0], node[1], [mark(a) for a in node[2]])
+        fx = dict(fields)
+        for key in sub:
+            fx[key] = {"kind": "aggcalc", "out": key, "table": home, "type": "real"}
+        tr = TabToDax(fx, home)
+        try:
+            dax = tr.run(marked)
+        except FormulaError as e:
+            n.flag("manual", f"Could not translate ({e}).", f"Não foi possível traduzir ({e}).")
+            return "BLANK()"
+        for w in tr.n.why:
+            n.flag(w["level"], w["en"], w["pt"])
+        for key, v in sub.items():
+            dax = dax.replace(q_dax_col(key), v)
+        return dax
+
+    expr = skeleton(tree)
+    n.flag("review", "Rebuilt as a visual calculation on each chart that uses it. Tableau runs table calculations across the table by default "
+                     "('Compute using'); check that the direction matches the chart.",
+           "Refeito como cálculo visual em cada gráfico que o usa. O Tableau roda cálculos de tabela pela tabela por padrão "
+           "('Calcular usando'); confira se a direção bate com o gráfico.")
+    return {"expr": expr, "bases": bases, "level": n.level, "why": n.why}
