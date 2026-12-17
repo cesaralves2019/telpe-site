@@ -63,6 +63,93 @@ def _pretty(formula, names):
     return re.sub(r"\[((?:[^\]]|\]\])*)\]", sub, formula or "")
 
 
+def _tnum(v):
+    try:
+        x = float(str(v).strip())
+    except (TypeError, ValueError):
+        return None
+    return int(x) if x == int(x) and abs(x) < 1e15 else x
+
+
+def _whatif_series(p):
+    """The DAX table a what-if parameter picks from: GENERATESERIES for a Tableau range with both ends,
+    DATATABLE for a list. None when Tableau lets people type any value."""
+    if p.get("list"):
+        vals = [bf.tableau_to_dax(v or '""', {}, "")["dax"] for v in p["list"]]
+        typ = {"integer": "INTEGER", "real": "DOUBLE", "date": "DATETIME", "datetime": "DATETIME", "boolean": "BOOLEAN"}.get(p["type"], "STRING")
+        if typ == "DATETIME":
+            return None
+        return f'DATATABLE("Value", {typ}, {{' + ", ".join("{" + v + "}" for v in vals) + "})"
+    rg = p.get("range") or {}
+    lo, hi = _tnum(rg.get("min")), _tnum(rg.get("max"))
+    if p["type"] not in ("integer", "real") or lo is None or hi is None or hi < lo:
+        return None
+    step = _tnum(rg.get("granularity")) or (1 if p["type"] == "integer" or (hi - lo) >= 10 else (hi - lo) / 20)
+    if (hi - lo) / step > 10000:
+        return None
+    return f"GENERATESERIES({lo}, {hi}, {step})"
+
+
+def _param_format(p):
+    f = p.get("format") or ""
+    for pat, out in T_FORMAT:
+        if re.match(pat, f):
+            return out
+    return ""
+
+
+def _param_slicer(it, fmap):
+    """The slicer field for a dashboard's parameter control, when the parameter became a what-if parameter."""
+    m = biread._REF.fullmatch((it.get("ref") or "").strip())
+    info = fmap.get(("Parameters", m.group(2).replace("]]", "]"))) if m and m.group(1) == "Parameters" else None
+    if not info or not info.get("whatif"):
+        return None
+    return {"table": info["ptable"], "name": info["pcol"]}
+
+
+_MEMBEROF = re.compile(r'\s*ISMEMBEROF\s*\(\s*"((?:[^"]|"")*)"\s*\)\s*$', re.I)
+
+
+def _tableau_rls(model, fmap, notes):
+    """Tableau user filters -> Power BI roles. A rule "ISMEMBEROF('group')" becomes a role named after the group
+    (Power BI gives rows by role membership); rules about one user (USERNAME() = ...) go into one role that
+    checks the sign-in. Returns [{name, perms: [(table, dax)], members: [...] }]."""
+    roles = []
+    for uf in model.get("rls", []):
+        info = fmap.get((uf["ds"], uf["rules"][0]["level"]))
+        if not info or info["kind"] != "column":
+            notes.append(biread.F("manual", "security", f"User filter '{uf['name']}' is row-level security on a field that is not a plain column. Rebuild it as a role in Power BI and test the row counts per person.",
+                                  f"O filtro de usuário '{uf['name']}' é segurança por linha num campo que não é uma coluna simples. Refaça como papel no Power BI e teste a contagem de linhas por pessoa.", uf["name"]))
+            continue
+        col = bf.q_dax_table(info["table"]) + bf.q_dax_col(info["out"])
+        lit = lambda m: bf.tableau_to_dax(m or '""', {}, info["table"])["dax"]
+        which = lambda r: "TRUE()" if r["members"] is None else (f"{col} = {lit(r['members'][0])}" if len(r["members"]) == 1 else
+                                                                 f"{col} IN {{{', '.join(lit(m) for m in r['members'])}}}")
+        groups, people, odd = {}, [], []
+        for r in uf["rules"]:
+            g = _MEMBEROF.match(r["who"])
+            if g:
+                groups.setdefault(g.group(1).replace('""', '"'), []).append(which(r))
+                continue
+            who = bf.tableau_to_dax(r["who"], {}, info["table"])
+            if who["level"] == "manual" or not re.fullmatch(r"\s*USERNAME\s*\(\s*\)\s*=\s*\"(?:[^\"]|\"\")*\"\s*", r["who"], re.I):
+                odd.append(r["who"])
+            else:
+                people.append(f"({who['dax']}) && ({which(r)})")
+        if odd:
+            notes.append(biread.F("manual", "security", f"User filter '{uf['name']}' has rules Power BI cannot take as they are ({'; '.join(odd[:3])}). Rebuild it as a role in Power BI and test the row counts per person.",
+                                  f"O filtro de usuário '{uf['name']}' tem regras que o Power BI não aceita como estão ({'; '.join(odd[:3])}). Refaça como papel no Power BI e teste a contagem de linhas por pessoa.", uf["name"]))
+            continue
+        for gname, conds in groups.items():
+            roles.append({"name": gname, "perms": [(info["table"], " || ".join(conds) if len(conds) > 1 else conds[0])], "from": uf["name"]})
+        if people:
+            roles.append({"name": uf["name"], "perms": [(info["table"], "\n|| ".join(people))], "from": uf["name"]})
+        made = list(groups) + ([uf["name"]] if people else [])
+        notes.append(biread.F("review", "security", f"User filter '{uf['name']}' became the Power BI role(s) {', '.join(repr(x) for x in made)} on {info['table']}[{info['out']}]. In Power BI it filters the table in every page, not only the sheets that used it. Add the members in the Power BI service (Security), check that Tableau user names match the sign-in e-mails, and test the row counts per person with View as.",
+                              f"O filtro de usuário '{uf['name']}' virou o(s) papel(is) do Power BI {', '.join(repr(x) for x in made)} em {info['table']}[{info['out']}]. No Power BI ele filtra a tabela em todas as páginas, não só nas planilhas que o usavam. Adicione os membros no serviço do Power BI (Segurança), confira se os nomes de usuário do Tableau batem com os e-mails de login e teste a contagem de linhas por pessoa com Exibir como.", uf["name"]))
+    return roles
+
+
 # ====================================================================== Tableau -> Power BI
 def tableau_to_powerbi(model):
     fmap = model["_fieldmap"]
@@ -75,16 +162,38 @@ def tableau_to_powerbi(model):
     first_table = model["tables"][0]["name"]
     measure_names = set()
     col_names = {t["name"]: {c["name"].lower() for c in t["columns"]} for t in model["tables"]}
-    # ---- parameters: one measure each, in a Parameters folder
+    # ---- parameters: a what-if parameter (its own table, a slicer column and a "Value" measure) when Tableau
+    # gives the values people pick from (a range with both ends, or a list); a fixed measure otherwise
+    table_names = {t["name"].lower() for t in model["tables"]}
+    param_tables, fixed = [], 0
     for p in model["params"]:
         info = fmap[("Parameters", p["id"])]
-        info["out"] = _uniq(info["out"], measure_names)
         r = bf.tableau_to_dax(p["value"] or "0", {}, first_table)
+        series = _whatif_series(p)
+        if series:
+            tname = _uniq(p["name"], table_names)
+            info["out"] = _uniq(f"{p['name']} Value", measure_names)
+            info["ptable"], info["pcol"], info["whatif"] = tname, p["name"], True
+            col = {"name": p["name"], "source": "[Value]", "type": p["type"] if p["type"] in ("integer", "real", "string", "date") else "real",
+                   "whatif": series.startswith("GENERATESERIES")}
+            fmt = _param_format(p)
+            if fmt:
+                col["format"] = fmt
+            param_tables.append({"name": tname, "columns": [col], "src": {"kind": "calc", "cls": "dax", "dax": series}, "whatif": True,
+                                 "measures": [{"name": info["out"], "dax": f"SELECTEDVALUE({bf.q_dax_table(tname)}{bf.q_dax_col(p['name'])}, {r['dax']})",
+                                               "format": fmt, "desc": f"Tableau parameter [{p['name']}]: the value picked on the slicer, {r['dax']} when nothing or several are picked."}],
+                                 "calc_columns": []})
+            continue
+        fixed += 1
+        info["out"] = _uniq(info["out"], measure_names)
         tables[first_table]["measures"].append({"name": info["out"], "dax": r["dax"], "folder": "Parameters",
                                                 "desc": "Tableau parameter. People change it on the dashboard in Tableau: make it a what-if parameter or a slicer table if they still need to."})
-    if model["params"]:
-        notes.append(biread.F("review", "calc", f"{len(model['params'])} parameter(s) became fixed measures in a Parameters folder. If people change them on the dashboard, turn each into a what-if parameter or a slicer.",
-                              f"{len(model['params'])} parâmetro(s) viraram medidas fixas numa pasta Parameters. Se as pessoas alteram no dashboard, transforme cada um em parâmetro hipotético ou segmentação."))
+    if param_tables:
+        notes.append(biread.F("review", "calc", f"{len(param_tables)} parameter(s) became what-if parameters: a table with the values to pick from and a measure that reads the pick ({', '.join(t['name'] for t in param_tables[:6])}). Check the default value and the step.",
+                              f"{len(param_tables)} parâmetro(s) viraram parâmetros hipotéticos: uma tabela com os valores para escolher e uma medida que lê a escolha ({', '.join(t['name'] for t in param_tables[:6])}). Confira o valor padrão e o passo."))
+    if fixed:
+        notes.append(biread.F("review", "calc", f"{fixed} parameter(s) accept any value in Tableau, so they became fixed measures in a Parameters folder. If people change them on the dashboard, turn each into a what-if parameter (Modeling > New parameter).",
+                              f"{fixed} parâmetro(s) aceitam qualquer valor no Tableau, então viraram medidas fixas numa pasta Parameters. Se as pessoas alteram no dashboard, transforme cada um em parâmetro hipotético (Modelagem > Novo parâmetro)."))
     # ---- calculations: aggregate (measure) or row level (calculated column)?
     calcs = model["calcs"]
     trees = {}
@@ -146,7 +255,7 @@ def tableau_to_powerbi(model):
     for (dsn, internal), info in fmap.items():
         by_ds.setdefault(dsn, {})[internal] = info
     params = by_ds.get("Parameters", {})
-    pretty_names = {k[1]: v["out"] for k, v in fmap.items()}
+    pretty_names = {k[1]: v.get("pcol") or v["out"] for k, v in fmap.items()}
     level_of = {}
     visual_keys = set()
     for c in calcs:
@@ -203,6 +312,11 @@ def tableau_to_powerbi(model):
             if r["measure"]:
                 level = "manual"
                 r["why"].append({"level": "manual", "en": "The formula mixes row values and aggregates in a way that has no single DAX form.", "pt": "A fórmula mistura valores de linha e agregações de um jeito que não tem uma forma única em DAX."})
+            reads = [v["out"] for v in params.values() if v.get("whatif") and bf.q_dax_col(v["out"]) in dax]
+            if reads and level != "manual":
+                level = "review"
+                r["why"].append({"level": "review", "en": f"Reads the what-if parameter [{reads[0]}] in a calculated column: it is computed at refresh and keeps the default value. Make it a measure if the slicer must change it.",
+                                 "pt": f"Lê o parâmetro hipotético [{reads[0]}] numa coluna calculada: ela é calculada na atualização e fica com o valor padrão. Transforme em medida se a segmentação precisa mudá-la."})
             tables[info["table"]]["calc_columns"].append({"name": info["out"], "dax": dax, "format": fmt})
         level_of[key] = level
         out_calcs.append({"name": info["out"], "kind": "measure" if info["kind"] == "aggcalc" else "column", "table": info["table"],
@@ -244,10 +358,13 @@ def tableau_to_powerbi(model):
             how = f"a {r['join']} join" if r.get("join") else "a relationship"
             notes.append(biread.F("review", "model", f"{r['from'][0]}[{r['from'][1]}] -> {r['to'][0]}[{r['to'][1]}] comes from {how} in Tableau, which does not say which side is unique. It was written many-to-one: the '{r['to'][0]}' side must hold each key once. Swap it if it is the other way round.",
                                   f"{r['from'][0]}[{r['from'][1]}] -> {r['to'][0]}[{r['to'][1]}] vem de {'um join ' + r['join'] if r.get('join') else 'uma relação'} no Tableau, que não diz qual lado é único. Foi escrita como muitos-para-um: o lado '{r['to'][0]}' precisa ter cada chave uma vez só. Inverta se for o contrário."))
+    rls_roles = _tableau_rls(model, fmap, notes)
     for t in model["tables"]:
         if t["src"].get("kind") == "sql":
             sql = t["src"].get("sql", "")
             lvl = "manual" if "[Parameters]" in sql or re.search(r"<\s*Parameters\.", sql) else "review"
+            if t["src"].get("moved_from"):
+                continue
             notes.append(biread.F(lvl, "source", f"'{t['name']}' is custom SQL. It was carried as a native query, word for word" + (", but it uses a Tableau parameter: replace it with a Power Query parameter." if lvl == "manual" else ". If the database is also changing, convert it with the Shiftproof SQL converter."),
                                   f"'{t['name']}' é SQL customizado. Foi levado como consulta nativa, palavra por palavra" + (", mas usa um parâmetro do Tableau: troque por um parâmetro do Power Query." if lvl == "manual" else ". Se o banco também vai mudar, converta com o conversor de SQL do Shiftproof."), t["name"]))
     # ---- visuals
@@ -260,7 +377,7 @@ def tableau_to_powerbi(model):
                                         f"O campo [{u['field']}] não pôde ser colocado (conjunto, grupo, bin ou campo de outra fonte de dados)."))
             return None
         if info["kind"] == "param":
-            return {"table": first_table, "name": info["out"], "measure": True}
+            return {"table": info.get("ptable", first_table), "name": info["out"], "measure": True}
         if info["kind"] == "aggcalc":
             if info.get("visual"):
                 return {"table": info["table"], "name": info["out"], "measure": True, "calc": True, "visual": info["visual"]}
@@ -387,6 +504,8 @@ def tableau_to_powerbi(model):
                     x_ = resolve({**us[0], "agg": None}, []) if us else None
                     if x_ and not x_.get("measure"):
                         page["visuals"].append({"type": "slicer", "roles": {"Values": [x_]}, "title": "", "filters": [], "box": box})
+            elif it["kind"] == "param" and _param_slicer(it, fmap):
+                page["visuals"].append({"type": "slicer", "roles": {"Values": [_param_slicer(it, fmap)]}, "title": "", "filters": [], "box": box})
             elif it["kind"] == "param":
                 notes.append(biread.F("review", "interaction", f"Dashboard '{d['name']}' shows a parameter control. It was not placed: add a slicer for the what-if parameter.",
                                       f"O dashboard '{d['name']}' mostra um controle de parâmetro. Não foi colocado: adicione uma segmentação para o parâmetro hipotético."))
@@ -410,15 +529,90 @@ def tableau_to_powerbi(model):
         else:
             page["visuals"].append({"type": "textbox", "text": f"Rebuild by hand: {s['name']}", "box": [20, 20, 1240, 100]})
         pages.append(page)
-    plan = {"name": model["name"], "tables": model["tables"], "rels": rels, "pages": pages}
+    plan = {"name": model["name"], "tables": model["tables"] + param_tables, "rels": rels, "pages": pages, "roles": rls_roles}
     return plan, out_calcs, out_visuals, notes
 
 
 # ====================================================================== Power BI -> Tableau
+_GS = re.compile(r"\s*GENERATESERIES\s*\(\s*(-?[\d.]+)\s*,\s*(-?[\d.]+)\s*(?:,\s*(-?[\d.]+)\s*)?\)\s*$", re.I)
+
+
+def _whatif_params(model):
+    """Power BI what-if parameters (a GENERATESERIES table read by SELECTEDVALUE) -> Tableau parameters.
+    Returns ({table name}, {measure name: parameter}); the tables leave the model, the measures become the parameter."""
+    found, by_measure = set(), {}
+    for t in model["tables"]:
+        m = _GS.match(t["src"].get("dax") or "") if t["src"].get("kind") == "calc" else None
+        if not m or len(t["columns"]) != 1:
+            continue
+        col = t["columns"][0]["name"]
+        tq = r"(?:'%s'|%s)" % (re.escape(t["name"].replace("'", "''")), re.escape(t["name"]))
+        pat = re.compile(r"\s*SELECTEDVALUE\s*\(\s*%s\s*\[%s\]\s*(?:,\s*(-?[\d.]+)\s*)?\)\s*$" % (tq, re.escape(col)), re.I)
+        reads = [c for c in model["calcs"] if not c.get("column") and pat.match(c["formula"])]
+        others = [c for c in model["calcs"] if re.search(r"%s\s*\[%s\]" % (tq, re.escape(col)), c["formula"]) and c not in reads]
+        if not reads or others:
+            continue
+        lo, hi, step = m.group(1), m.group(2), m.group(3) or "1"
+        num = lambda x: float(x) if "." in x else int(x)
+        typ = "integer" if all(re.fullmatch(r"-?\d+", x) for x in (lo, hi, step)) else "real"
+        for c in reads:
+            dv = pat.match(c["formula"]).group(1) or lo
+            k = len(by_measure) + 1
+            by_measure[c["name"]] = {"id": f"Parameter {k}", "caption": col if len(reads) == 1 else c["name"], "type": typ, "value": str(num(dv)),
+                                     "range": {"min": num(lo), "max": num(hi), "step": num(step)}, "table": t["name"]}
+        found.add(t["name"])
+    return found, by_measure
+
+
+def _powerbi_rls(model, columns, measures, calcs, out_calcs, notes, used):
+    """Power BI roles -> one boolean "Row filter (table)" per filtered table. Power BI shows a person the rows of the roles
+    they belong to; in Tableau the same is ISMEMBEROF(group named like the role) AND the role's filter, ORed over the roles."""
+    roles = model.get("roles") or []
+    if not roles:
+        return
+    tables = []
+    for r in roles:
+        for t, _e in r["perms"]:
+            if t not in tables:
+                tables.append(t)
+    for t in tables:
+        parts, why, bad = [], [], []
+        for r in roles:
+            grp = 'ISMEMBEROF("' + r["name"].replace('"', '""') + '")'
+            expr = next((e for tt, e in r["perms"] if tt == t), None)
+            if expr is None:
+                parts.append(grp)
+                continue
+            tr = bf.dax_to_tableau(expr, columns, measures, t, True)
+            if tr["level"] == "manual":
+                bad.append(f"{r['name']}: {' '.join(expr.split())[:80]}")
+                continue
+            why += tr["why"]
+            parts.append(f"({grp} AND ({tr['formula']}))")
+        if bad:
+            notes.append(biread.F("manual", "security", f"Row-level security on {t} could not be translated ({'; '.join(bad[:3])}). Rebuild it as a user filter or a data policy and test the row counts per role.",
+                                  f"A segurança por linha em {t} não pôde ser traduzida ({'; '.join(bad[:3])}). Refaça como filtro de usuário ou política de dados e teste a contagem de linhas por papel.", t))
+            continue
+        cid = "Calculation_" + str(int(biwrite._id20(model["name"], t, "rls")[:15], 16))[:19]
+        caption = _uniq(f"Row filter ({t})", used)
+        formula = "\nOR ".join(parts)
+        calcs.append({"id": cid, "caption": caption, "formula": formula, "type": "boolean", "role": "dimension"})
+        out_calcs.append({"name": caption, "kind": "column", "table": t, "source": "; ".join(f"{r['name']}: {e.strip()}" for r in roles for tt, e in r["perms"] if tt == t),
+                          "target": formula, "level": "review", "why": why + [{"level": "review", "en": "Row-level security: see the security finding.", "pt": "Segurança por linha: veja o achado de segurança."}], "_id": cid})
+        notes.append(biread.F("review", "security", f"The Power BI role(s) {', '.join(repr(r['name']) for r in roles)} became the calculated field [{caption}]. Add it as a data source filter kept at True (or use it in a data policy), create groups with the same names as the roles on Tableau Server or Cloud, and test the row counts per person. USERPRINCIPALNAME() became USERNAME(): check that Tableau user names match the sign-in e-mails.",
+                              f"O(s) papel(is) do Power BI {', '.join(repr(r['name']) for r in roles)} viraram o campo calculado [{caption}]. Adicione como filtro da fonte de dados mantido em Verdadeiro (ou use numa política de dados), crie grupos com os mesmos nomes dos papéis no Tableau Server ou Cloud e teste a contagem de linhas por pessoa. USERPRINCIPALNAME() virou USERNAME(): confira se os nomes de usuário do Tableau batem com os e-mails de login.", t))
+
+
 def powerbi_to_tableau(model):
     notes = list(model["findings"])
     if not model["tables"]:
         raise ValueError("the project has no table to convert")
+    whatif_tables, whatif = _whatif_params(model)
+    if whatif:
+        model = dict(model, tables=[t for t in model["tables"] if t["name"] not in whatif_tables])
+        notes = [n for n in notes if not any(n["en"].startswith(f"'{t}' is a calculated table") for t in whatif_tables)]
+        notes.append(biread.F("review", "calc", f"{len(whatif)} what-if parameter(s) became Tableau parameters with the same range and step ({', '.join(p['caption'] for p in whatif.values())}). Show the parameter control on the dashboards where the slicer was.",
+                              f"{len(whatif)} parâmetro(s) hipotético(s) viraram parâmetros do Tableau com a mesma faixa e passo ({', '.join(p['caption'] for p in whatif.values())}). Mostre o controle do parâmetro nos dashboards onde estava a segmentação."))
     used = set()
     tables = []
     columns = {}        # (table, column) -> {"name": Tableau field name, "type"}
@@ -447,7 +641,10 @@ def powerbi_to_tableau(model):
     out_calcs, calcs, helpers = [], [], set()
     level_of = {}
     for c, cid, caption in calc_defs:
-        r = bf.dax_to_tableau(c["formula"], columns, measures, c["table"], bool(c.get("column")))
+        if not c.get("column") and c["name"] in whatif:
+            r = {"formula": f"[Parameters].{biwrite.tb(whatif[c['name']]['id'])}", "level": "auto", "why": [], "helpers": []}
+        else:
+            r = bf.dax_to_tableau(c["formula"], columns, measures, c["table"], bool(c.get("column")))
         formula = r["formula"]
         level = r["level"]
         if level == "manual":
@@ -480,6 +677,7 @@ def powerbi_to_tableau(model):
                     oc["why"].append({"level": "manual", "en": f"It reads [{pretty.get(m.group(1))}], which needs a person first.", "pt": f"Usa [{pretty.get(m.group(1))}], que precisa de uma pessoa antes."})
                     again = True
                     break
+    _powerbi_rls(model, columns, measures, calcs, out_calcs, notes, used)
     # relationships (Tableau has no inactive ones; the reader already said so)
     rels = []
     for r in model["rels"]:
@@ -502,7 +700,7 @@ def powerbi_to_tableau(model):
             tables = tables[:1]
     kept = {t["name"] for t in tables}
     for t in model["tables"]:
-        if t["name"] in kept and t["src"].get("kind") == "sql":
+        if t["name"] in kept and t["src"].get("kind") == "sql" and not t["src"].get("moved_from"):
             notes.append(biread.F("review", "source", f"'{t['name']}' reads a native SQL query. It was carried as custom SQL, word for word. If the database is also changing, convert it with the Shiftproof SQL converter.",
                                   f"'{t['name']}' lê uma consulta SQL nativa. Foi levada como SQL customizado, palavra por palavra. Se o banco também vai mudar, converta com o conversor de SQL do Shiftproof.", t["name"]))
     calc_level = {oc["name"]: oc["level"] for oc in out_calcs}
@@ -636,7 +834,8 @@ def powerbi_to_tableau(model):
             dashboards.append({"name": p["name"], "w": p["w"], "h": p["h"], "items": items})
     for oc in out_calcs:
         oc.pop("_id", None)
-    plan = {"name": model["name"], "ds": model["name"], "tables": tables, "rels": rels, "calcs": calcs, "sheets": sheets, "dashboards": dashboards}
+    plan = {"name": model["name"], "ds": model["name"], "tables": tables, "rels": rels, "calcs": calcs, "sheets": sheets, "dashboards": dashboards,
+            "params": list(whatif.values())}
     return plan, out_calcs, out_visuals, notes
 
 
@@ -751,6 +950,11 @@ def report_markdown(result, lang="en"):
             L.append(f"| {v['page']} | {v['name']} | {T[v['level']]} | {v['from']} | {v['to']} | {why} |")
     else:
         L.append("-")
+    if result.get("sql"):
+        L += ["", "### " + ("SQL customizado, convertido para o novo banco" if lang == "pt" else "Custom SQL, converted for the new database"), ""]
+        for x in result["sql"]:
+            L += [f"#### {x['table']} ({DB_NAME.get(x['from'], x['from'])} → {DB_NAME.get(x['to'], x['to'])}): {T[x['level']]}", "", "```sql", x["target"] or x["source"], "```", ""]
+            L += [f"- {f[lang if lang in ('en', 'pt') else 'en']}" for f in x["findings"] if f["level"] != "info"]
     L += ["", f"## {T['next']}", "", f"1. {T['open_pbi'] if result['target'] == 'powerbi' else T['open_tab']}", f"2. {T['n1']}", f"3. {T['n2']}", f"4. {T['n3']}", f"5. {T['n4']}", "",
           T["foot"].format(v=VERSION), ""]
     return "\n".join(L)
@@ -768,6 +972,7 @@ def convert_bi(files_json, options_json="{}"):
         path = next((p for p in twb if p.lower().endswith(".twb")), twb[0])
         name = path.rsplit("/", 1)[-1].rsplit(".", 1)[0]
         model = biread.read_tableau(texts[path], name)
+        moved, sql_moved = move_database(model, opts.get("database"), lang)
         if len(twb) > 1:
             extra.append(biread.F("review", "source", f"{len(twb)} workbooks were dropped. Converted: {path}. Drop the others one at a time.",
                                   f"{len(twb)} pastas de trabalho foram soltas. Convertida: {path}. Solte as outras uma por vez."))
@@ -777,6 +982,7 @@ def convert_bi(files_json, options_json="{}"):
         full_files, _ = biwrite.write_pbip(plan, with_report=True)
     elif pbi:
         model = biread.read_powerbi(texts, opts.get("name") or "report")
+        moved, sql_moved = move_database(model, opts.get("database"), lang)
         plan, calcs, visuals, notes = powerbi_to_tableau(model)
         target = "tableau"
         model_files, wnotes = biwrite.write_twb(json.loads(json.dumps(plan)), with_sheets=False)
@@ -785,7 +991,7 @@ def convert_bi(files_json, options_json="{}"):
         if any(p.lower().endswith(".pbix") for p in texts) or opts.get("saw_pbix"):
             raise ValueError("a .pbix file keeps its model in a closed binary format. In Power BI Desktop choose File > Save as > Power BI project (.pbip), then drop that folder here")
         raise ValueError("no Tableau workbook (.twb, .twbx) or Power BI project (.pbip folder) found in these files")
-    notes = extra + notes + wnotes
+    notes = extra + moved + notes + wnotes
     # the same remark from two places is said once
     seen, uniq = set(), []
     for n in notes:
@@ -798,10 +1004,87 @@ def convert_bi(files_json, options_json="{}"):
               "model": {"tables": [{"name": t["name"], "columns": len(t["columns"]), "source": t["src"].get("cls") or t["src"].get("kind") or "", "kind": t["src"].get("kind", "")} for t in model["tables"]],
                         "relationships": [{"from": f"{r['from'][0]}[{r['from'][1]}]", "to": f"{r['to'][0]}[{r['to'][1]}]"} for r in model["rels"]]},
               "pages": [{"name": p["name"], "items": len(p["items"])} for p in model["pages"]],
-              "model_files": model_files, "full_files": full_files}
+              "model_files": model_files, "full_files": full_files, "sql": sql_moved, "database": opts.get("database") or ""}
     result["executive"] = {"en": executive(result, "en"), "pt": executive(result, "pt")}
     result["report"] = {"en": report_markdown(result, "en"), "pt": report_markdown(result, "pt")}
     return json.dumps(result, ensure_ascii=False)
+
+
+# ====================================================================== the database moves too
+# Tableau and Power BI name the database by its connector; the SQL engine by its dialect.
+DB_OF_CLS = {"sqlserver": "tsql", "azure_sqldb": "tsql", "azure_sql_dw": "tsql", "azure_synapse": "tsql", "postgres": "postgres", "mysql": "mysql",
+             "oracle": "oracle", "snowflake": "snowflake", "bigquery": "bigquery", "redshift": "redshift", "databricks": "databricks",
+             "teradata": "teradata", "athena": "athena"}
+CLS_OF_DB = {"tsql": "sqlserver", "postgres": "postgres", "mysql": "mysql", "oracle": "oracle", "snowflake": "snowflake", "bigquery": "bigquery",
+             "redshift": "redshift", "databricks": "databricks", "teradata": "teradata"}
+DB_NAME = {"tsql": "SQL Server", "postgres": "PostgreSQL", "mysql": "MySQL", "oracle": "Oracle", "snowflake": "Snowflake", "bigquery": "BigQuery",
+           "redshift": "Amazon Redshift", "databricks": "Databricks", "teradata": "Teradata", "athena": "Amazon Athena"}
+_SQL_LV = {"error": "manual", "warning": "review"}
+# how a database spells a column name written without quotes
+FOLD = {"postgres": str.lower, "redshift": str.lower, "snowflake": str.upper, "oracle": str.upper}
+
+
+def move_database(model, new_db, lang="en"):
+    """The report moves to another tool and its data to another database: every connection is pointed at the
+    new database, and custom SQL is converted by the Shiftproof SQL engine, with its findings. Returns
+    (notes, sql) where sql lists each converted query for the report."""
+    notes, out = [], []
+    if not new_db:
+        return notes, out
+    if new_db not in CLS_OF_DB:
+        raise ValueError(f"unknown database '{new_db}'. Use one of: {', '.join(sorted(CLS_OF_DB))}")
+    moved = []
+    for t in model["tables"]:
+        s = t["src"]
+        old = DB_OF_CLS.get(s.get("cls", ""))
+        if not old or old == new_db and s.get("kind") != "sql":
+            continue
+        if s.get("kind") == "sql" and old != new_db:
+            sql = s.get("sql") or ""
+            if re.search(r"<\s*Parameters\.|\[Parameters\]", sql):
+                notes.append(biread.F("manual", "source", f"'{t['name']}' custom SQL uses a Tableau parameter, so it was not converted to {DB_NAME[new_db]}: convert it in the SQL converter and put the parameter back.",
+                                      f"O SQL customizado de '{t['name']}' usa um parâmetro do Tableau, então não foi convertido para {DB_NAME[new_db]}: converta no conversor de SQL e recoloque o parâmetro.", t["name"]))
+                out.append({"table": t["name"], "from": old, "to": new_db, "source": sql, "target": "", "level": "manual", "findings": []})
+            else:
+                import shiftproof  # the SQL engine (sqlglot); loaded only when the database changes
+                r = json.loads(shiftproof.convert(sql, json.dumps({"source": old, "target": new_db, "output": "sql", "limit": 0, "lang": lang})))
+                items = r.get("items") or []
+                it = items[0] if items else {"error": "empty", "findings": []}
+                fs = [f for f in it.get("findings", []) if f.get("code") != "not_a_view"]
+                if it.get("error") or len(items) != 1 or not (it.get("select_sql") or it.get("target_sql")):
+                    lvl, target = "manual", ""
+                else:
+                    target = it.get("select_sql") or it.get("target_sql")
+                    s["sql"] = target
+                fold = FOLD.get(new_db)
+                names = [c.get("source") or c["name"] for c in t["columns"]]
+                off = [n for n in names if fold and fold(n) != n and FOLD.get(old) != fold and f'"{n}"' not in target]
+                if off:
+                    fs.append({"level": "warning", "code": "bi_case", "en": f"{DB_NAME[new_db]} returns unquoted column names in {'lower' if fold is str.lower else 'upper'} case, and the report reads columns by name ({', '.join(off[:4])}): quote them in the query (AS \"{off[0]}\") or rename the fields.",
+                               "pt": f"{DB_NAME[new_db]} devolve nomes de coluna sem aspas em {'minúsculas' if fold is str.lower else 'maiúsculas'}, e o relatório lê as colunas pelo nome ({', '.join(off[:4])}): coloque aspas na consulta (AS \"{off[0]}\") ou renomeie os campos."})
+                lvl = worst(_SQL_LV.get(f["level"], "auto") for f in fs) if target else "manual"
+                out.append({"table": t["name"], "from": old, "to": new_db, "source": sql, "target": target, "level": lvl, "findings": fs})
+                if lvl == "manual":
+                    notes.append(biread.F("manual", "source", f"'{t['name']}' custom SQL could not be converted to {DB_NAME[new_db]} as a whole: it was kept as it was. Open it in the SQL converter.",
+                                          f"O SQL customizado de '{t['name']}' não pôde ser convertido inteiro para {DB_NAME[new_db]}: ficou como estava. Abra no conversor de SQL.", t["name"]))
+                else:
+                    fixed = sum(1 for f in fs if f["level"] == "fixed")
+                    checks = [f for f in fs if _SQL_LV.get(f["level"])]
+                    en = f"'{t['name']}' custom SQL was converted from {DB_NAME[old]} to {DB_NAME[new_db]} by the Shiftproof SQL engine" + (f" ({fixed} difference(s) fixed)." if fixed else ".")
+                    pt = f"O SQL customizado de '{t['name']}' foi convertido de {DB_NAME[old]} para {DB_NAME[new_db]} pelo motor de SQL do Shiftproof" + (f" ({fixed} diferença(s) corrigida(s))." if fixed else ".")
+                    if checks:
+                        en += " Check: " + " ".join(f["en"] for f in checks[:4])
+                        pt += " Confira: " + " ".join(f["pt"] for f in checks[:4])
+                    notes.append(biread.F("review" if checks else "auto", "source", en, pt, t["name"]))
+        s["moved_from"] = s.get("cls")
+        s["cls"] = CLS_OF_DB[new_db]
+        for k in ("server", "port", "warehouse", "http_path"):
+            s.pop(k, None)
+        moved.append(t["name"])
+    if moved:
+        notes.append(biread.F("review", "source", f"{len(moved)} table(s) now read from {DB_NAME[new_db]} ({', '.join(moved[:6])}). Fill in the server of the new database (and the warehouse or HTTP path where it asks), and check that schema, table and column names are the same there" + (f" ({DB_NAME[new_db]} stores unquoted names in {'lower' if FOLD[new_db] is str.lower else 'upper'} case)." if new_db in FOLD else "."),
+                              f"{len(moved)} tabela(s) agora leem de {DB_NAME[new_db]} ({', '.join(moved[:6])}). Preencha o servidor do novo banco (e o warehouse ou caminho HTTP onde pedir) e confira se os nomes de schema, tabela e coluna são os mesmos lá" + (f" ({DB_NAME[new_db]} guarda nomes sem aspas em {'minúsculas' if FOLD[new_db] is str.lower else 'maiúsculas'})." if new_db in FOLD else ".")))
+    return notes, out
 
 
 # ====================================================================== proving the numbers

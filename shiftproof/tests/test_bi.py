@@ -174,7 +174,7 @@ def test_power_bi_to_tableau_sheets_and_dashboard(to_tab):
     assert len(sheets) == 4
     assert len(root.findall("./dashboards/dashboard")) == 1
     areas = {(f["level"], f["area"]) for f in to_tab["findings"]}
-    assert ("manual", "security") in areas      # the RLS role
+    assert ("review", "security") in areas      # the RLS role, now a row filter field (tested below)
     assert ("manual", "model") in areas         # the inactive relationship
     assert ("review", "source") in areas        # the Power Query filter step
 
@@ -217,3 +217,84 @@ def test_table_calculations_become_visual_calculations():
     assert biformula.tableau_to_visual("RANK_DENSE(SUM([Profit]), 'asc')", fields, "Orders")["expr"] == "RANK(DENSE, ROWS, ORDERBY({{B0}}, ASC))"
     assert biformula.tableau_to_visual("SIZE()", fields, "Orders")["level"] == "manual"
     assert biformula.tableau_to_visual("SUM([Sales])", fields, "Orders") is None
+
+
+# ---------------------------------------------------------------- parameters, row-level security, the database moving too
+def _twb(extra_ds="", param_attrs=""):
+    t = open(os.path.join(FIX, "superstore.twb"), encoding="utf-8").read()
+    t = t.replace("value='0.15'>\n        <calculation class='tableau' formula='0.15' />",
+                  "value='0.15' default-format='p0%'>\n        <calculation class='tableau' formula='0.15' />\n        <range granularity='0.05' max='0.5' min='0.' />" + param_attrs)
+    i = t.find("</datasource>", t.find("federated"))
+    return t[:i] + extra_ds + t[i:]
+
+
+def test_tableau_parameter_with_a_range_becomes_a_what_if_parameter():
+    r = json.loads(bi.convert_bi(json.dumps([{"path": "s.twb", "text": _twb()}])))
+    f = next(x for x in r["model_files"] if x["path"].endswith("tables/Target margin.tmdl"))["content"]
+    assert "partition 'Target margin' = calculated" in f and "source = GENERATESERIES(0, 0.5, 0.05)" in f
+    assert "measure 'Target margin Value' = SELECTEDVALUE('Target margin'[Target margin], 0.15)" in f
+    assert "sourceColumn: [Value]" in f and "ParameterMetadata" in f
+    above = next(c for c in r["calcs"] if c["name"] == "Above target")
+    assert "[Target margin Value]" in above["target"] and above["level"] == "auto"
+    model = next(x for x in r["model_files"] if x["path"].endswith("model.tmdl"))["content"]
+    assert "ref table 'Target margin'" in model
+
+
+def test_tableau_user_filter_becomes_power_bi_roles():
+    grp = """<group caption='User Filter 1' name='[User Filter 1]' name-style='unqualified' user:ui-builder='identity-set'>
+        <groupfilter function='union' user:ui-domain='database' user:ui-enumeration='inclusive' user:ui-marker='enumerate'>
+          <groupfilter expression='ISMEMBEROF(&quot;Sales West&quot;)' function='filter'>
+            <groupfilter function='member' level='[Region]' member='&quot;West&quot;' />
+          </groupfilter>
+          <groupfilter expression='USERNAME() = &quot;jsmith&quot;' function='filter'>
+            <groupfilter function='union'><groupfilter function='member' level='[Region]' member='&quot;East&quot;' /><groupfilter function='member' level='[Region]' member='&quot;South&quot;' /></groupfilter>
+          </groupfilter>
+        </groupfilter>
+      </group>
+    """
+    r = json.loads(bi.convert_bi(json.dumps([{"path": "s.twb", "text": _twb(grp)}])))
+    roles = {x["path"].rsplit("/", 1)[-1]: x["content"] for x in r["model_files"] if "/roles/" in x["path"]}
+    assert "tablePermission Orders = 'Orders'[Region] = \"West\"" in roles["Sales West.tmdl"]
+    assert "(USERPRINCIPALNAME() = \"jsmith\") && ('Orders'[Region] IN {\"East\", \"South\"})" in roles["User Filter 1.tmdl"]
+    sec = [f for f in r["findings"] if f["area"] == "security"]
+    assert sec and all(f["level"] == "review" for f in sec)
+
+
+def test_power_bi_what_if_parameter_and_role_become_tableau_parameter_and_row_filter():
+    files = load("Sales.")
+    files.append({"path": "Sales.SemanticModel/definition/tables/Discount.tmdl", "text":
+                  "table Discount\n\n\tmeasure 'Discount Value' = SELECTEDVALUE(Discount[Discount], 0.1)\n\n\tcolumn Discount\n\t\tdataType: double\n\t\tsourceColumn: [Value]\n\n"
+                  "\tpartition Discount = calculated\n\t\tmode: import\n\t\tsource = GENERATESERIES(0, 0.5, 0.05)\n"})
+    for f in files:
+        if f["path"].endswith("Sales.tmdl"):
+            f["text"] = f["text"].replace("\tmeasure Orders", "\tmeasure 'Net Sales' = [Total Sales] * (1 - [Discount Value])\n\n\tmeasure Orders")
+    r = json.loads(bi.convert_bi(json.dumps(files)))
+    root = ET.fromstring(r["full_files"][0]["content"])
+    p = root.find("./datasources/datasource[@name='Parameters']/column")
+    assert p.get("caption") == "Discount" and p.get("value") == "0.1" and p.find("range").get("granularity") == "0.05"
+    calcs = {c["name"]: c for c in r["calcs"]}
+    assert calcs["Discount Value"]["target"] == "[Parameters].[Parameter 1]"
+    assert not any("Discount" in f["en"] and "calculated table" in f["en"] for f in r["findings"])
+    rf = calcs["Row filter (Customer)"]
+    assert "ISMEMBEROF(\"Region managers\") AND ([Region] = 'West')" in rf["target"] and rf["level"] == "review"
+
+
+def test_custom_sql_is_converted_when_the_database_moves_too():
+    r = json.loads(bi.convert_bi(json.dumps(load("superstore.twb")), json.dumps({"database": "snowflake"})))
+    x = r["sql"][0]
+    assert x["table"] == "Targets" and x["from"] == "tsql" and "CAST(target AS DOUBLE)" in x["target"]
+    assert any(f["code"] == "bi_case" for f in x["findings"]) and x["level"] == "review"
+    m = next(f for f in r["model_files"] if f["path"].endswith("tables/Targets.tmdl"))["content"]
+    assert "Snowflake.Databases(\"SERVER\", \"WAREHOUSE\")" in m and "CAST(target AS DOUBLE)" in m and "#(lf)" in m
+    assert not any("If the database is also changing" in f["en"] for f in r["findings"])
+    with pytest.raises(ValueError):
+        bi.convert_bi(json.dumps(load("superstore.twb")), json.dumps({"database": "access"}))
+
+
+def test_parameter_control_on_a_dashboard_becomes_a_slicer():
+    text = open(os.path.join(HERE, "..", "samples", "superstore.twb"), encoding="utf-8").read()
+    r = json.loads(bi.convert_bi(json.dumps([{"path": "superstore.twb", "text": text}])))
+    slicers = [json.loads(f["content"]) for f in r["full_files"] if f["path"].endswith("visual.json") and '"slicer"' in f["content"]]
+    fields = [p["field"]["Column"] for v in slicers for p in v["visual"]["query"]["queryState"]["Values"]["projections"]]
+    assert {"Expression": {"SourceRef": {"Entity": "Target margin"}}, "Property": "Target margin"} in fields
+    assert not any("parameter control" in f["en"] for f in r["findings"])

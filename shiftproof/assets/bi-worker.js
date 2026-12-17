@@ -13,7 +13,21 @@ async function boot() {
   MODULES.forEach((m, i) => py.FS.writeFile("/home/pyodide/" + m, src[i]));
   py.runPython("import sys; sys.path.insert(0, '/home/pyodide')");
   const mod = py.pyimport("bi");
-  return { convert: mod.convert_bi, compare: mod.compare_exports };
+  return { py, convert: mod.convert_bi, compare: mod.compare_exports };
+}
+
+// When the database moves too, custom SQL goes through the SQL engine (sqlglot + shiftproof.py),
+// loaded the first time someone picks a new database, so a plain conversion stays light.
+let sqlReady = null;
+async function bootSql(py) {
+  const [whl, src, sap] = await Promise.all([
+    fetch(ENGINE + "sqlglot-30.40.0-py3-none-any.whl").then((r) => { if (!r.ok) throw new Error("engine " + r.status); return r.arrayBuffer(); }),
+    fetch(ENGINE + "shiftproof.py?b=" + BUILD).then((r) => { if (!r.ok) throw new Error("engine " + r.status); return r.text(); }),
+    fetch(ENGINE + "sap.py?b=" + BUILD).then((r) => { if (!r.ok) throw new Error("engine " + r.status); return r.text(); }),
+  ]);
+  py.unpackArchive(new Uint8Array(whl), "wheel");
+  py.FS.writeFile("/home/pyodide/shiftproof.py", src);
+  py.FS.writeFile("/home/pyodide/sap.py", sap);
 }
 
 self.onmessage = async (e) => {
@@ -28,6 +42,10 @@ self.onmessage = async (e) => {
   }
   try {
     if (type === "boot") return self.postMessage({ id, ok: true });
+    if (options && options.database) {
+      if (!sqlReady) sqlReady = bootSql(eng.py).catch((err) => { sqlReady = null; throw err; });
+      await sqlReady;
+    }
     const t0 = performance.now();
     const out = type === "compare"
       ? eng.compare(e.data.a || "", e.data.b || "", JSON.stringify(options || {}))

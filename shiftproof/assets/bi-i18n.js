@@ -3,6 +3,10 @@
   const en = {
     "bi.navSql": "SQL converter",
     "bi.routeHint": "The direction follows the file you drop.",
+    "bi.dbLabel": "The database moves too",
+    "bi.dbSame": "No, same database",
+    "bi.hSql": "Custom SQL, converted for the new database",
+    "bi.sqlKept": "Kept as it was: see the finding.",
     "bi.input": "Report",
     "bi.pickDir": "Choose .pbip folder",
     "bi.pickFiles": "Choose .twb, .twbx or .zip",
@@ -80,6 +84,10 @@
   const pt = {
     "bi.navSql": "Conversor de SQL",
     "bi.routeHint": "O sentido segue o arquivo que você soltar.",
+    "bi.dbLabel": "O banco também muda",
+    "bi.dbSame": "Não, mesmo banco",
+    "bi.hSql": "SQL customizado, convertido para o novo banco",
+    "bi.sqlKept": "Ficou como estava: veja o achado.",
     "bi.input": "Relatório",
     "bi.pickDir": "Escolher pasta .pbip",
     "bi.pickFiles": "Escolher .twb, .twbx ou .zip",

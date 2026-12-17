@@ -25,3 +25,7 @@ p.bi-pv { max-width: none; color: var(--ink); border-left: 4px solid var(--ok); 
   .print-report .bi-why { font-size: 9.5pt; }
   .print-report .pj-table.calc th:last-child { width: 6em; }
 }
+
+.bi-db { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; color: var(--ink-2); margin-right: 16px; }
+.bi-db select { font: inherit; padding: 4px 8px; border: 1.5px solid var(--rule-2); border-radius: 999px; background: #fff; color: var(--ink); min-height: 34px; }
+.bi-sql { white-space: pre-wrap; font-family: var(--mono); font-size: 12.5px; display: block; }
