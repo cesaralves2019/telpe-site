@@ -530,3 +530,4 @@ body.tool .bar { background: #fff; }
 
 /* Playground mode (PLAYGROUND in assets/i18n.js): nothing about prices, plans or licences. */
 .playground #pricing, .playground a[href$="#pricing"], .playground .paid, .playground .bi-free { display: none !important; }
+.view-card .wrong { display: inline-block; margin-top: 8px; font-size: 12px; color: var(--ink-3); }

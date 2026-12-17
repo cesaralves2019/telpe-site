@@ -5,6 +5,16 @@ import { DIALECTS, SOURCES, outputsFor } from "./routes.js?b=20261217b";
 const FREE_LIMIT = 3;
 const BUILD = "20261217b";
 const $ = (s) => document.querySelector(s);
+// "Wrong conversion?": a GitHub issue filled with the route, the statement, the output and the findings
+function wrongUrl(it) {
+  const cut = (x, n) => (x || "").length > n ? x.slice(0, n) + "\n-- (cut)" : (x || "");
+  const fence = "```";
+  const body = [`Route: ${last.source} -> ${last.target} · engine ${last.engine} · sqlglot ${last.sqlglot}`, "",
+    "Source:", fence + "sql", cut(it.source, 2500), fence, "", "Shiftproof wrote:", fence + "sql", cut(it.target_sql, 2500), fence, "",
+    "Findings: " + (it.findings.map((f) => f.code).join(", ") || "none"), "", "What is wrong, and what you expected:", ""].join("\n");
+  const q = new URLSearchParams({ title: `Conversion ${last.source} -> ${last.target}: `, labels: "conversion", body });
+  return window.SP.FEEDBACK + "?" + q.toString();
+}
 const t = (k, v) => window.SP.t(k, v);
 
 const PRESETS = [
@@ -310,6 +320,7 @@ function render() {
       html += `<div class="view-card"><header><b>${esc(it.name)}</b><span class="meta">${esc(t("app.line", { n: it.line }))}${deps.length ? " · " + esc(t("app.dependsOn", { list: deps.join(", ") })) : ""}</span></header>`;
       const fs = [...it.findings].sort((a, b) => order[a.level] - order[b.level]);
       html += fs.length ? fs.map(lvl).join("") : `<div class="finding none">${esc(t("app.noFindings"))}</div>`;
+      html += `<a class="linkish wrong" href="${esc(wrongUrl(it))}" target="_blank" rel="noopener" title="${esc(t("app.wrongTip"))}">${esc(t("app.wrong"))}</a>`;
       html += `</div>`;
     }
   } else if (tab === "sql") {
