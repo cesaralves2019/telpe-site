@@ -1460,7 +1460,9 @@ def convert_statement(text, index, c, name_hint=None, tree=None):
             msg = "CREATE without AS SELECT"
             return {"name": name, "kind": "error", "source": text, "target_sql": "", "select_sql": "", "deps": [],
                     "findings": [c.f("parse_error", detail=msg)], "error": msg}
-    elif not name_hint:
+    elif not name_hint and not getattr(c, "said_not_a_view", False):
+        # said once per run: on every statement it buried the findings that matter
+        c.said_not_a_view = True
         findings.append(c.f("not_a_view", name=name))
 
     _SRC_TEXT["t"] = text
@@ -2017,14 +2019,27 @@ def _abap_item(x, index, c, opts, ddic):
 
 # ---------------------------------------------------------------- entry point
 
+# Names people type for an engine, mapped to the one the engine uses.
+ALIASES = {"sqlserver": "tsql", "mssql": "tsql", "sql_server": "tsql", "azuresql": "tsql", "synapse": "tsql", "postgresql": "postgres",
+           "pg": "postgres", "psql": "postgres", "sparksql": "spark", "spark_sql": "spark", "bq": "bigquery", "ora": "oracle",
+           "plsql": "oracle", "mariadb": "mysql", "glue": PYSPARK, "sap": "abap"}
+
+
+def _engine_name(value, side):
+    """The engine named in the options. An unknown name used to fall back to Athena or Spark without a word:
+    now it is an error that lists the names that work."""
+    v = str(value or "").strip().lower().replace("-", "_")
+    v = ALIASES.get(v, v)
+    ok = set(DIALECTS) | (set(LEGACY) | set(SAP) | {PYSPARK} if side == "source" else set(TARGETS_EXTRA))
+    if v not in ok:
+        raise ValueError(f"unknown {side} engine '{value}'. Use one of: {', '.join(sorted(ok))}")
+    return v
+
+
 def convert(text, options_json="{}"):
     opts = json.loads(options_json or "{}")
-    src = opts.get("source") or "athena"
-    dst = opts.get("target") or "spark"
-    if dst not in DIALECTS and dst not in TARGETS_EXTRA:
-        dst = "spark"
-    if src not in DIALECTS and src not in LEGACY and src not in SAP and src != PYSPARK:
-        src = "athena"
+    src = _engine_name(opts.get("source") or "athena", "source")
+    dst = _engine_name(opts.get("target") or "spark", "target")
     from_py, from_cobol, from_abap = src == PYSPARK, src == "cobol", src == "abap"
     to_abap = dst == "abap"
     c = Ctx("spark" if from_py else "postgres" if from_abap else src, "postgres" if to_abap else dst)
@@ -2361,7 +2376,7 @@ def convert_project(files_json, options_json="{}"):
     opts = json.loads(options_json or "{}")
     opts.pop("limit", None)
     lang = opts.get("lang") or "en"
-    src = opts.get("source") or "athena"
+    src = opts["source"] = _engine_name(opts.get("source") or "athena", "source")
     if src == "abap":
         ctx = [f for f in files if _SAP_CONTEXT_FILE.search(str(f.get("path") or ""))]
         opts["sap_context"] = (opts.get("sap_context") or "") + "\n" + "\n".join(f["text"] for f in ctx)

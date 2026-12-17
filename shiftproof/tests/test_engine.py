@@ -351,3 +351,18 @@ def test_dbt_output_survives_sql_the_target_cannot_read_back():
     sql = "CREATE VIEW v AS SELECT tags[0] AS first_tag, COUNT(*) AS n FROM web.hits GROUP BY 1"
     r = _j.loads(_S.convert(sql, _j.dumps({"source": "athena", "target": "tsql", "output": "dbt"})))
     assert any(f["path"].startswith("models/") for f in r["files"])
+
+
+def test_engine_names_people_type_work_and_unknown_ones_fail_loudly():
+    r = json.loads(shiftproof.convert("SELECT TOP 5 a FROM t", json.dumps({"source": "sqlserver", "target": "postgresql"})))
+    assert r["source"] == "tsql" and r["target"] == "postgres" and "LIMIT 5" in r["items"][0]["target_sql"]
+    try:
+        shiftproof.convert("SELECT 1", json.dumps({"source": "sybase", "target": "spark"}))
+        raise AssertionError("no error")
+    except ValueError as e:
+        assert "unknown source engine 'sybase'" in str(e)
+
+
+def test_not_a_view_is_said_once_per_run():
+    r = json.loads(shiftproof.convert("SELECT 1 AS a; SELECT 2 AS b; SELECT 3 AS c", json.dumps({"source": "postgres", "target": "spark"})))
+    assert sum(1 for it in r["items"] for f in it["findings"] if f["code"] == "not_a_view") == 1

@@ -638,6 +638,8 @@ class TabToDax:
         if not f:
             self.n.flag("manual", f"Field [{name}] was not found in the data source.", f"O campo [{name}] não foi encontrado na fonte de dados.")
             return q_dax_col(name)
+        if f["kind"] == "param" and f.get("whatif"):
+            return q_dax_col(f["out"])
         if f["kind"] == "param":
             self.n.flag("review", f"Parameter [{f['out']}] became a fixed value in the model. Make it a what-if parameter if people change it.",
                         f"O parâmetro [{f['out']}] virou um valor fixo no modelo. Transforme em parâmetro hipotético se as pessoas o alteram.")

@@ -9,6 +9,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+import textwrap
 from xml.sax.saxutils import escape as _xesc
 
 
@@ -30,7 +31,8 @@ def tq(name):
 
 
 def _mstr(s):
-    return '"' + (s or "").replace('"', '""') + '"'
+    # line breaks as M escapes: a SQL query stays one line of the TMDL expression
+    return '"' + (s or "").replace('"', '""').replace("\r\n", "\n").replace("\n", "#(lf)").replace("\t", "#(tab)") + '"'
 
 
 M_TYPE = {"string": "type text", "integer": "Int64.Type", "real": "type number", "date": "type date", "datetime": "type datetime", "boolean": "type logical"}
@@ -194,17 +196,30 @@ def write_pbip(plan, with_report=True):
                 out += "\t\tformatString: General Date\n"
             elif c["type"] == "integer":
                 out += "\t\tformatString: 0\n"
+            elif c.get("format"):
+                out += f"\t\tformatString: {c['format']}\n"
             if c.get("geo"):
                 out += f"\t\tdataCategory: {c['geo']}\n"
             out += f"\t\tlineageTag: {_guid(name, 'c', t['name'], c['name'])}\n"
             # explicit measures carry every aggregation: a column never sums itself by accident
             out += "\t\tsummarizeBy: none\n"
-            out += f"\t\tsourceColumn: {c['name']}\n\n\t\tannotation SummarizationSetBy = User\n\n"
+            out += f"\t\tsourceColumn: {c['source'] if t['src'].get('kind') == 'calc' else c['name']}\n\n"
+            if c.get("whatif"):
+                # what Power BI writes for Modeling > New parameter: the column is the slicer of a what-if parameter
+                out += "\t\textendedProperty ParameterMetadata =\n\t\t\t\t{\n\t\t\t\t  \"version\": 0\n\t\t\t\t}\n\n"
+            out += "\t\tannotation SummarizationSetBy = User\n\n"
         for c in t.get("calc_columns", []):
             out += _tmdl_expr(f"column {tq(c['name'])}", c["dax"], 1)
             if c.get("format"):
                 out += f"\t\tformatString: {c['format']}\n"
             out += f"\t\tlineageTag: {_guid(name, 'cc', t['name'], c['name'])}\n\t\tsummarizeBy: none\n\n\t\tannotation SummarizationSetBy = User\n\n"
+        if t["src"].get("kind") == "calc":
+            # a calculated table (what-if parameters): DAX, no data source
+            out += f"\tpartition {tq(t['name'])} = calculated\n\t\tmode: import\n"
+            out += _tmdl_expr("source", t["src"]["dax"], 2)
+            out += "\n\tannotation PBI_Id = " + _guid(name, "pid", t["name"]).replace("-", "") + "\n\n"
+            add(f"{sm}/definition/tables/{re.sub(r'[\\\\/:*?\"<>|]+', '_', t['name'])}.tmdl", out)
+            continue
         tnotes = []
         m = m_source(t, tnotes)
         for lv, en, pt in tnotes:
@@ -225,6 +240,13 @@ def write_pbip(plan, with_report=True):
                 rel += "\ttoCardinality: many\n"
             rel += f"\tfromColumn: {tq(r['from'][0])}.{tq(r['from'][1])}\n\ttoColumn: {tq(r['to'][0])}.{tq(r['to'][1])}\n\n"
         add(f"{sm}/definition/relationships.tmdl", rel)
+    for r in plan.get("roles") or []:
+        # row-level security: one file per role, as Power BI Desktop saves it
+        out = f"role {tq(r['name'])}\n\tmodelPermission: read\n\n"
+        for table, dax in r["perms"]:
+            out += _tmdl_expr(f"tablePermission {tq(table)}", dax, 1)
+        out += f"\n\tannotation PBI_Id = {_guid(name, 'role', r['name']).replace('-', '')}\n"
+        add(f"{sm}/definition/roles/{re.sub(r'[\\\\/:*?\"<>|]+', '_', r['name'])}.tmdl", out)
     # ---------------- report
     add(f"{name}.pbip", js({"version": "1.0", "artifacts": [{"report": {"path": rp}}], "settings": {"enableAutoRecovery": True}}))
     add(f"{rp}/.platform", platform("Report"))
@@ -386,6 +408,21 @@ def _conn_xml(cls, s):
     return f"<connection {attrs} />"
 
 
+def _param_xml(p):
+    """One Tableau parameter: {id, caption, type, value (Tableau literal), range: {min, max, step} | list: [literals]}."""
+    role = "measure" if p["type"] in ("integer", "real") else "dimension"
+    typ = "quantitative" if role == "measure" else "nominal"
+    dom = "range" if p.get("range") else ("list" if p.get("list") else "any")
+    out = (f"      <column caption={xa(p['caption'])} datatype={xa(p['type'])} name={xa(tb(p['id']))} param-domain-type={xa(dom)} role={xa(role)} type={xa(typ)} value={xa(p['value'])}>\n"
+           f"        <calculation class='tableau' formula={xa(p['value'])} />\n")
+    if p.get("range"):
+        r = p["range"]
+        out += f"        <range granularity={xa(str(r['step']))} max={xa(str(r['max']))} min={xa(str(r['min']))} />\n"
+    elif p.get("list"):
+        out += "        <members>\n" + "".join(f"          <member value={xa(v)} />\n" for v in p["list"]) + "        </members>\n"
+    return out + "      </column>"
+
+
 def write_twb(plan, with_sheets=True):
     """plan: {name, ds, tables: [{name, id, columns: [{name (source), local, type, geo, hidden}], src}], rels: [{from: (t, local), to: (t, local)}],
     calcs: [{id, caption, formula, type, role}], sheets: [...], dashboards: [...]}. Returns ([{path, content}], notes)."""
@@ -399,6 +436,16 @@ def write_twb(plan, with_sheets=True):
     w("  <document-format-change-manifest>\n    <ObjectModelEncapsulateLegacy />\n    <ObjectModelTableType />\n    <SchemaViewerObjectModel />\n    <SheetIdentifierTracking />\n    <WindowsPersistSimpleIdentifiers />\n  </document-format-change-manifest>")
     w("  <preferences>\n    <preference name='ui.encoding.shelf.height' value='24' />\n    <preference name='ui.shelf.height' value='26' />\n  </preferences>")
     w("  <datasources>")
+    params = plan.get("params") or []
+    pcols = {}
+    for p in params:
+        pcols[p["id"]] = _param_xml(p)
+    if params:
+        # what-if parameters of Power BI: Tableau keeps parameters in a data source of their own
+        w("    <datasource hasconnection='false' inline='true' name='Parameters' version='18.1'>\n      <aliases enabled='yes' />")
+        for p in params:
+            w(pcols[p["id"]])
+        w("    </datasource>")
     w(f"    <datasource caption={xa(plan['ds'])} inline='true' name={xa(dsn)} version='18.1'>")
     w("      <connection class='federated'>")
     # one named connection per distinct place the data lives
@@ -640,7 +687,13 @@ def write_twb(plan, with_sheets=True):
         if sh.get("title"):
             w(f"      <layout-options>\n        <title>\n          <formatted-text>\n            <run>{_xesc(sh['title'])}</run>\n          </formatted-text>\n        </title>\n      </layout-options>")
         w("      <table>\n        <view>")
-        w(f"          <datasources>\n            <datasource caption={xa(plan['ds'])} name={xa(dsn)} />\n          </datasources>")
+        used_p = sorted({m.group(1) for local in deps if local in coldefs for m in re.finditer(r"\[Parameters\]\.\[([^\]]+)\]", coldefs[local].get("formula") or "")} & set(pcols))
+        w("          <datasources>" + ("\n            <datasource name='Parameters' />" if used_p else "") + f"\n            <datasource caption={xa(plan['ds'])} name={xa(dsn)} />\n          </datasources>")
+        if used_p:
+            w("          <datasource-dependencies datasource='Parameters'>")
+            for pid in used_p:
+                w(textwrap.indent(pcols[pid].strip("\n"), "      "))
+            w("          </datasource-dependencies>")
         if deps:
             w(f"          <datasource-dependencies datasource={xa(dsn)}>")
             for local in sorted(deps, key=str.lower):

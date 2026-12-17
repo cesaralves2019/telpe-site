@@ -296,7 +296,10 @@ def _tableau_datasource(ds, model, fieldmap, dsname):
             continue          # made by dashboard actions and "exclude" clicks, not by a person
         builder = " ".join(v for k, v in g.attrib.items() if k.endswith("ui-builder"))
         formula = " ".join(gf.attrib.get("expression", "") for gf in g.iter("groupfilter"))
-        if "user" in builder or re.search(r"USERNAME|ISMEMBEROF|FULLNAME|USERDOMAIN", formula):
+        rule = _user_filter(g, nm, dsname) if ("user" in builder or re.search(r"USERNAME|ISMEMBEROF|FULLNAME|USERDOMAIN", formula)) else None
+        if rule:
+            model.setdefault("rls", []).append(rule)
+        elif "user" in builder or re.search(r"USERNAME|ISMEMBEROF|FULLNAME|USERDOMAIN", formula):
             model["findings"].append(F("manual", "security", f"User filter '{nm}' is row-level security. Rebuild it as a role in Power BI and test the row counts per person.",
                                        f"O filtro de usuário '{nm}' é segurança por linha. Refaça como um papel no Power BI e teste a contagem de linhas por pessoa.", nm))
         else:
@@ -310,6 +313,34 @@ def _tableau_datasource(ds, model, fieldmap, dsname):
         model["extracts"] = model.get("extracts", 0) + 1
 
 
+def _user_filter(g, nm, dsname):
+    """A Tableau user filter -> {name, ds, rules: [{who (a Tableau formula about the user), level, members}]}.
+    Each <groupfilter function='filter' expression=...> says who sees the members under it. None when the
+    shape is not that one (the caller then lists the filter for a person)."""
+    rules = []
+    for gf in g.iter("groupfilter"):
+        if gf.attrib.get("function") != "filter" or not gf.attrib.get("expression"):
+            continue
+        members, level, every = [], gf.attrib.get("level", ""), False
+        for sub in gf.iter("groupfilter"):
+            if sub is gf:
+                continue
+            fn = sub.attrib.get("function")
+            if fn == "member":
+                level = level or sub.attrib.get("level", "")
+                members.append(sub.attrib.get("member", ""))
+            elif fn == "level-members":
+                level, every = level or sub.attrib.get("level", ""), True
+            elif fn not in ("union",):
+                return None
+        if not level:
+            return None
+        rules.append({"who": gf.attrib["expression"], "level": _unb(level), "members": None if every else members})
+    if not rules or len({r["level"] for r in rules}) != 1:
+        return None
+    return {"name": nm, "ds": dsname, "rules": rules}
+
+
 def _tableau_params(ds, model, fieldmap):
     for col in ds.findall("./column"):
         internal = _unb(col.attrib.get("name", ""))
@@ -319,8 +350,15 @@ def _tableau_params(ds, model, fieldmap):
         if not value and calc is not None:
             value = calc.attrib.get("formula", "")
         typ = T_TYPES.get(col.attrib.get("datatype"), "string")
-        model["params"].append({"id": internal, "name": caption, "type": typ, "value": value,
-                                "domain": col.attrib.get("param-domain-type", "any")})
+        prm = {"id": internal, "name": caption, "type": typ, "value": value, "domain": col.attrib.get("param-domain-type", "any"),
+               "format": col.attrib.get("default-format", "")}
+        rg = col.find("./range")
+        if rg is not None:
+            prm["range"] = {k: rg.attrib.get(k) for k in ("min", "max", "granularity") if rg.attrib.get(k) not in (None, "")}
+        members = [m.attrib.get("value", "") for m in col.findall("./members/member")]
+        if members:
+            prm["list"] = members
+        model["params"].append(prm)
         fieldmap[("Parameters", internal)] = {"table": "Parameters", "out": caption, "kind": "param", "type": typ}
 
 
@@ -1241,6 +1279,9 @@ def _read_tmdl_model(tfiles, model):
                                   "m2m": str(p.get("toCardinality", "one")).lower() == "many" and str(p.get("fromCardinality", "many")).lower() == "many"})
         elif o["type"] == "role":
             perms = [(ch["name"], ch.get("expr") or "") for ch in o["children"] if ch["type"] == "tablePermission"]
+            if perms and all(e.strip() for _t, e in perms):
+                model.setdefault("roles", []).append({"name": o["name"], "perms": perms})
+                continue
             model["findings"].append(F("manual", "security", f"Row-level security role '{o['name']}' ({'; '.join(t + ': ' + e.strip()[:60] for t, e in perms) or 'no table filter'}). In Tableau it becomes a user filter or a data policy on a published data source: rebuild and test the row counts per role.",
                                        f"Papel de segurança por linha '{o['name']}' ({'; '.join(t + ': ' + e.strip()[:60] for t, e in perms) or 'sem filtro de tabela'}). No Tableau vira um filtro de usuário ou uma política de dados em fonte publicada: refaça e teste a contagem de linhas por papel.", o["name"]))
     _model_notes(model)
@@ -1278,6 +1319,11 @@ def _read_bim(bim, model):
         model["rels"].append({"from": (r.get("fromTable"), r.get("fromColumn")), "to": (r.get("toTable"), r.get("toColumn")), "active": r.get("isActive", True),
                               "both": r.get("crossFilteringBehavior") == "bothDirections", "m2m": r.get("toCardinality") == "many"})
     for role in m.get("roles", []):
+        perms = [(tp.get("name", ""), tp.get("filterExpression") if isinstance(tp.get("filterExpression"), str) else "\n".join(tp.get("filterExpression") or []))
+                 for tp in role.get("tablePermissions", [])]
+        if perms and all(e.strip() for _t, e in perms):
+            model.setdefault("roles", []).append({"name": role.get("name", ""), "perms": perms})
+            continue
         model["findings"].append(F("manual", "security", f"Row-level security role '{role.get('name')}'. In Tableau it becomes a user filter or a data policy: rebuild and test the row counts per role.",
                                    f"Papel de segurança por linha '{role.get('name')}'. No Tableau vira um filtro de usuário ou política de dados: refaça e teste a contagem de linhas por papel.", role.get("name", "")))
     _model_notes(model)

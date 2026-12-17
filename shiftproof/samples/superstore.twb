@@ -13,8 +13,9 @@
   <datasources>
     <datasource hasconnection='false' inline='true' name='Parameters' version='18.1'>
       <aliases enabled='yes' />
-      <column caption='Target margin' datatype='real' name='[Parameter 1]' param-domain-type='range' role='measure' type='quantitative' value='0.15'>
+      <column caption='Target margin' datatype='real' name='[Parameter 1]' param-domain-type='range' role='measure' type='quantitative' value='0.15' default-format='p0%'>
         <calculation class='tableau' formula='0.15' />
+        <range granularity='0.05' max='0.5' min='0.' />
       </column>
     </datasource>
     <datasource caption='Superstore' inline='true' name='federated.0a1b2c3d4e5f6g7h8i9j0k1l2m3n' version='18.1'>
@@ -278,6 +279,7 @@
           <zone h='46000' id='5' name='Sales by region' w='80000' x='0' y='8000' />
           <zone h='46000' id='6' name='Monthly trend' w='80000' x='0' y='54000' />
           <zone h='30000' id='8' name='Sales by region' param='[federated.0a1b2c3d4e5f6g7h8i9j0k1l2m3n].[none:Category:nk]' type-v2='filter' w='20000' x='80000' y='8000' />
+          <zone h='16000' id='9' mode='slider' param='[Parameters].[Parameter 1]' type-v2='paramctrl' w='20000' x='80000' y='38000' />
         </zone>
       </zones>
       <simple-id uuid='{55555555-5555-4555-8555-555555555555}' />

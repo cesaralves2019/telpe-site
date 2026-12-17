@@ -1,7 +1,7 @@
 // Shiftproof BI page: a Tableau workbook or a Power BI project converted to the other tool, in this tab.
-import * as ws from "./workspace-ui.js?b=20261217c";
-import { writeZip, readZip, decodeText } from "./zip.js?b=20261217c";
-const BUILD = "20261217c";
+import * as ws from "./workspace-ui.js?b=20261217d";
+import { writeZip, readZip, decodeText } from "./zip.js?b=20261217d";
+const BUILD = "20261217d";
 const $ = (s) => document.querySelector(s);
 const t = (k, v) => window.SP.t(k, v);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -105,7 +105,7 @@ async function run() {
   if (!input) return;
   status(booted ? t("bi.working") : t("bi.loading"));
   const mine = ++runId, files = input.files;
-  const r = await call({ type: "bi", files, options: { lang: window.SP.lang, name: input.name } });
+  const r = await call({ type: "bi", files, options: { lang: window.SP.lang, name: input.name, database: $("#db").value || "" } });
   if (mine !== runId || !input || input.files !== files) return;
   if (!r.ok) { last = null; render(); status(t("bi.readFail") + r.error, true); return; }
   booted = true;
@@ -181,6 +181,20 @@ function visualsHtml(r, limit) {
   if (all.length > shown.length) h += `<p class="bi-more">${esc(t("bi.more", { n: all.length - shown.length }))}</p>`;
   return h;
 }
+// custom SQL converted by the SQL engine because the database moves too
+const DB = { tsql: "SQL Server", postgres: "PostgreSQL", mysql: "MySQL", oracle: "Oracle", snowflake: "Snowflake", bigquery: "BigQuery", redshift: "Amazon Redshift", databricks: "Databricks", teradata: "Teradata", athena: "Amazon Athena" };
+function sqlHtml(r) {
+  if (!r.sql || !r.sql.length) return "";
+  const lang = window.SP.lang;
+  const rows = r.sql.map((x) => {
+    const notes = (x.findings || []).filter((f) => f.level !== "info").map((f) => f[lang] || f.en).join(" ");
+    return `<tr><td><details><summary>${esc(x.table)} <span class="k">${esc(DB[x.from] || x.from)} → ${esc(DB[x.to] || x.to)}</span></summary>
+      <span class="bi-f"><b>${esc(DB[x.from] || x.from)}</b><span class="bi-sql">${esc(x.source)}</span></span>
+      <span class="bi-f"><b>${esc(DB[x.to] || x.to)}</b><span class="bi-sql">${esc(x.target || t("bi.sqlKept"))}</span></span>${notes ? `<p class="bi-why">${esc(notes)}</p>` : ""}</details></td>
+      <td><span class="st ${x.level}">${esc(t("bi.st." + x.level))}</span></td></tr>`;
+  }).join("");
+  return `<h3 class="bi-h">${esc(t("bi.hSql"))}</h3><table class="pj-table calc"><thead><tr><th>${esc(t("bi.tTable"))}</th><th>${esc(t("bi.tStatus"))}</th></tr></thead><tbody>${rows}</tbody></table>`;
+}
 function modelHtml(r) {
   return `<h3 class="bi-h">${esc(t("bi.hModel"))}</h3><table class="pj-table"><thead><tr><th>${esc(t("bi.tTable"))}</th><th class="n">${esc(t("bi.tCols"))}</th><th>${esc(t("bi.tSource"))}</th></tr></thead><tbody>
     ${r.model.tables.map((x) => `<tr><td class="p">${esc(x.name)}</td><td class="n">${x.columns}</td><td>${esc(x.source || x.kind || "")}</td></tr>`).join("")}</tbody></table>
@@ -201,7 +215,7 @@ function render() {
   <p class="bi-note">${esc(t("bi.whatFree"))}</p>
   <div class="bi-areas">${areas(r, "pj-table")}</div>
   <h3 class="bi-h">${esc(t("bi.hPerson"))}</h3>${findingsHtml(r, isPro ? 0 : FREE_ROWS)}
-  ${calcsHtml(r)}${visualsHtml(r, isPro ? 0 : FREE_ROWS)}${modelHtml(r)}
+  ${calcsHtml(r)}${visualsHtml(r, isPro ? 0 : FREE_ROWS)}${sqlHtml(r)}${modelHtml(r)}
   <p class="small pj-how">${esc(t("bi.honest", { to: TOOL[r.target] }))}</p>`;
 }
 
@@ -303,6 +317,8 @@ document.addEventListener("DOMContentLoaded", () => {
   });
   $("#sample").addEventListener("click", () => take(
     fetch(new URL("../samples/superstore.twb?b=" + BUILD, import.meta.url)).then((r) => { if (!r.ok) throw new Error("sample " + r.status); return r.text(); }).then((text) => [{ path: "superstore.twb", text }]), "superstore"));
+  // the database moves too: the same files again, with the SQL engine on the custom SQL
+  $("#db").addEventListener("change", () => { if (input) run(); });
   $("#clear").addEventListener("click", () => {
     input = null; last = null; runId++;
     $("#r-from").textContent = "Tableau"; $("#r-to").textContent = "Power BI"; $("#route .bi-eq").textContent = "⇄"; $("#r-hint").hidden = false;

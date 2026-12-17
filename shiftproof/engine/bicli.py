@@ -49,7 +49,7 @@ def _read(path):
 
 def _convert(args):
     try:
-        r = json.loads(bi.convert_bi(json.dumps(_read(args.input)), json.dumps({"lang": args.lang})))
+        r = json.loads(bi.convert_bi(json.dumps(_read(args.input)), json.dumps({"lang": args.lang, "database": args.database or ""})))
     except ValueError as e:
         print(f"shiftproof: {e}", file=sys.stderr)
         return 2
@@ -99,6 +99,8 @@ def main(argv=None):
     p.add_argument("input", help=".twb, .twbx, a Power BI project folder (.pbip) or a .zip of one")
     p.add_argument("--out", default="shiftproof_bi_out", help="folder to write to")
     p.add_argument("--lang", default="en", choices=["en", "pt"])
+    p.add_argument("--database", default=None, choices=["tsql", "postgres", "mysql", "oracle", "snowflake", "bigquery", "redshift", "databricks", "teradata"],
+                   help="the database moves too: point the connections at it and convert custom SQL with the SQL engine")
     p.add_argument("--license", default=None, help="Shiftproof Pro key (or set SHIFTPROOF_LICENSE)")
     p.add_argument("--strict", action="store_true", help="exit 1 when something has to be rebuilt by a person")
     p.set_defaults(fn=_convert)
