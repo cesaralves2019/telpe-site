@@ -2,6 +2,33 @@
 // data-i18n-html (trusted markup written here) or data-i18n-ph (placeholder).
 (function () {
   const WAITLIST = "https://github.com/cesaralves2019/telpe-site/issues/1";
+  // PLAYGROUND: one switch for demos. true = no prices, plans, licences or limits anywhere on the
+  // site: every feature is open (assets/account.js reads it) and the paid copy is hidden (sp.css,
+  // .playground rules) or replaced by the texts in PG below. false = back to the paid launch setup.
+  const PLAYGROUND = true;
+  if (PLAYGROUND) document.documentElement.classList.add("playground");
+  const PG = {
+    en: {
+      "l.cta": "Convert your SQL",
+      "ws.createP": "Create a password to keep an encrypted history of your runs on this device. The converter works without it.",
+      "ws.empty": "No runs yet. Each conversion you run is saved here.",
+      "int.cip": "Check every pull request that touches SQL; the build fails on errors or warnings, your choice. One comment per pull request shows what changed, what to look at and what is already proven on both databases.",
+      "bi.empty": "Drop a report on the left. The data model is converted, the charts and dashboards are rebuilt, and you see how much of the report moves on its own.",
+      "bi.landS": "Drop a workbook or a project. The data model converts, the charts and dashboards are rebuilt, and a report says what a person still has to do.",
+      "bi.whatFree": "In the download: tables, columns, data types, relationships, connections and every calculation that translates, plus the pages, charts, filters and dashboards rebuilt.",
+      "proModal": ""
+    },
+    pt: {
+      "l.cta": "Converter seu SQL",
+      "ws.createP": "Crie uma senha para guardar o histórico criptografado das suas execuções neste aparelho. O conversor funciona sem isso.",
+      "ws.empty": "Nenhuma execução ainda. Cada conversão que você rodar fica salva aqui.",
+      "int.cip": "Confira cada pull request que mexe em SQL; o build falha em erro ou em aviso, você escolhe. Um comentário por pull request mostra o que mudou, o que olhar e o que já está provado nos dois bancos.",
+      "bi.empty": "Solte um relatório à esquerda. O modelo de dados é convertido, os gráficos e painéis são reconstruídos, e você vê quanto do relatório migra sozinho.",
+      "bi.landS": "Solte uma pasta de trabalho ou um projeto. O modelo de dados é convertido, os gráficos e painéis são reconstruídos, e um relatório diz o que ainda cabe a uma pessoa fazer.",
+      "bi.whatFree": "No download: tabelas, colunas, tipos de dados, relações, conexões e todo cálculo que tem tradução, mais as páginas, gráficos, filtros e painéis reconstruídos.",
+      "proModal": ""
+    }
+  };
   const D = {
     en: {
       "nav.engines": "Engines",
@@ -867,7 +894,7 @@
   if (lang !== "en" && lang !== "pt") lang = "en";
 
   function t(key, vars) {
-    let s = (D[lang] && D[lang][key]) || D.en[key] || key;
+    let s = (PLAYGROUND ? (PG[lang][key] ?? PG.en[key]) : undefined) ?? ((D[lang] && D[lang][key]) || D.en[key] || key);
     if (vars) for (const k in vars) s = s.split("{" + k + "}").join(String(vars[k]));
     return s;
   }
@@ -888,7 +915,7 @@
     apply();
     listeners.forEach((f) => f(lang));
   }
-  window.SP = { t, apply, setLang, onLang: (f) => listeners.push(f), get lang() { return lang; }, WAITLIST,
+  window.SP = { t, apply, setLang, onLang: (f) => listeners.push(f), get lang() { return lang; }, WAITLIST, PLAYGROUND,
                 // pages with their own texts (bi-i18n.js) add them here
                 add: (l, o) => Object.assign(D[l], o) };
   document.addEventListener("DOMContentLoaded", () => {

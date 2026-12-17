@@ -1,5 +1,5 @@
 // The workspace panel: local password, run history, encrypted backup, license.
-import * as acct from "./account.js?b=20261211c";
+import * as acct from "./account.js?b=20261217a";
 
 const $ = (s, r = document) => r.querySelector(s);
 const t = (k, v) => window.SP.t(k, v);
@@ -18,7 +18,7 @@ export function init({ restore }) {
 
 function badge() {
   const s = acct.state();
-  $("#ws-btn").innerHTML = `${esc(t("ws.btn"))}${s.pro ? ' <span class="badge">Pro</span>' : ""}`;
+  $("#ws-btn").innerHTML = `${esc(t("ws.btn"))}${s.pro && !s.playground ? ' <span class="badge">Pro</span>' : ""}`;
 }
 
 function when(ts) { return new Date(ts).toLocaleString(window.SP.lang === "pt" ? "pt-BR" : "en-GB", { dateStyle: "short", timeStyle: "short" }); }
@@ -31,8 +31,9 @@ async function render() {
 
   // license
   const L = s.license;
-  h += `<section><h3>${esc(t("ws.licTitle"))}</h3>`;
-  if (L && L.ok) {
+  if (!s.playground) h += `<section><h3>${esc(t("ws.licTitle"))}</h3>`;
+  if (s.playground) { /* playground: no licence section at all */ }
+  else if (L && L.ok) {
     h += `<p><span class="badge">Pro</span> ${esc(L.exp ? t("ws.licUntil", { d: new Date(L.exp * 1000).toLocaleDateString() }) : t("ws.licLifetime"))}</p>
           <button class="btn ghost small" data-a="lic-clear">${esc(t("ws.licRemove"))}</button>`;
   } else {
@@ -51,7 +52,7 @@ async function render() {
           <div class="ws-row"><input id="ws-lic" placeholder="${esc(t("ws.licPh"))}" spellcheck="false" autocomplete="off"><button class="btn ghost small" data-a="lic-set">${esc(t("ws.licAdd"))}</button></div>
           <p class="small">${acct.CHECKOUT_URL ? `<a href="index.html#pricing">${esc(t("ws.buy"))}</a>` : `<a href="${esc(window.SP.WAITLIST)}" target="_blank" rel="noopener">${esc(t("ws.soon"))}</a>`}</p>`;
   }
-  h += `</section>`;
+  if (!s.playground) h += `</section>`;
 
   // workspace
   h += `<section><h3>${esc(t("ws.histTitle"))}</h3>`;
