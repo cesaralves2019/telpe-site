@@ -124,8 +124,11 @@ let key = null, runs = [], license = null;
 const listeners = [];
 const emit = () => listeners.forEach((f) => f(state()));
 
+// Playground mode (the PLAYGROUND switch in assets/i18n.js): every Pro feature is open, no key.
+export const playground = () => !!(globalThis.SP && globalThis.SP.PLAYGROUND);
+
 export function state() {
-  return { unlocked: !!key, runs, license, pro: !!(license && license.ok) };
+  return { unlocked: !!key, runs, license, pro: playground() || !!(license && license.ok), playground: playground() };
 }
 export function onChange(f) { listeners.push(f); }
 export async function exists() { return !!(await get("meta")); }
@@ -155,7 +158,7 @@ export function lock() { key = null; runs = []; emit(); }
 async function save() { if (key) await put("runs", await seal(key, runs)); }
 
 export async function addRun(run) {
-  if (!key || !(license && license.ok)) return; // history is a Pro feature
+  if (!key || !(playground() || (license && license.ok))) return; // history is a Pro feature
   runs.unshift({ id: crypto.randomUUID(), ts: Date.now(), ...run });
   runs = runs.slice(0, MAX_RUNS);
   await save();
