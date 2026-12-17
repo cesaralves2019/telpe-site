@@ -87,10 +87,25 @@ def test_dax_formulas_that_translate_on_their_own(expr, formula):
     assert r["level"] == "auto"
 
 
-def test_time_intelligence_is_left_to_a_person():
+def test_time_intelligence_becomes_a_table_calculation():
     r = d2t("CALCULATE([Total Sales], SAMEPERIODLASTYEAR('Calendar'[Date]))")
-    assert r["level"] == "manual"
-    assert r["formula"] == "NULL"
+    assert r["level"] == "review" and r["formula"] == "LOOKUP([Total Sales], -1)"
+    r = d2t("TOTALYTD([Total Sales], 'Calendar'[Date])")
+    assert r["level"] == "review" and r["formula"] == "RUNNING_SUM([Total Sales])"
+    r = d2t("CALCULATE([Total Sales], DATESINPERIOD('Calendar'[Date], MAX('Calendar'[Date]), -3, MONTH))")
+    assert r["formula"] == "WINDOW_SUM([Total Sales], -2, 0)"
+    # a moving window that is not a sum, or one Tableau has no shape for, stays with a person
+    r = d2t("CALCULATE([Total Sales], DATESBETWEEN('Calendar'[Date], DATE(2024, 1, 1), DATE(2024, 6, 30)))")
+    assert r["level"] == "manual" and r["formula"] == "NULL"
+
+
+def test_quick_wins_both_ways():
+    fields = {n: {"kind": "column", "type": t, "table": "Orders", "out": n} for n, t in (("Sales", "real"), ("Region", "string"), ("User", "string"))}
+    r = biformula.tableau_to_dax("{EXCLUDE [Region]: SUM([Sales])}", fields, "Orders")
+    assert r["dax"] == "CALCULATE(SUM('Orders'[Sales]), REMOVEFILTERS('Orders'[Region]))" and r["level"] == "review"
+    assert biformula.tableau_to_dax("PERCENTILE([Sales], 0.9)", fields, "Orders")["dax"] == "PERCENTILE.INC('Orders'[Sales], 0.9)"
+    assert biformula.tableau_to_dax("[User] = USERNAME()", fields, "Orders")["level"] == "review"
+    assert d2t("USERPRINCIPALNAME()")["formula"] == "USERNAME()"
 
 
 def test_total_over_all_rows_is_wrapped_so_it_mixes_with_aggregates():
@@ -150,7 +165,7 @@ def test_power_bi_to_tableau_model(to_tab):
     assert calcs["Total Sales"] == "SUM([Amount])"
     assert calcs["Orders"] == "COUNTD([OrderId])"
     levels = {c["name"]: c["level"] for c in r["calcs"]}
-    assert levels["Sales LY"] == "manual" and levels["Online Sales"] == "review" and levels["Margin"] == "auto"
+    assert levels["Sales LY"] == "review" and levels["Online Sales"] == "review" and levels["Margin"] == "auto"
 
 
 def test_power_bi_to_tableau_sheets_and_dashboard(to_tab):

@@ -800,9 +800,14 @@ class TabToDax:
                             "INCLUDE com mais de uma dimensão precisa ser refeito com SUMMARIZE.")
                 return "BLANK()"
             return ("__include__", q_dax_table(f["table"]) + q_dax_col(f["out"]), self.x(e, False))
+        self.measure = True
+        if kind == "EXCLUDE" and dims and all(d[0] == "field" and self.fields.get(d[1], {}).get("kind") == "column" for d in dims):
+            cols = ", ".join(q_dax_table(self.fields[d[1]]["table"]) + q_dax_col(self.fields[d[1]]["out"]) for d in dims)
+            self.n.flag("review", "EXCLUDE became CALCULATE(..., REMOVEFILTERS(...)): it matches when the excluded columns are on the visual or in a slicer.",
+                        "O EXCLUDE virou CALCULATE(..., REMOVEFILTERS(...)): bate quando as colunas excluídas estão no visual ou numa segmentação.")
+            return f"CALCULATE({self.x(e, False)}, REMOVEFILTERS({cols}))"
         self.n.flag("manual", "EXCLUDE depends on the dimensions shown in each view. Rebuild it with CALCULATE and REMOVEFILTERS on the excluded columns.",
                     "O EXCLUDE depende das dimensões mostradas em cada visualização. Refaça com CALCULATE e REMOVEFILTERS nas colunas excluídas.")
-        self.measure = True
         return "BLANK()"
 
     def call(self, node, in_agg):
@@ -952,6 +957,16 @@ class TabToDax:
             self.n.flag("manual", f"{name}: DAX has no regular expressions. Move it to Power Query or to the database.",
                         f"{name}: o DAX não tem expressões regulares. Leve para o Power Query ou para o banco.")
             return "BLANK()"
+        if name == "USERNAME" and n == 0:
+            self.n.flag("review", "USERNAME() became USERPRINCIPALNAME(), the sign-in e-mail in Power BI. Tableau gives the Tableau user name: "
+                                  "check that the values you compare it with match. If it filters rows, make it a row-level security role.",
+                        "USERNAME() virou USERPRINCIPALNAME(), o e-mail de login no Power BI. O Tableau dá o nome de usuário do Tableau: "
+                        "confira se os valores comparados batem. Se ele filtra linhas, transforme em papel de segurança por linha.")
+            return "USERPRINCIPALNAME()"
+        if name == "PERCENTILE" and n == 2 and args[0][0] == "field" and self.fields.get(args[0][1], {}).get("kind") == "column":
+            self.measure = True
+            f = self.fields[args[0][1]]
+            return f"PERCENTILE.INC({q_dax_table(f['table'])}{q_dax_col(f['out'])}, {X(1)})"
         if name in ("USERNAME", "FULLNAME", "USERDOMAIN", "ISMEMBEROF", "ISUSERNAME", "ISFULLNAME"):
             self.n.flag("manual", f"{name} is user security. In Power BI it becomes a row-level security role with USERPRINCIPALNAME().",
                         f"{name} é segurança por usuário. No Power BI vira um papel de segurança por linha com USERPRINCIPALNAME().")
@@ -1206,10 +1221,20 @@ class DaxToTab:
             return X(0)
         if name == "CALCULATE" and n >= 1:
             return self.calculate(args, in_agg)
+        if name in ("TOTALYTD", "TOTALQTD", "TOTALMTD") and n == 2:
+            ti = self.time_intel(("call", "DATES" + name[5:], [args[1]]), args[0], in_agg, label=name)
+            if ti is not None:
+                return ti
         if name in self.TIME_INTEL:
             self.n.flag("manual", f"{name} is time intelligence. In Tableau use a date filter, a table calculation such as LOOKUP(..., -1) or a relative date calculation.",
                         f"{name} é inteligência de tempo. No Tableau use filtro de data, um cálculo de tabela como LOOKUP(..., -1) ou um cálculo de data relativa.")
             return "NULL"
+        if name in ("USERPRINCIPALNAME", "USERNAME") and n == 0:
+            self.n.flag("review", f"{name}() became USERNAME(), the Tableau user name. Power BI gives the sign-in e-mail: check that the values you compare it with match. "
+                                  "Row-level security roles become user filters on the data source.",
+                        f"{name}() virou USERNAME(), o nome de usuário do Tableau. O Power BI dá o e-mail de login: confira se os valores comparados batem. "
+                        "Papéis de segurança por linha viram filtros de usuário na fonte de dados.")
+            return "USERNAME()"
         if name in self.FILTER_FNS:
             self.n.flag("manual", f"{name} works on the filter context, which Tableau does not have. Rebuild it with a LOD expression or a filter.",
                         f"{name} trabalha no contexto de filtro, que o Tableau não tem. Refaça com uma expressão LOD ou um filtro.")
@@ -1298,6 +1323,52 @@ class DaxToTab:
         self.n.flag("manual", f"No Tableau translation for {name}().", f"Sem tradução para o Tableau de {name}().")
         return "NULL"
 
+    def time_intel(self, fn, expr, in_agg, label=None):
+        """CALCULATE(expr, <time function>) and TOTALxTD -> a Tableau table calculation, or None."""
+        name, a = fn[1], fn[2]
+        shown = label or name
+        unit = lambda node: node[1].upper() if node and node[0] == "id" else None
+
+        def lit(node):
+            if node[0] == "num" and "." not in node[1]:
+                return int(node[1])
+            if node[0] == "un" and node[1] == "-" and node[2][0] == "num":
+                return -int(node[2][1])
+            return None
+        e = self.x(expr, in_agg)
+        additive = expr[0] == "call" and expr[1] in ("SUM", "COUNT", "COUNTA", "COUNTROWS", "COUNTX", "SUMX")
+        if name in ("DATESYTD", "DATESQTD", "DATESMTD"):
+            period = {"DATESYTD": ("year", "ano"), "DATESQTD": ("quarter", "trimestre"), "DATESMTD": ("month", "mês")}[name]
+            if not additive and expr[0] != "meas":
+                return None
+            self.n.flag("review", f"{shown} became RUNNING_SUM: set Compute Using to the date and restart every {period[0]}. "
+                                  "It is right for sums and counts only.",
+                        f"{shown} virou RUNNING_SUM: em Calcular usando, escolha a data e reinicie a cada {period[1]}. "
+                        "Só está certo para somas e contagens.")
+            return f"RUNNING_SUM({e})"
+        if name in ("SAMEPERIODLASTYEAR", "PREVIOUSYEAR", "PREVIOUSQUARTER", "PREVIOUSMONTH", "PREVIOUSDAY"):
+            per = {"SAMEPERIODLASTYEAR": "year", "PREVIOUSYEAR": "year", "PREVIOUSQUARTER": "quarter", "PREVIOUSMONTH": "month", "PREVIOUSDAY": "day"}[name]
+            k = -1
+        elif name == "DATESINPERIOD" and len(a) == 4 and lit(a[2]) is not None and lit(a[2]) < 0 and unit(a[3]) and (
+                additive or expr[0] == "meas") and a[1][0] == "call" and a[1][1] in ("MAX", "LASTDATE"):
+            k, per = -lit(a[2]) - 1, unit(a[3]).lower()
+            pt = {"year": "ano", "quarter": "trimestre", "month": "mês", "day": "dia"}.get(per, per)
+            self.n.flag("review", f"DATESINPERIOD became WINDOW_SUM(..., -{k}, 0): a moving total over {k + 1} marks, right when the view shows one mark per {per} "
+                                  "and for sums and counts only.",
+                        f"DATESINPERIOD virou WINDOW_SUM(..., -{k}, 0): um total móvel de {k + 1} marcas, certo quando a visualização mostra uma marca por {pt} "
+                        "e só para somas e contagens.")
+            return f"WINDOW_SUM({e}, -{k}, 0)"
+        elif name in ("DATEADD", "PARALLELPERIOD") and len(a) == 3 and lit(a[1]) is not None and unit(a[2]):
+            per, k = unit(a[2]).lower(), lit(a[1])
+        else:
+            return None
+        pt = {"year": "ano", "quarter": "trimestre", "month": "mês", "day": "dia"}.get(per, per)
+        self.n.flag("review", f"{name} became LOOKUP(..., {k}): it is right when the view shows one mark per {per} along the date. "
+                              f"With a finer date level, change the offset (for example -12 for months against last year).",
+                    f"{name} virou LOOKUP(..., {k}): está certo quando a visualização mostra uma marca por {pt} ao longo da data. "
+                    f"Com um nível de data menor, mude o deslocamento (por exemplo -12 para meses contra o ano anterior).")
+        return f"LOOKUP({e}, {k})"
+
     def lod(self, text, in_agg):
         """A level of detail expression is a row-level value in Tableau: next to aggregates it needs an aggregate around it."""
         return text if (in_agg or self.is_column) else f"MIN({text})"
@@ -1328,6 +1399,10 @@ class DaxToTab:
                 return self.lod(f"{{EXCLUDE {excl} : {self.x(expr, True)}}}", in_agg)
             else:
                 inner = f[1] if f[0] == "call" else "a table expression"
+                if f[0] == "call" and f[1] in self.TIME_INTEL and len(args) == 2:
+                    ti = self.time_intel(f, expr, in_agg)
+                    if ti is not None:
+                        return ti
                 if f[0] == "call" and f[1] in self.TIME_INTEL:
                     self.n.flag("manual", f"CALCULATE with {f[1]} is time intelligence. In Tableau use a date filter or a table calculation such as LOOKUP(..., -1).",
                                 f"CALCULATE com {f[1]} é inteligência de tempo. No Tableau use filtro de data ou um cálculo de tabela como LOOKUP(..., -1).")
