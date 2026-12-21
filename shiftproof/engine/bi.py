@@ -960,6 +960,17 @@ def report_markdown(result, lang="en"):
     return "\n".join(L)
 
 
+def attach_data(model, texts):
+    """Text files handed over with the report (.csv) go to the tables that read them, so the result opens with its numbers."""
+    by_name = {p.replace("\\", "/").rsplit("/", 1)[-1].lower(): t for p, t in texts.items() if p.lower().endswith(".csv")}
+    for t in model["tables"]:
+        s = t["src"]
+        if s.get("cls") in ("textscan", "csv") and s.get("data") is None:
+            text = by_name.get(re.split(r"[\\/]", s.get("file") or "")[-1].lower())
+            if text is not None and len(text) <= 16 * 1024 * 1024:
+                s["data"] = text
+
+
 def convert_bi(files_json, options_json="{}"):
     files = json.loads(files_json) if isinstance(files_json, str) else files_json
     opts = json.loads(options_json) if isinstance(options_json, str) else (options_json or {})
@@ -972,6 +983,7 @@ def convert_bi(files_json, options_json="{}"):
         path = next((p for p in twb if p.lower().endswith(".twb")), twb[0])
         name = path.rsplit("/", 1)[-1].rsplit(".", 1)[0]
         model = biread.read_tableau(texts[path], name)
+        attach_data(model, texts)
         moved, sql_moved = move_database(model, opts.get("database"), lang)
         if len(twb) > 1:
             extra.append(biread.F("review", "source", f"{len(twb)} workbooks were dropped. Converted: {path}. Drop the others one at a time.",
@@ -982,6 +994,7 @@ def convert_bi(files_json, options_json="{}"):
         full_files, _ = biwrite.write_pbip(plan, with_report=True)
     elif pbi:
         model = biread.read_powerbi(texts, opts.get("name") or "report")
+        attach_data(model, texts)
         moved, sql_moved = move_database(model, opts.get("database"), lang)
         plan, calcs, visuals, notes = powerbi_to_tableau(model)
         target = "tableau"

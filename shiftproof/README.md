@@ -205,6 +205,8 @@ must match.
 
 Engine: `engine/biformula.py` (Tableau calculations <-> DAX), `biread.py`, `biwrite.py`, `bi.py`; standard
 library only. Command line: `python engine/bicli.py convert report.twb --out out/` and
-`python engine/bicli.py compare old.csv new.csv`. Tests: `python3 -m pytest shiftproof/tests/test_bi.py`
+`python engine/bicli.py compare old.csv new.csv`. The page never reads the data of a dropped report; `convert --data` also
+carries the `.csv` files it reads (inside the Power BI query plus a `data/` copy, or packed in the `.twbx`). The two
+samples do that with made-up data: `python3 tools/make_bi_samples.py` rebuilds them from `tools/superstore.twb`. Tests: `python3 -m pytest shiftproof/tests/test_bi.py`
 (fixtures in `tests/bi/`). Generated Tableau workbooks are checked against Tableau's published XSD and generated
 TMDL models against Microsoft's TMDL reader; neither replaces opening the file in the real desktop tool.

@@ -15,8 +15,10 @@ A field use is {field, table, agg, date, measure}.
 """
 from __future__ import annotations
 
+import base64
 import json
 import re
+import zlib
 import xml.etree.ElementTree as ET
 
 
@@ -892,6 +894,32 @@ def _m_strings(call_args):
     return re.findall(r'"((?:[^"]|"")*)"', call_args)
 
 
+_M_CARRIED = re.compile(r'Csv\.Document\s*\(\s*Binary\.Decompress\s*\(\s*Binary\.FromText\s*\(\s*"([A-Za-z0-9+/=\s]*)"\s*,\s*BinaryEncoding\.Base64\s*\)\s*,\s*Compression\.Deflate')
+
+
+def _m_carried(text):
+    """A text file carried inside a query -> {"data"}: its text, with the headers the query's rename step gives."""
+    m = _M_CARRIED.search(text)
+    if not m:
+        return {}
+    try:
+        d = zlib.decompressobj(-15)
+        raw = d.decompress(base64.b64decode(m.group(1)), 32 * 1024 * 1024)
+        if d.unconsumed_tail:
+            return {}
+        data = raw.decode("utf-8-sig")
+    except (ValueError, zlib.error):
+        return {}
+    ren = re.search(r"Table\.RenameColumns\s*\([^{]*\{(.*?)\}\s*(?:,\s*MissingField\.\w+\s*)?\)", text, re.S)
+    if ren:
+        head, nl, rest = data.partition("\n")
+        for old, new in re.findall(r'\{\s*"((?:[^"]|"")*)"\s*,\s*"((?:[^"]|"")*)"\s*\}', ren.group(1)):
+            old, new = old.replace('""', '"'), new.replace('""', '"')
+            head = re.sub(r'(^|[,;\t|])("?)' + re.escape(old) + r'\2(?=[,;\t|\r]|$)', lambda k: k.group(1) + '"' + new.replace('"', '""') + '"', head, count=1)
+        data = head + nl + rest
+    return {"data": data}
+
+
 def read_m(m_text, shared):
     """A partition's Power Query: where it reads from, and how many steps carry real logic."""
     src = {"kind": "unknown", "cls": "", "m": m_text}
@@ -931,6 +959,7 @@ def read_m(m_text, shared):
     elif cls in ("excel-direct", "textscan", "json"):
         f = re.search(r'File\.Contents\s*\(\s*"((?:[^"]|"")*)"', text) or re.search(r'Web\.Contents\s*\(\s*"((?:[^"]|"")*)"', text)
         src["file"] = f.group(1) if f else ""
+        src.update(_m_carried(text))
     # navigation: {[Schema="dbo",Item="Orders"]}[Data] or {[Name="X",Kind="Table"]}[Data]
     navs = re.findall(r"\{\s*\[([^\]]+)\]\s*\}\s*\[(?:Data|Content)\]", text)
     names = []

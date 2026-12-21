@@ -24,21 +24,22 @@ import bi  # noqa: E402
 TEXT = (".twb", ".tds", ".tmdl", ".bim", ".pbir", ".pbip", ".pbism", ".json")
 
 
-def _read(path):
+def _read(path, data=False):
     """A workbook, a packaged workbook, a .zip or a project folder -> [{"path", "text"}]."""
+    exts = TEXT + (".csv",) if data else TEXT
     out = []
     low = path.lower()
     if os.path.isdir(path):
         for d, dirs, names in os.walk(path):
             dirs[:] = [x for x in dirs if not x.startswith(".") and x != "StaticResources"]
             for n in sorted(names):
-                if n.lower().endswith(TEXT):
+                if n.lower().endswith(exts):
                     p = os.path.join(d, n)
                     out.append({"path": os.path.relpath(p, path).replace(os.sep, "/"), "text": open(p, encoding="utf-8-sig", errors="replace").read()})
     elif low.endswith((".twbx", ".tdsx", ".zip")):
         with zipfile.ZipFile(path) as z:
             for n in z.namelist():
-                if n.lower().endswith(TEXT) and "StaticResources/" not in n:
+                if n.lower().endswith(exts) and "StaticResources/" not in n:
                     out.append({"path": n, "text": io.TextIOWrapper(z.open(n), encoding="utf-8-sig", errors="replace").read()})
     elif low.endswith(".pbix"):
         out.append({"path": os.path.basename(path), "text": ""})
@@ -49,7 +50,7 @@ def _read(path):
 
 def _convert(args):
     try:
-        r = json.loads(bi.convert_bi(json.dumps(_read(args.input)), json.dumps({"lang": args.lang, "database": args.database or ""})))
+        r = json.loads(bi.convert_bi(json.dumps(_read(args.input, args.data)), json.dumps({"lang": args.lang, "database": args.database or ""})))
     except ValueError as e:
         print(f"shiftproof: {e}", file=sys.stderr)
         return 2
@@ -98,6 +99,7 @@ def main(argv=None):
     p = sub.add_parser("convert", help="convert a Tableau workbook to a Power BI project, or a Power BI project to a Tableau workbook")
     p.add_argument("input", help=".twb, .twbx, a Power BI project folder (.pbip) or a .zip of one")
     p.add_argument("--out", default="shiftproof_bi_out", help="folder to write to")
+    p.add_argument("--data", action="store_true", help="also carry the .csv files the report reads (off by default: the data is not read)")
     p.add_argument("--lang", default="en", choices=["en", "pt"])
     p.add_argument("--database", default=None, choices=["tsql", "postgres", "mysql", "oracle", "snowflake", "bigquery", "redshift", "databricks", "teradata"],
                    help="the database moves too: point the connections at it and convert custom SQL with the SQL engine")
