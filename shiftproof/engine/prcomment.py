@@ -47,7 +47,7 @@ def _conv(it, w):
 def comment(result, base=None, verified_now=None, lang="en", pro=True, files=()):
     w = W["pt" if lang == "pt" else "en"]
     sname = shiftproof.LEGACY.get(result["source"]) or shiftproof.DIALECTS.get(result["source"], result["source"])
-    tname = shiftproof.DIALECTS.get(result["target"], result["target"])
+    tname = shiftproof._name(result["target"])
     L = [MARK, f"### {w['head']}: {sname} → {tname}", ""]
     if not pro:
         return "\n".join(L + [w["pro"], ""])
