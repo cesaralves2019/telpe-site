@@ -10,6 +10,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "engine"))
 import bi  # noqa: E402
 import biformula  # noqa: E402
+import biwrite  # noqa: E402
 
 FIX = os.path.join(HERE, "bi")
 
@@ -151,6 +152,35 @@ def test_tableau_to_power_bi_report(to_pbi):
     assert by["Running total"]["level"] == "review"
     vis = [f["content"] for f in r_full_files(to_pbi) if f["path"].endswith("visual.json") and "NativeVisualCalculation" in f["content"]]
     assert len(vis) == 1 and '"Expression": "RUNNINGSUM([Running sales (base)])"' in vis[0] and '"hidden": true' in vis[0]
+
+
+def test_power_bi_project_is_whole(to_pbi):
+    # Power BI Desktop: "Required artifact is missing in ... definition.pbir" when any of these is not there
+    for kind in ("model_files", "full_files"):
+        files = to_pbi[kind]
+        assert biwrite.check_pbip(files) == []
+        paths = [f["path"] for f in files]
+        assert biwrite.README_NAME in paths
+        for gone in paths:
+            if gone.endswith((".pbir", ".pbism", "model.tmdl", "database.tmdl", "report.json", "version.json", "page.json", "pages.json", "Orders.tmdl", "CY24SU10.json")):
+                assert any(gone.rsplit("/", 1)[-1] in b or gone in b or "Orders" in b for b in biwrite.check_pbip([f for f in files if f["path"] != gone])), gone
+    report = next(json.loads(f["content"]) for f in to_pbi["full_files"] if f["path"].endswith("/report.json"))
+    assert report["layoutOptimization"] == "None"      # required by Microsoft's report schema
+    assert biwrite.check_pbip([f for f in to_pbi["full_files"] if not f["path"].endswith(".pbip")]) == ["the .pbip file is missing"]
+
+
+def test_an_incomplete_power_bi_project_is_not_delivered(monkeypatch):
+    monkeypatch.setattr(biwrite, "check_pbip", lambda files: ["x.Report/definition.pbir is missing"])
+    with pytest.raises(ValueError, match="definition.pbir is missing"):
+        bi.convert_bi(json.dumps(load("superstore.twb")))
+
+
+def test_names_that_windows_would_merge_get_their_own_file():
+    table = lambda n: {"name": n, "columns": [{"name": "a", "source": "[a]", "type": "string"}], "src": {"kind": "calc", "dax": "{1}"}}
+    files, _ = biwrite.write_pbip({"name": "A long report name " * 8, "tables": [table("Sales/EU"), table("Sales:EU"), table("sales_eu")], "rels": [], "pages": []})
+    paths = [f["path"].lower() for f in files if "/tables/" in f["path"]]
+    assert len(set(paths)) == 3
+    assert max(len(p) for p in paths) < 160
 
 
 def test_power_bi_to_tableau_model(to_tab):

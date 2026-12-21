@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import posixpath
 import re
 import textwrap
 from xml.sax.saxutils import escape as _xesc
@@ -155,17 +156,29 @@ def _tmdl_expr(head, expr, depth):
 def write_pbip(plan, with_report=True):
     """plan: {name, tables: [{name, columns, src, calc_columns: [{name, dax, format}], measures: [{name, dax, format, folder, desc}]}],
     rels, pages: [{name, w, h, visuals: [...]}]}. Returns ([{path, content}], notes)."""
-    name = re.sub(r'[\\/:*?"<>|]+', "_", plan["name"]).strip() or "Report"
+    # the name repeats along every path: kept short, because Windows refuses to extract paths over 260 characters
+    name = re.sub(r'[\\/:*?"<>|]+', "_", plan["name"])[:40].strip(" .") or "Report"
     sm = f"{name}.SemanticModel"
     rp = f"{name}.Report"
     files, notes = [], []
     add = lambda path, content: files.append({"path": path, "content": content})
     js = lambda obj: json.dumps(obj, indent=2, ensure_ascii=False)
+    used = set()
+
+    def tmdl_path(folder, label):
+        """One file per table or role. Two names that differ only by case or by a character Windows
+        forbids would land on the same file there, and one would be lost."""
+        base = re.sub(r'[\\/:*?"<>|]+', "_", label)[:80]
+        path, k = f"{sm}/definition/{folder}/{base}.tmdl", 2
+        while path.lower() in used:
+            path, k = f"{sm}/definition/{folder}/{base} {k}.tmdl", k + 1
+        used.add(path.lower())
+        return path
     platform = lambda typ: js({"$schema": "https://developer.microsoft.com/json-schemas/fabric/gitIntegration/platformProperties/2.0.0/schema.json",
                                "metadata": {"type": typ, "displayName": name}, "config": {"version": "2.0", "logicalId": _guid(name, typ)}})
     # ---------------- semantic model
     add(f"{sm}/.platform", platform("SemanticModel"))
-    add(f"{sm}/definition.pbism", js({"version": "4.0", "settings": {}}))
+    add(f"{sm}/definition.pbism", js({"$schema": PBISM_SCHEMA, "version": "4.0", "settings": {}}))
     add(f"{sm}/definition/database.tmdl", "database\n\tcompatibilityLevel: 1567\n\n")
     model = "model Model\n\tculture: en-US\n\tdefaultPowerBIDataSourceVersion: powerBI_V3\n\tsourceQueryCulture: en-US\n\tdataAccessOptions\n\t\tlegacyRedirects\n\t\treturnErrorValuesAsNull\n\n"
     model += "annotation __PBI_TimeIntelligenceEnabled = 0\n\n"
@@ -218,7 +231,7 @@ def write_pbip(plan, with_report=True):
             out += f"\tpartition {tq(t['name'])} = calculated\n\t\tmode: import\n"
             out += _tmdl_expr("source", t["src"]["dax"], 2)
             out += "\n\tannotation PBI_Id = " + _guid(name, "pid", t["name"]).replace("-", "") + "\n\n"
-            add(f"{sm}/definition/tables/{re.sub(r'[\\\\/:*?\"<>|]+', '_', t['name'])}.tmdl", out)
+            add(tmdl_path("tables", t["name"]), out)
             continue
         tnotes = []
         m = m_source(t, tnotes)
@@ -227,7 +240,7 @@ def write_pbip(plan, with_report=True):
         out += f"\tpartition {tq(t['name'])} = m\n\t\tmode: import\n"
         out += _tmdl_expr("source", m, 2)
         out += "\n\tannotation PBI_ResultType = Table\n\n"
-        add(f"{sm}/definition/tables/{re.sub(r'[\\\\/:*?\"<>|]+', '_', t['name'])}.tmdl", out)
+        add(tmdl_path("tables", t["name"]), out)
     if plan["rels"]:
         rel = ""
         for r in plan["rels"]:
@@ -246,15 +259,16 @@ def write_pbip(plan, with_report=True):
         for table, dax in r["perms"]:
             out += _tmdl_expr(f"tablePermission {tq(table)}", dax, 1)
         out += f"\n\tannotation PBI_Id = {_guid(name, 'role', r['name']).replace('-', '')}\n"
-        add(f"{sm}/definition/roles/{re.sub(r'[\\\\/:*?\"<>|]+', '_', r['name'])}.tmdl", out)
+        add(tmdl_path("roles", r["name"]), out)
     # ---------------- report
-    add(f"{name}.pbip", js({"version": "1.0", "artifacts": [{"report": {"path": rp}}], "settings": {"enableAutoRecovery": True}}))
+    add(f"{name}.pbip", js({"$schema": PBIP_SCHEMA, "version": "1.0", "artifacts": [{"report": {"path": rp}}], "settings": {"enableAutoRecovery": True}}))
     add(f"{rp}/.platform", platform("Report"))
     add(f"{rp}/definition.pbir", js({"$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definitionProperties/2.0.0/schema.json",
                                     "version": "4.0", "datasetReference": {"byPath": {"path": f"../{sm}"}}}))
     add(f"{rp}/definition/version.json", js({"$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/versionMetadata/1.0.0/schema.json", "version": "2.0.0"}))
     add(f"{rp}/definition/report.json", js({
         "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/report/1.3.0/schema.json",
+        "layoutOptimization": "None",
         "themeCollection": {"baseTheme": {"name": "CY24SU10", "reportVersionAtImport": "5.61", "type": "SharedResources"}},
         "resourcePackages": [{"name": "SharedResources", "type": "SharedResources", "items": [{"name": "CY24SU10", "path": "BaseThemes/CY24SU10.json", "type": "BaseTheme"}]}],
         "settings": {"useStylableVisualContainerHeader": True, "defaultFilterActionIsDataFilter": True, "defaultDrillFilterOtherVisuals": True,
@@ -276,7 +290,111 @@ def write_pbip(plan, with_report=True):
             add(f"{rp}/definition/pages/{pid}/visuals/{vid}/visual.json", js(_pbir_visual(v, vid, vi)))
     add(f"{rp}/definition/pages/pages.json", js({"$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/pagesMetadata/1.0.0/schema.json",
                                                  "pageOrder": order, "activePageName": order[0]}))
+    add(README_NAME, README_TEXT.format(pbip=f"{name}.pbip", report=rp, model=sm))
+    problems = check_pbip(files)
+    if problems:
+        raise ValueError("the Power BI project came out incomplete, so it was not delivered: " + "; ".join(problems[:5]))
     return files, notes
+
+
+PBIP_SCHEMA = "https://developer.microsoft.com/json-schemas/fabric/pbip/pbipProperties/1.0.0/schema.json"
+PBISM_SCHEMA = "https://developer.microsoft.com/json-schemas/fabric/item/semanticModel/definitionProperties/1.0.0/schema.json"
+README_NAME = "READ ME FIRST - LEIA PRIMEIRO.txt"
+README_TEXT = """HOW TO OPEN THIS IN POWER BI DESKTOP
+
+1. Extract the whole .zip first (right-click > Extract All). Do not open {pbip} from inside the .zip.
+2. Keep these three together, in the same folder:
+     {pbip}
+     {report}
+     {model}
+3. Open {pbip}.
+
+"Required artifact is missing in ... definition.pbir" means Power BI got the .pbip file without the folders
+next to it: it was opened inside the .zip, or moved out on its own.
+
+
+COMO ABRIR NO POWER BI DESKTOP
+
+1. Primeiro extraia o .zip inteiro (botão direito > Extrair Tudo). Não abra o {pbip} de dentro do .zip.
+2. Mantenha estes três juntos, na mesma pasta:
+     {pbip}
+     {report}
+     {model}
+3. Abra o {pbip}.
+
+"Required artifact is missing in ... definition.pbir" quer dizer que o Power BI recebeu o arquivo .pbip sem as
+pastas ao lado: ele foi aberto dentro do .zip ou movido sozinho.
+"""
+
+# what Microsoft's published JSON schemas mark as required, by file name
+PBIP_REQUIRED = {
+    ".pbip": ("$schema", "version", "artifacts"), "definition.pbir": ("$schema", "version", "datasetReference"),
+    "definition.pbism": ("$schema", "version"), ".platform": ("$schema", "metadata", "config"),
+    "version.json": ("$schema", "version"), "report.json": ("$schema", "layoutOptimization", "themeCollection"),
+    "pages.json": ("$schema",), "page.json": ("$schema", "name", "displayName", "displayOption"),
+    "visual.json": ("$schema", "name", "position"),
+}
+
+
+def check_pbip(files):
+    """Is the project whole? Follows every reference from the .pbip down, the way Power BI Desktop does, and
+    returns what is missing or broken as a list of sentences (empty: nothing)."""
+    text, bad, lower = {}, [], set()
+    for f in files:
+        if f["path"].lower() in lower:
+            bad.append(f"{f['path']} is written twice")
+        lower.add(f["path"].lower())
+        text[f["path"]] = f["content"]
+    data = {}
+    for p, c in text.items():
+        kind = next((k for k in PBIP_REQUIRED if p.rsplit("/", 1)[-1] == k or (k == ".pbip" and p.endswith(k))), None)
+        if not kind and not p.endswith(".json"):
+            continue
+        try:
+            data[p] = json.loads(c)
+        except ValueError:
+            data[p] = {}
+            bad.append(f"{p} is not valid JSON")
+            continue
+        bad += [f"{p} has no {k}" for k in PBIP_REQUIRED.get(kind, ()) if k not in data[p]]
+
+    def need(path):
+        if path not in text:
+            bad.append(f"{path} is missing")
+        return path in text
+
+    shortcuts = [p for p in text if p.endswith(".pbip")]
+    if not shortcuts:
+        bad.append("the .pbip file is missing")
+    for sc in shortcuts:
+        for a in data[sc].get("artifacts", []):
+            rp = a.get("report", {}).get("path", "")
+            for x in (".platform", "definition/version.json", "definition/report.json"):
+                need(f"{rp}/{x}")
+            if need(f"{rp}/definition.pbir"):
+                rel = data[f"{rp}/definition.pbir"].get("datasetReference", {}).get("byPath", {}).get("path", "")
+                sm = posixpath.normpath(posixpath.join(rp, rel))
+                for x in (".platform", "definition.pbism", "definition/database.tmdl"):
+                    need(f"{sm}/{x}")
+                if need(f"{sm}/definition/model.tmdl"):
+                    refs = re.findall(r"^ref table (.+)$", text[f"{sm}/definition/model.tmdl"], re.M)
+                    made = [re.match(r"table (.+)", c).group(1) for p, c in text.items() if p.startswith(f"{sm}/definition/tables/")]
+                    bad += [f"the file of table {t} is missing" for t in refs if t not in made]
+                    for cul in re.findall(r"^ref cultureInfo (.+)$", text[f"{sm}/definition/model.tmdl"], re.M):
+                        need(f"{sm}/definition/cultures/{cul}.tmdl")
+            for pk in data.get(f"{rp}/definition/report.json", {}).get("resourcePackages", []):
+                for it in pk.get("items", []):
+                    need(f"{rp}/StaticResources/{pk['name']}/{it['path']}")
+            pages = f"{rp}/definition/pages"
+            if need(f"{pages}/pages.json"):
+                order = data[f"{pages}/pages.json"].get("pageOrder", [])
+                for pid in order:
+                    if need(f"{pages}/{pid}/page.json") and data[f"{pages}/{pid}/page.json"].get("name") != pid:
+                        bad.append(f"{pages}/{pid}/page.json has another page's name")
+                for p in text:
+                    if p.startswith(pages + "/") and p != f"{pages}/pages.json" and p.split("/")[3] not in order:
+                        bad.append(f"{p} belongs to no page")
+    return bad
 
 
 BASE_THEME = {
