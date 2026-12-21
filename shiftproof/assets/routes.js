@@ -7,11 +7,12 @@ export const DIALECTS = {
 };
 export const SOURCES = { pyspark: "PySpark / AWS Glue job (.py)", ...DIALECTS, db2: "IBM Db2", cobol: "COBOL + embedded SQL (Db2)",
   abap: "SAP ABAP (ABAP SQL, CDS, AMDP, BW)" };
-// targets: every SQL engine, plus SAP (ABAP SQL and CDS views)
-export const TARGETS = { ...DIALECTS, abap: "SAP ABAP (ABAP SQL, CDS)" };
+// targets: every SQL engine, plus PySpark (DataFrame API code) and SAP (ABAP SQL and CDS views)
+export const TARGETS = { ...DIALECTS, pyspark: "PySpark (DataFrame API)", abap: "SAP ABAP (ABAP SQL, CDS)" };
 export const SPARKISH = new Set(["spark", "databricks", "hive"]);
 export function outputsFor(target, source) {
   if (target === "abap") return ["cds", "abap", "assessment"];
+  if (target === "pyspark") return ["dataframe", "dataframe_glue", "pyspark", "sql", "parity", "assessment"];
   if (source === "cobol") return ["cobol", "sql", "assessment", "parity"];
   let out = ["sql", "dbt"];
   if (SPARKISH.has(target)) out = (target === "hive" ? ["glue", "pyspark"] : ["glue", "pyspark", "databricks"]).concat(out);

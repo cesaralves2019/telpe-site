@@ -5,6 +5,13 @@ Translate SQL between 17 engines and prove it returns the same answer. Live at h
 Engines (source and target): Athena, Presto, Trino, Spark SQL, Databricks, Hive, BigQuery, Snowflake, Redshift,
 PostgreSQL, MySQL, SQL Server, Oracle, DuckDB, ClickHouse, SQLite. PySpark / AWS Glue `.py` scripts as a source.
 
+PySpark as a target (`engine/dataframe.py`): any source is converted to Spark SQL first, with every Spark check,
+then written as DataFrame API code (`spark.table`, `join`, `where`, `groupBy`/`agg`, `select`, `orderBy`, window
+functions, `union`). An expression with no plain DataFrame call stays as `F.expr("<Spark SQL>")`, and a query
+shape the DataFrame API cannot say safely (correlated subqueries, QUALIFY, LATERAL VIEW, ...) stays whole as
+`spark.sql(...)` with the reason in the report. `tests/test_dataframe.py` runs every sample query on a local
+Spark both ways and needs the same rows (outputs `dataframe`, `dataframe_glue`).
+
 Legacy sources: IBM Db2, COBOL programs with EXEC SQL (the program is written back with the converted SQL),
 Teradata BTEQ scripts; stored procedures are kept whole and flagged.
 
@@ -92,6 +99,7 @@ python cli.py assess  --from teradata --to snowflake bteq/ --csv inventory.csv
 python cli.py convert --from cobol --to oracle src/*.cbl --out migrated/
 python cli.py convert --from abap --to snowflake src/ --sap-context ddic/dd03l.csv --sap-client 100 --out migrated/
 python cli.py convert --from postgres --to abap --output cds views/ --out sap/
+python cli.py convert --from tsql --to pyspark views/ --out jobs/
 ```
 
 ## Parity run on both databases (`verify`)

@@ -1,9 +1,9 @@
 // Shiftproof converter page.
-import * as ws from "./workspace-ui.js?b=20261217d";
-import { writeZip } from "./zip.js?b=20261217d";
-import { TARGETS as DIALECTS, SOURCES, outputsFor } from "./routes.js?b=20261217d";
+import * as ws from "./workspace-ui.js?b=20261221a";
+import { writeZip } from "./zip.js?b=20261221a";
+import { TARGETS as DIALECTS, SOURCES, outputsFor } from "./routes.js?b=20261221a";
 const FREE_LIMIT = 3;
-const BUILD = "20261217d";
+const BUILD = "20261221a";
 const $ = (s) => document.querySelector(s);
 // "Wrong conversion?": a GitHub issue filled with the route, the statement, the output and the findings
 function wrongUrl(it) {
@@ -20,7 +20,7 @@ const t = (k, v) => window.SP.t(k, v);
 const PRESETS = [
   ["athena", "spark", "glue"], ["snowflake", "databricks", "databricks"], ["pyspark", "athena", "sql"],
   ["teradata", "snowflake", "assessment"], ["cobol", "oracle", "cobol"], ["oracle", "postgres", "assessment"],
-  ["abap", "snowflake", "sql"],
+  ["abap", "snowflake", "sql"], ["tsql", "pyspark", "dataframe"],
 ];
 // table definitions for the ABAP example (SAP context): client, keys and types make the conversion exact
 const SAP_CONTEXT_SAMPLE = `define table vbak {
@@ -340,7 +340,7 @@ function fillOutputs() {
   syncJobOpts();
 }
 function syncJobOpts() {
-  const job = ["glue", "pyspark"].includes($("#output").value);
+  const job = ["glue", "pyspark", "dataframe", "dataframe_glue"].includes($("#output").value);
   document.querySelectorAll(".job-opt").forEach((el) => { el.hidden = !job; });
   $("#sapopts").hidden = $("#from").value !== "abap";
 }
@@ -510,7 +510,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const f = $("#from").value, to = $("#to").value;
     const converted = last ? last.items.filter((i) => !["error", "procedure", "command"].includes(i.kind)).map(stmt).join("\n\n") : "";
     // SAP ABAP works both ways; the other legacy sources come back as PostgreSQL
-    $("#from").value = SOURCES[to] ? to : "postgres"; $("#to").value = f === "pyspark" ? "spark" : (f === "db2" || f === "cobol") ? "postgres" : f;
+    $("#from").value = to === "pyspark" ? "spark" : SOURCES[to] ? to : "postgres"; $("#to").value = f === "pyspark" ? "spark" : (f === "db2" || f === "cobol") ? "postgres" : f;
     fillOutputs();
     if (converted) $("#sql").value = converted;
     run();
