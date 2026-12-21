@@ -30,3 +30,8 @@ test("what the writer writes, the reader reads back", async () => {
 test("not a zip", async () => {
   await assert.rejects(readZip(new Blob(["hello"])), /not a zip/);
 });
+
+test("entries carry today's date, so Windows does not show 1899", async () => {
+  const dv = new DataView(await writeZip([{ path: "a.txt", content: "x" }]).arrayBuffer());
+  assert.equal((dv.getUint16(12, true) >> 9) + 1980, new Date().getFullYear());
+});

@@ -1,7 +1,7 @@
 // Shiftproof BI page: a Tableau workbook or a Power BI project converted to the other tool, in this tab.
 import * as ws from "./workspace-ui.js?b=20261217d";
-import { writeZip, readZip, decodeText } from "./zip.js?b=20261217d";
-const BUILD = "20261217d";
+import { writeZip, readZip, decodeText } from "./zip.js?b=20261221b";
+const BUILD = "20261221b";
 const $ = (s) => document.querySelector(s);
 const t = (k, v) => window.SP.t(k, v);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -36,7 +36,7 @@ function saveBlob(name, blob) {
   a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1500);
 }
 const pro = () => ws.account.state().pro;
-const slug = (s) => (s || "report").replace(/[^\w.-]+/g, "_").slice(0, 60) || "report";
+const slug = (s) => (s || "report").replace(/[^\w.-]+/g, "_").slice(0, 40) || "report";
 const fmt = (x) => (window.SP.lang === "pt" ? String(x).replace(".", ",") : String(x));
 
 // ------------------------------------------------------------------ reading what was dropped
@@ -212,6 +212,7 @@ function render() {
     <button class="btn ghost" id="dl-md">${esc(t("bi.dlMd"))}${lock}</button>
   </div>
   <div class="limit" id="pro-note" hidden>${t("bi.proNote", { url: "index.html#pricing" })} <button class="linkish" id="open-ws">${esc(t("app.haveLicense"))}</button></div>
+  ${r.target === "powerbi" ? `<p class="bi-note bi-open"><b>${esc(t("bi.openT"))}</b> ${esc(t("bi.openPbi", { n: r.full_files.length }))}</p>` : ""}
   <p class="bi-note">${esc(t("bi.whatFree"))}</p>
   <div class="bi-areas">${areas(r, "pj-table")}</div>
   <h3 class="bi-h">${esc(t("bi.hPerson"))}</h3>${findingsHtml(r, isPro ? 0 : FREE_ROWS)}
