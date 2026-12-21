@@ -14,7 +14,7 @@ sys.path[:0] = [os.path.join(ROOT, "engine"), HERE]
 import shiftproof as sp  # noqa: E402
 import route_probes as rp  # noqa: E402
 
-BUILD = "20261217d"
+BUILD = "20261221a"
 SITE = "https://telpe.ai/shiftproof/"
 MIN_FINDINGS = 3
 LIVE = {"postgres", "mysql", "trino", "spark", "duckdb", "sqlite"}

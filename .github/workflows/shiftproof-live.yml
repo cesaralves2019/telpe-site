@@ -54,7 +54,7 @@ jobs:
             mysql=mysql://root:sp@127.0.0.1:3306/sp
             trino=trino://127.0.0.1:8080/memory/default
             spark=spark://local
-        run: python -m pytest shiftproof/tests/test_live_engines.py -q -s
+        run: python -m pytest shiftproof/tests/test_live_engines.py shiftproof/tests/test_dataframe.py -q -s
 
   # The proof on the demo page: the Northbay project on real PostgreSQL and Spark, plain conversion
   # against Shiftproof. On main, the new demo/proof.json is committed so the page shows the latest run.

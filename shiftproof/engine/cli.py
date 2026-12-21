@@ -140,7 +140,7 @@ def _copy(args):
         print("shiftproof: give --source-url and --target-url (or --kit DIR to only write the scripts)", file=sys.stderr)
         return 2
     sname = shiftproof.LEGACY.get(args.source) or shiftproof.DIALECTS.get(args.source, "PySpark")
-    tname = shiftproof.DIALECTS[args.target]
+    tname = shiftproof._name(args.target)
     try:
         print(f"shiftproof: from {sname} at {V.redact(args.source_url)}", file=sys.stderr)
         src = V.connect(args.source_url, write=False)
@@ -212,7 +212,7 @@ def _verify(args):
             print(f"shiftproof: Pro is off ({LIC.why(lic)}); running the free version", file=sys.stderr)
         pairs, skipped = pairs[:FREE_VERIFY], pairs[FREE_VERIFY:]
     sname = shiftproof.LEGACY.get(args.source) or shiftproof.DIALECTS.get(args.source, "PySpark")
-    tname = shiftproof.DIALECTS[args.target]
+    tname = shiftproof._name(args.target)
     try:
         print(f"shiftproof: {sname} at {V.redact(args.source_url)}", file=sys.stderr)
         src = V.connect(args.source_url)
@@ -324,7 +324,7 @@ def main(argv=None):
     if args.cmd == "engines":
         for k, v in shiftproof.DIALECTS.items():
             print(f"{k:<11} {v:<17} outputs: {', '.join(shiftproof.outputs_for(k))}")
-        print(f"{shiftproof.PYSPARK:<11} {'PySpark / Glue .py':<17} (source only)")
+        print(f"{shiftproof.PYSPARK:<11} {'PySpark':<17} source: Spark SQL in a .py / Glue job; target: DataFrame API, outputs: {', '.join(shiftproof.outputs_for(shiftproof.PYSPARK))}")
         for k, v in shiftproof.LEGACY.items():
             print(f"{k:<11} {v:<17} (source only)")
         return 0
