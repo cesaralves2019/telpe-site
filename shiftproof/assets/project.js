@@ -1,7 +1,7 @@
 // Shiftproof project page: a whole folder or .zip converted at once, in this tab.
-import * as ws from "./workspace-ui.js?b=20261221a";
-import { writeZip, readZip, decodeText } from "./zip.js?b=20261221a";
-import { TARGETS as DIALECTS, SOURCES, outputsFor } from "./routes.js?b=20261221a";
+import * as ws from "./workspace-ui.js?b=20261222a";
+import { writeZip, readZip, decodeText } from "./zip.js?b=20261222a";
+import { TARGETS as DIALECTS, SOURCES, outputsFor } from "./routes.js?b=20261222a";
 const BUILD = "20261221a";
 const $ = (s) => document.querySelector(s);
 const t = (k, v) => window.SP.t(k, v);
@@ -179,7 +179,7 @@ async function run() {
 }
 
 // ------------------------------------------------------------------ render
-const ST = { error: "manual", procedure: "manual", warning: "check", fixed: "fixed", clean: "ready" };
+const ST = { error: "manual", procedure: "manual", warning: "check", unverified: "unverified", fixed: "fixed", clean: "ready" };
 function renderFiles() {
   const box = $("#filelist");
   $("#clear").hidden = !project;
@@ -222,10 +222,11 @@ function render() {
     <label class="pj-stage"><span>${esc(t("pj.stage"))}</span><input id="stage" spellcheck="false" autocomplete="off" placeholder="s3://your-bucket/shiftproof/" value="${esc(localStorage.getItem("sp.stage") || "")}"></label>
     <button class="btn ghost" id="dl-kit">${esc(t("pj.dlKit"))}${lock}</button>
   </div>`;
+  if (last.route_note) h += `<div class="view-card"><div class="finding"><span class="lvl info">${esc(t("app.lvl.info"))}</span><div>${rich(last.route_note[lang])}</div></div></div>`;
   if (last.batch_findings.length) h += `<div class="view-card">${last.batch_findings.map((f) => `<div class="finding"><span class="lvl ${f.level}">${esc(t("app.lvl." + f.level))}</span><div>${rich(f[lang])}</div></div>`).join("")}</div>`;
   h += `<table class="pj-table"><thead><tr><th>${esc(t("pj.tFile"))}</th><th>${esc(t("pj.tStatus"))}</th><th class="n cs">${esc(t("pj.tStmts"))}</th><th class="n">${esc(t("pj.tReady"))}</th><th class="n">${esc(t("pj.tHours"))}</th></tr></thead><tbody>`;
   for (const f of last.per_file) {
-    const st = ST[f.status] || "ready";
+    const st = ST[f.status] || "check";
     h += `<tr><td class="p">${f.findings.length ? `<details><summary>${esc(f.path)}</summary>${f.findings.map((x) => `<div class="finding"><span class="lvl ${x.level}">${esc(t("app.lvl." + x.level))}</span><div>${x.name ? `<b>${esc(x.name)}</b>` : ""}${x.line ? " · " + esc(t("app.line", { n: x.line })) : ""}${x.name || x.line ? "<br>" : ""}${rich(x[lang])}</div></div>`).join("")}</details>` : esc(f.path)}</td>
       <td><span class="st ${st}">${esc(t("pj.st." + st))}</span></td><td class="n cs">${f.statements}</td><td class="n">${f.readiness}%</td><td class="n">${f.hours}</td></tr>`;
   }
@@ -270,7 +271,7 @@ function verdict(ex) {
     <p class="v-why"><span class="risk">${esc(t("pr.risk"))}: ${esc(ex.risk_label)}</span> ${esc(ex.why)}</p></div>`;
 }
 function fileRows(list) {
-  return list.map((f) => { const st = ST[f.status] || "ready"; return `<tr><td class="p">${esc(f.path)}</td><td><span class="st ${st}">${esc(t("pj.st." + st))}</span></td><td class="n cs">${f.statements}</td><td class="n">${f.readiness}%</td><td class="n">${fmt(f.hours)}</td></tr>`; }).join("");
+  return list.map((f) => { const st = ST[f.status] || "check"; return `<tr><td class="p">${esc(f.path)}</td><td><span class="st ${st}">${esc(t("pj.st." + st))}</span></td><td class="n cs">${f.statements}</td><td class="n">${f.readiness}%</td><td class="n">${fmt(f.hours)}</td></tr>`; }).join("");
 }
 function printReport() {
   if (needPro()) return;

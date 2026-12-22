@@ -8,18 +8,23 @@ let ready = null;
 async function boot() {
   const { loadPyodide } = await import(PYODIDE + "pyodide.mjs");
   const py = await loadPyodide({ indexURL: PYODIDE });
-  const [whl, src, sap, dfm] = await Promise.all([
+  const text = (name) => fetch(ENGINE + name + "?b=" + BUILD).then((r) => { if (!r.ok) throw new Error("engine " + r.status); return r.text(); });
+  // the last look at each converted statement: what the target would refuse
+  const CHECK = ["check.py", "prepare.py", "functions.json"];
+  const [whl, src, sap, dfm, ...checks] = await Promise.all([
     fetch(ENGINE + WHEEL).then((r) => { if (!r.ok) throw new Error("engine " + r.status); return r.arrayBuffer(); }),
     fetch(ENGINE + "shiftproof.py?b=" + BUILD).then((r) => { if (!r.ok) throw new Error("engine " + r.status); return r.text(); }),
     // SAP ABAP (ABAP SQL, CDS, AMDP, BW routines), imported by shiftproof.py when the source or target is ABAP
     fetch(ENGINE + "sap.py?b=" + BUILD).then((r) => { if (!r.ok) throw new Error("engine " + r.status); return r.text(); }),
     // Spark SQL -> PySpark DataFrame API, imported by shiftproof.py when the target is PySpark
     fetch(ENGINE + "dataframe.py?b=" + BUILD).then((r) => { if (!r.ok) throw new Error("engine " + r.status); return r.text(); }),
+    ...CHECK.map(text),
   ]);
   py.unpackArchive(new Uint8Array(whl), "wheel");
   py.FS.writeFile("/home/pyodide/shiftproof.py", src);
   py.FS.writeFile("/home/pyodide/sap.py", sap);
   py.FS.writeFile("/home/pyodide/dataframe.py", dfm);
+  CHECK.forEach((name, i) => py.FS.writeFile("/home/pyodide/" + name, checks[i]));
   py.runPython("import sys; sys.path.insert(0, '/home/pyodide')");
   const mod = py.pyimport("shiftproof");
   return { convert: mod.convert, report: mod.report_markdown, project: mod.convert_project, kit: mod.copy_kit };

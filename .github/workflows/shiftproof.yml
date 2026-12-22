@@ -18,7 +18,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - run: python -m pip install --quiet sqlglot==30.40.0 pytest
+      - run: python -m pip install --quiet sqlglot==30.40.0 pytest duckdb
       - run: python -m pytest shiftproof/tests -q
       - run: node --test shiftproof/tests/js/*.test.mjs
   action:

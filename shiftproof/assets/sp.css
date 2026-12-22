@@ -422,7 +422,7 @@ body.tool .bar { background: #fff; }
 .pj-table details[open] summary { margin-bottom: 6px; }
 .pj-table .finding { font: 13.5px/1.5 var(--sans); }
 .st { font-size: 12.5px; font-weight: 600; white-space: nowrap; }
-.st.ready, .st.fixed { color: var(--ok); } .st.check { color: var(--warn); } .st.manual { color: var(--err); }
+.st.ready, .st.fixed { color: var(--ok); } .st.check { color: var(--warn); } .st.unverified { color: var(--info); } .st.manual { color: var(--err); }
 .pj-how { color: var(--ink-3); font-size: 13px; margin: 14px 0 0; }
 .print-report { display: none; }
 @media (max-width: 860px) {

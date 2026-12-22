@@ -26,6 +26,9 @@ from sqlglot.dialects.dialect import Dialect
 from sqlglot.errors import ErrorLevel, ParseError, TokenError
 from sqlglot.tokens import Tokenizer, TokenType
 
+import check
+import prepare
+
 ENGINE_VERSION = "1.0.0"
 logging.getLogger("sqlglot").setLevel(logging.ERROR)  # unsupported syntax is reported as findings instead
 
@@ -70,6 +73,24 @@ OUTPUTS = {
     "dataframe": "PySpark script (DataFrame API)",
     "dataframe_glue": "AWS Glue job (DataFrame API)",
 }
+
+
+# Routes whose rules are tested end to end: a fixture (tests/fixtures), or both engines live in CI
+# (tests/test_live_engines.py). Rules work by engine family, so coverage does too.
+FIXTURES = {("bigquery", "snowflake"), ("db2", "postgres"), ("hive", "trino"), ("mysql", "postgres"), ("oracle", "postgres"),
+            ("postgres", "duckdb"), ("pyspark", "databricks"), ("redshift", "bigquery"), ("snowflake", "databricks"),
+            ("teradata", "snowflake"), ("trino", "spark"), ("tsql", "databricks"), ("tsql", "postgres"), ("cobol", "oracle")}
+LIVE = {"postgres", "mysql", "trino", "spark", "duckdb", "sqlite"}
+EXPERIMENTAL = {"cobol", "abap"}
+
+
+def covered(src, dst):
+    """Does this route have rules tested end to end? Without them nothing is called clean."""
+    if src in EXPERIMENTAL or dst in EXPERIMENTAL:
+        return False
+    a, b = ("spark" if x == PYSPARK else fam(x) for x in (src, dst))
+    live = {fam(x) for x in LIVE}
+    return a == b or (a in live and b in live) or any((fam(x), fam(y)) == (a, b) for x, y in FIXTURES)
 
 
 def outputs_for(target, source=None):
@@ -176,6 +197,22 @@ URL_PART = {"url_extract_host": "HOST", "url_extract_path": "PATH", "url_extract
 
 T = {
     # code: (level, english, portuguese). {src} and {dst} are engine names.
+    "invalid_syntax": ("error", "{dst} would refuse this converted statement; it does not read back as {dst} SQL: {detail}",
+                       "{dst} recusaria este comando convertido; ele não pode ser relido como SQL de {dst}: {detail}"),
+    "missing_construct": ("error", "The result still uses {what}, which {dst} does not have. Rewrite this part by hand.",
+                          "O resultado ainda usa {what}, que o {dst} não tem. Reescreva essa parte à mão."),
+    "missing_function": ("error", "{name}() does not exist in {dst}, so the converted statement fails there. Rewrite that expression.",
+                         "{name}() não existe em {dst}, então o comando convertido falha lá. Reescreva essa expressão."),
+    "group_by_missing": ("error", "{cols}: selected but not in GROUP BY and not inside an aggregate. {src} can accept that, {dst} refuses it. "
+                         "Add the column to GROUP BY or pick a value with MAX().",
+                         "{cols}: está no SELECT mas não no GROUP BY nem dentro de uma agregação. {src} pode aceitar, {dst} recusa. "
+                         "Ponha a coluna no GROUP BY ou escolha um valor com MAX()."),
+    "engine_refused": ("error", "{engine} refused the converted statement when it was prepared against empty tables: {detail}",
+                       "{engine} recusou o comando convertido ao prepará-lo com tabelas vazias: {detail}"),
+    "route_unverified": ("info", "{src} to {dst}: this route has no rules tested end to end yet. What converts without a finding is marked "
+                         "\"not verified\", never \"clean\": check it before you rely on it.",
+                         "{src} para {dst}: esta rota ainda não tem regras testadas de ponta a ponta. O que converte sem achado sai como "
+                         "\"não verificado\", nunca como \"limpo\": confira antes de confiar."),
     "procedural": ("error", "Procedural code ({what}, {lines} lines): rules do not convert procedure bodies. It is kept as it was; rewrite it for {dst} or use the AI review, which converts procedures too.",
                    "Código procedural ({what}, {lines} linhas): as regras não convertem o corpo de procedures. Ficou como estava; reescreva para {dst} ou use a revisão com IA, que também converte procedures."),
     "not_portable": ("warning", "{src}-only statement kept as it is: {what}. {dst} will not run it; remove it or find the {dst} equivalent.",
@@ -370,7 +407,7 @@ T = {
 
 class Ctx:
     def __init__(self, src, dst):
-        self.origin = src  # what the user picked (db2 / cobol stay visible here)
+        self.origin, self.target = src, dst  # what the user picked (db2 / cobol / pyspark stay visible here)
         src = PARSE_AS.get(src, src)
         self.src, self.dst = src, dst
         self.sname, self.dname = LEGACY.get(self.origin) or DIALECTS.get(src, src), DIALECTS.get(dst, dst)
@@ -1410,6 +1447,7 @@ def _ddl(tree, text, name, c, findings):
                 "findings": [c.f("parse_error", detail=detail)], "error": detail}
     for u in unsupported:
         findings.append(c.f("unsupported", detail=u))
+    findings += [c.f(code, **kw) for code, kw in check.problems(target_sql, c.src, c.dst, text)] if c.target != "abap" else []
     sel = exp.select(*[exp.column(cd.name) for cd in cols]).from_(exp.to_table(name)) if cols else exp.select("*").from_(exp.to_table(name))
     return {"name": name, "kind": "ddl", "source": text, "target_sql": target_sql, "select_sql": sel.sql(c.dst),
             "deps": [], "findings": findings, "error": None}
@@ -1499,6 +1537,10 @@ def convert_statement(text, index, c, name_hint=None, tree=None):
     if re.search(r"\bNULLS\s+(LAST|FIRST)\b", select_sql, re.I) and not re.search(r"\bNULLS\s+(LAST|FIRST)\b", text, re.I):
         findings.append(c.f("nulls_order"))
 
+    # would the target take it? (not for ABAP, where this SQL is only the step before sap.py writes the real one)
+    bad = check.problems(target_sql, c.src, c.dst, text) if c.target != "abap" else []
+    refused = [kw["name"].lower() for code, kw in bad if code == "missing_function"]
+
     # functions the target may not have
     try:
         out_tree = sqlglot.parse_one(select_sql, read=c.dst)
@@ -1507,14 +1549,27 @@ def convert_statement(text, index, c, name_hint=None, tree=None):
         out_unknown = []
     for n in out_unknown:
         if fam(c.dst) == "spark":
-            if n in SPARK_BUILTINS:
+            if n in SPARK_BUILTINS and n not in refused:
                 continue
             hint = UNKNOWN_HINTS.get(n)
             f = c.f("unknown_function", name=n, hint=f"Suggested: {hint}." if hint else "Register a UDF with the same name or rewrite the expression.")
             f["pt"] = T["unknown_function"][2].format(name=n, dst=c.dname, hint=(f"Sugestão: {hint}." if hint else "Registre uma UDF com o mesmo nome ou reescreva a expressão."))
+            if n in refused:  # one of the source's own functions, not a UDF: the statement cannot run as it is
+                f["level"] = "error"
+                bad = [b for b in bad if b[1].get("name", "").lower() != n]
             findings.append(f)
         elif c.cross and n in src_unknown:
-            findings.append(c.f("passthrough_function", name=n))
+            f = c.f("passthrough_function", name=n)
+            if n in refused:
+                f = dict(c.f("missing_function", name=n.upper()), code="passthrough_function")
+                bad = [b for b in bad if b[1].get("name", "").lower() != n]
+            findings.append(f)
+    findings += [c.f(code, **kw) for code, kw in bad]
+    # already refused, or a user's own function that only exists in their database: nothing to learn by preparing it
+    known_bad = any(f["level"] == "error" or f["code"] in ("unknown_function", "passthrough_function") for f in findings)
+    checked = prepare.prepare(select_sql, c.dst) if c.target != "abap" and not known_bad else None
+    if checked and checked[1] == "refused":
+        findings.append(c.f("engine_refused", engine=DIALECTS[checked[0]], detail=checked[2]))
 
     ctes = {x.alias_or_name.lower() for x in body.find_all(exp.CTE)}
     deps = []
@@ -1523,7 +1578,8 @@ def convert_statement(text, index, c, name_hint=None, tree=None):
         if tn and tn.lower() not in ctes and tn not in deps:
             deps.append(tn)
     return {"name": name, "kind": kind, "source": text, "target_sql": target_sql, "select_sql": select_sql,
-            "deps": deps, "findings": findings, "error": None}
+            "deps": deps, "findings": findings, "error": None,
+            "prepared_on": checked[0] if checked and checked[1] == "passed" else None}
 
 
 # ---------------------------------------------------------------- batch
@@ -1750,7 +1806,7 @@ def _restore_hostvars(text, placeholders):
 
 # Rough effort per statement, in hours, by what the report says about it. Plain numbers on purpose:
 # teams replace them with their own after the first sprint.
-EFFORT = {"clean": 0.1, "fixed": 0.25, "warning": 1.0, "error": 3.0, "procedure": 4.0, "command": 0.5}
+EFFORT = {"clean": 0.1, "fixed": 0.25, "unverified": 0.5, "warning": 1.0, "error": 3.0, "procedure": 4.0, "command": 0.5}
 
 
 def _status(it):
@@ -1762,6 +1818,8 @@ def _status(it):
     for lv in ("error", "warning"):
         if lv in levels:
             return lv
+    if it.get("unverified"):
+        return "unverified"
     return "fixed" if "fixed" in levels else "clean"
 
 
@@ -1792,7 +1850,7 @@ def assessment(result, lang="en"):
                      " ".join(dict.fromkeys(f["code"] for f in it["findings"])), round(hours, 2)))
     n = len(items) or 1
     auto = by_status.get("clean", 0) + by_status.get("fixed", 0)
-    review = by_status.get("warning", 0) + by_status.get("command", 0)
+    review = sum(by_status.get(x, 0) for x in ("warning", "command", "unverified"))
     manual = by_status.get("error", 0) + by_status.get("procedure", 0)
     readiness = round(100 * (auto + 0.5 * review) / n)
     total_h = round(sum(x[-1] for x in rows), 1)
@@ -1825,7 +1883,7 @@ def assessment(result, lang="en"):
         L += [f"## {W('Tables and views read but not defined here', 'Tabelas e views lidas mas não definidas aqui')}", "",
               W("These must exist on the target before the migrated code runs:", "Precisam existir no destino antes do código migrado rodar:"), "",
               ", ".join(f"`{x}`" for x in external[:200]), ""]
-    order = {"procedure": 0, "error": 1, "warning": 2, "command": 3, "fixed": 4, "clean": 5}
+    order = {"procedure": 0, "error": 1, "warning": 2, "command": 3, "unverified": 4, "fixed": 5, "clean": 6}
     L += [f"## {W('Statements, hardest first', 'Comandos, do mais difícil para o mais fácil')}", "",
           f"| {W('Name', 'Nome')} | {W('Kind', 'Tipo')} | {W('Line', 'Linha')} | {W('Lines', 'Linhas')} | Status | h |", "|---|---|---|---|---|---|"]
     L += [f"| `{x[0]}` | {x[1]} | {x[2]} | {x[3]} | {x[4]} | {x[8]} |" for x in sorted(rows, key=lambda x: (order[x[4]], -x[3]))] + [""]
@@ -1902,10 +1960,10 @@ def parity_checks(items, order, c, head):
 
 REPORT_WORDS = {
     "en": {"head": "Shiftproof report", "summary": "{n} statement(s) · {error} error · {warning} to check · {fixed} fixed · {info} notes",
-           "line": "line", "ok": "converted as is",
+           "line": "line", "ok": "converted as is", "unverified": "converted, not verified on this route",
            "error": "error", "warning": "check", "fixed": "fixed", "info": "note"},
     "pt": {"head": "Relatório do Shiftproof", "summary": "{n} instrução(ões) · {error} erro · {warning} a conferir · {fixed} corrigido · {info} notas",
-           "line": "linha", "ok": "convertido como está",
+           "line": "linha", "ok": "convertido como está", "unverified": "convertido, não verificado nesta rota",
            "error": "erro", "warning": "conferir", "fixed": "corrigido", "info": "nota"},
 }
 
@@ -1920,14 +1978,15 @@ def report_markdown(result, lang="en"):
     if r["source"] == PYSPARK:
         src = "PySpark"
     L = [f"## {w['head']}: {src} → {dst}", "", w["summary"].format(n=len(r["items"]), **r["counts"]), ""]
-    for f in r["batch_findings"]:
+    notes = ([r["route_note"]] if r.get("route_note") else []) + r["batch_findings"]
+    for f in notes:
         L.append(f"- {icon[f['level']]} {f[lang]}")
-    if r["batch_findings"]:
+    if notes:
         L.append("")
     for it in r["items"]:
         L.append(f"### `{it['name']}` ({w['line']} {it['line']})")
         if not it["findings"]:
-            L.append("- ✅ " + w["ok"])
+            L.append(("- ⚪ " + w["unverified"]) if it.get("unverified") else ("- ✅ " + w["ok"]))
         for f in sorted(it["findings"], key=lambda f: ["error", "warning", "fixed", "info"].index(f["level"])):
             L.append(f"- {icon[f['level']]} **{w[f['level']]}**: {f[lang]}")
         L.append("")
@@ -2282,6 +2341,10 @@ def convert(text, options_json="{}"):
             if it.get("placeholders"):
                 it["target_sql"] = (_restore_hostvars(it["target_sql"], it["placeholders"]) if (from_cobol or from_abap)
                                     else _restore_placeholders(it["target_sql"], it["placeholders"]))
+    tested = covered(src, dst)
+    for it in items:
+        it["unverified"] = not tested
+        it["status"] = _status(it)
     counts = {"error": 0, "warning": 0, "fixed": 0, "info": 0}
     for f in [f for it in items for f in it["findings"]] + batch_findings:
         counts[f["level"]] += 1
@@ -2290,6 +2353,7 @@ def convert(text, options_json="{}"):
         "source": src, "target": dst, "output": fmt, "outputs": allowed,
         "items": items, "order": order, "deps": deps, "batch_findings": batch_findings,
         "files": files, "counts": counts, "total_statements": total, "truncated": truncated,
+        "route_note": None if tested or not items else c.f("route_unverified"),
     }
     if fmt == "assessment":
         md, csv = assessment(result, opts.get("lang") or "en")
@@ -2315,7 +2379,7 @@ def _numbers(items):
     n = len(items) or 1
     st = [_status(it) for it in items]
     auto = sum(1 for x in st if x in ("clean", "fixed"))
-    review = sum(1 for x in st if x in ("warning", "command"))
+    review = sum(1 for x in st if x in ("warning", "command", "unverified"))
     manual = sum(1 for x in st if x in ("error", "procedure"))
     hours = 0.0
     for it, x in zip(items, st):
@@ -2374,7 +2438,7 @@ def _hours_by_status(items):
         x = _status(it)
         loc = it.get("loc") or (it["source"].count("\n") + 1)
         h = EFFORT[x] + (0.5 * (loc // 20) if x == "procedure" else 0)
-        out["auto" if x in ("clean", "fixed") else "review" if x in ("warning", "command") else "manual"] += h
+        out["auto" if x in ("clean", "fixed") else "review" if x in ("warning", "command", "unverified") else "manual"] += h
     return {k: round(v, 1) for k, v in out.items()}
 
 
@@ -2505,6 +2569,8 @@ def convert_project(files_json, options_json="{}"):
                 break
         if any(it["kind"] == "procedure" for it in r["items"]):
             worst = "procedure" if worst != "error" else worst
+        if worst in ("clean", "fixed") and any(it["status"] == "unverified" for it in r["items"]):
+            worst = "unverified"
         # what needs a person, per file, for the report (the PDF lists it under each file)
         todo = [{"name": it["name"], "line": it.get("line"), "level": f["level"], "en": f["en"], "pt": f["pt"]}
                 for it in r["items"] for f in it["findings"] if f["level"] in ("error", "warning")]
@@ -2530,11 +2596,11 @@ def convert_project(files_json, options_json="{}"):
     summary = dict(_numbers(chosen["items"]), files=len(files), counts=chosen["counts"])
     defined = {it["name"].lower() for it in chosen["items"]}
     inputs = list(dict.fromkeys(d for it in chosen["items"] for d in (it.get("deps") or []) if d.lower() not in defined))
-    order = {"error": 0, "procedure": 1, "warning": 2, "fixed": 3, "clean": 4}
+    order = {"error": 0, "procedure": 1, "warning": 2, "unverified": 3, "fixed": 4, "clean": 5}
     per_file.sort(key=lambda x: (order.get(x["status"], 5), -x["hours"], x["path"]))
     ex = executive(chosen["items"], summary, per_file, inputs, _name(chosen["source"]), _name(chosen["target"]), lang)
     return json.dumps({"engine": ENGINE_VERSION, "source": chosen["source"], "target": chosen["target"], "executive": ex,
-                       "output": chosen["output"], "outputs": chosen["outputs"], "summary": summary,
+                       "output": chosen["output"], "outputs": chosen["outputs"], "summary": summary, "route_note": chosen["route_note"],
                        "per_file": per_file, "files": out, "items": chosen["items"], "inputs": inputs,
                        "batch_findings": chosen["batch_findings"], "counts": chosen["counts"]})
 
@@ -2850,7 +2916,8 @@ def convert_dbt(files_json, options_json="{}"):
             if m["kept"] and m["status"] == "clean":
                 nums = {"statements": 0, "auto": 0, "review": 0, "manual": 0, "readiness": 100, "hours": 0.0}
             lv = {x["level"] for x in fs}
-            status = "error" if "error" in lv else "warning" if "warning" in lv else "fixed" if "fixed" in lv else "clean"
+            status = "error" if "error" in lv else "warning" if "warning" in lv else "unverified" if any(it.get("unverified") for it in items) \
+                else "fixed" if "fixed" in lv else "clean"
             todo = [{"name": m["name"], "line": None, "level": x["level"], "en": x["en"], "pt": x["pt"]} for x in fs if x["level"] in ("error", "warning")]
             counts = {k: sum(1 for x in fs if x["level"] == k) for k in ("error", "warning", "fixed", "info")}
             per_file.append({"path": path, "kind": "model", "counts": counts, "status": status, "findings": todo, **nums})
@@ -2864,7 +2931,7 @@ def convert_dbt(files_json, options_json="{}"):
         elif is_sql and top == "macros":
             content, fs, cnt = _dbt_macros(f["text"], dict(opts, source=src, target=dst), adapter, DBT_ADAPTERS.get(src, src))
             lv = {x["level"] for x in fs}
-            status = "error" if "error" in lv else "warning" if "warning" in lv else "clean"
+            status = "error" if "error" in lv else "warning" if "warning" in lv else "clean" if covered(src, dst) else "unverified"
             todo = [{"name": x.get("name", ""), "line": None, "level": x["level"], "en": x["en"], "pt": x["pt"]} for x in fs if x["level"] in ("error", "warning")]
             review = sum(1 for x in fs if x["level"] == "warning")
             counts = {k: sum(1 for x in fs if x["level"] == k) for k in ("error", "warning", "fixed", "info")}
@@ -2894,7 +2961,7 @@ def convert_dbt(files_json, options_json="{}"):
     counts = {k: sum(p["counts"].get(k, 0) for p in per_file) for k in ("error", "warning", "fixed", "info")}
     report = _dbt_report(per_file, pname, src, dst, adapter, nums, lang)
     out.append({"path": "shiftproof_report.md", "content": report})
-    order = {"error": 0, "procedure": 1, "warning": 2, "fixed": 3, "clean": 4}
+    order = {"error": 0, "procedure": 1, "warning": 2, "unverified": 3, "fixed": 4, "clean": 5}
     per_file.sort(key=lambda x: (order.get(x["status"], 5), -x["hours"], x["path"]))
     inputs = _dbt_inputs(files, models, all_items)
     summary = dict(nums, files=len(per_file), counts=counts, models=sum(1 for p in per_file if p["kind"] == "model"),
