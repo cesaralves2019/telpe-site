@@ -1,10 +1,15 @@
 """Shiftproof verify: run the parity checks on both databases and say what matched.
 
+A match is a fingerprint, not a mathematical guarantee: it compares numbers taken from the data, not every row.
+
 Runs on the user's machine with the user's own credentials; nothing goes to Telpe. Each object gets
-two kinds of numbers, computed on the old engine and on the new one:
+three kinds of checks, computed on the old engine and on the new one:
   * the fingerprint from shiftproof_checks.sql: row count, non-NULL and distinct counts per column;
-  * value checks for numeric columns: SUM, MIN and MAX (this is what catches 7/2 = 3 against 3.5).
-Every number must match (floating sums within a relative 1e-9).
+  * value checks: SUM, MIN and MAX of numeric columns (this is what catches 7/2 = 3 against 3.5), MIN and MAX of
+    text and date columns;
+  * sample rows: when a column is unique, the rows of its first and last keys are read on both sides, column by column.
+Every number must match (floating sums within a relative 1e-9). The content of text columns is never printed or
+saved, only the names of the columns that differ; show=True (--show-values) prints it.
 
 Connections are URLs. A ${NAME} inside one is read from the environment, so passwords stay out of
 the shell history:
@@ -198,10 +203,11 @@ def parse_checks(text):
     out = []
     for block in re.split(r"^-- ==== ", text, flags=re.M)[1:]:
         name = block.split("\n", 1)[0].split("  (")[0].strip()
+        cut = re.search(r"^-- not compared: (.*)$", block, flags=re.M)
         qs = [q.strip() for q in re.split(r"^-- on [^\n]*:\s*$", block, flags=re.M)[1:]]
         qs = [re.sub(r";\s*$", "", q.split("\n-- ")[0].strip()) for q in qs]
         if len(qs) == 2 and all(qs):
-            out.append({"name": name, "source_sql": qs[0], "target_sql": qs[1]})
+            out.append({"name": name, "source_sql": qs[0], "target_sql": qs[1], "not_compared": cut.group(1).split(", ") if cut else []})
     return out
 
 
@@ -234,8 +240,22 @@ def _num(v):
         return v
 
 
+def _day(v):
+    """Dates and times in one form on every engine: a midnight is its day, and text that is a date reads as one."""
+    if isinstance(v, str) and re.match(r"\d{4}-\d\d-\d\d", v):
+        try:
+            v = _dt.datetime.fromisoformat(v)
+        except ValueError:
+            return v
+    if isinstance(v, _dt.datetime):
+        return v.date().isoformat() if v.time() == _dt.time(0) else v.isoformat()
+    if isinstance(v, (bytes, bytearray)):
+        return bytes(v).decode("utf-8", "replace")
+    return v.isoformat() if isinstance(v, _dt.date) else v
+
+
 def same(a, b, rel=1e-9):
-    a, b = _num(a), _num(b)
+    a, b = _num(_day(a)), _num(_day(b))
     if a is None or b is None:
         return a is None and b is None
     if isinstance(a, (int, float, decimal.Decimal)) and isinstance(b, (int, float, decimal.Decimal)):
@@ -252,24 +272,75 @@ def _from(sql, dialect):
     return tree.args.get("from_") or tree.args.get("from")
 
 
+def _bytes_order(col, dialect):
+    """Text compared byte by byte, so that the first and the last value do not depend on each engine's collation."""
+    if dialect == "postgres":
+        return exp.Collate(this=col, expression=exp.to_identifier("C", quoted=True))
+    if dialect == "tsql":
+        return exp.Collate(this=col, expression=exp.var("Latin1_General_BIN2"))
+    return exp.cast(col, "BINARY") if dialect == "mysql" else col
+
+
 def _values_query(fp_sql, dialect, cols):
-    """SUM, MIN and MAX of the numeric columns, over the same FROM as the fingerprint."""
-    frm = _from(fp_sql, dialect)
+    """SUM (numbers), MIN and MAX of the columns [(name, kind)], over the same FROM as the fingerprint."""
     proj = []
-    for i, c in enumerate(cols):
+    for i, (c, kind) in enumerate(cols):
         col = exp.column(c, quoted=True)
-        dbl = exp.cast(col.copy(), "DOUBLE")
-        proj += [exp.alias_(exp.Sum(this=dbl), f"v{i}__sum"), exp.alias_(exp.Min(this=col.copy()), f"v{i}__min"),
-                 exp.alias_(exp.Max(this=col.copy()), f"v{i}__max")]
-    q = exp.Select(expressions=proj)
-    q.set("from_" if "from_" in exp.Select.arg_types else "from", frm.copy())
-    return q.sql(dialect)
+        if kind == "number":
+            proj.append(exp.alias_(exp.Sum(this=exp.cast(col.copy(), "DOUBLE")), f"v{i}__sum"))
+        by = _bytes_order(col, dialect) if kind == "text" else col
+        proj += [exp.alias_(exp.Min(this=by.copy()), f"v{i}__min"), exp.alias_(exp.Max(this=by.copy()), f"v{i}__max")]
+    return exp.select(*proj).from_(_from(fp_sql, dialect).this.copy()).sql(dialect)
 
 
-def _sample_query(fp_sql, dialect, cols):
-    q = exp.Select(expressions=[exp.column(c, quoted=True) for c in cols])
-    q.set("from_" if "from_" in exp.Select.arg_types else "from", _from(fp_sql, dialect).copy())
-    return q.limit(50).sql(dialect)
+def _sample_query(fp_sql, dialect, cols, limit=50, order=None, desc=False, keys=None):
+    q = exp.select(*(exp.column(c, quoted=True) for c in cols)).from_(_from(fp_sql, dialect).this.copy())
+    if order:
+        q = q.order_by(exp.Ordered(this=exp.column(order, quoted=True), desc=desc))
+    if keys is not None:
+        return q.where(exp.column(cols[0], quoted=True).isin(*(exp.convert(k) for k in keys))).sql(dialect)
+    return q.limit(limit).sql(dialect)
+
+
+def _kind(values):
+    """number, date or text, judged by the values the old engine returns; None when there is nothing to judge by."""
+    vals = [v for v in values if v is not None]
+    if not vals or any(isinstance(v, bool) for v in vals):
+        return None
+    for kind, types in (("number", (int, float, decimal.Decimal)), ("date", (_dt.date, _dt.datetime)), ("text", (str,))):
+        if all(isinstance(v, types) for v in vals):
+            return kind
+    return None
+
+
+def _sample_rows(pair, src, dst, src_dialect, dst_dialect, scols, cols, fp, rows, show):
+    """The rows of the first and last keys on both sides: {key, rows, different: [{key, columns}]}; None without a unique column."""
+    def unique(c):
+        safe = re.sub(r"\W+", "_", c).strip("_").lower() or "col"
+        return fp.get("row_count") and fp.get(f"{safe}__non_null") == fp.get(f"{safe}__distinct") == fp["row_count"]
+    at = next((i for i, c in enumerate(scols) if unique(c)), None)
+    if at is None:
+        return None
+    pick = lambda cs: [cs[at]] + [c for i, c in enumerate(cs) if i != at]  # noqa: E731  the key goes first
+    old = {}
+    for desc in (False, True):
+        for r in _rows(src, _sample_query(pair["source_sql"], src_dialect, pick(scols), limit=rows, order=scols[at], desc=desc))[1]:
+            old[r[0]] = r
+    if any(isinstance(k, float) for k in old):
+        return None
+    new = {str(_num(_day(r[0]))): r for r in _rows(dst, _sample_query(pair["target_sql"], dst_dialect, pick(cols), keys=list(old)))[1]}
+    names, bad = [c.lower() for c in pick(scols)], []
+    for k, r in old.items():
+        other = new.get(str(_num(_day(k))))
+        diff = ["(row missing)"] if other is None else [n for n, a, b in zip(names, r, other) if not same(a, b)]
+        if diff:
+            bad.append({"key": _show(k, show), "columns": diff})
+    return {"key": names[0], "rows": len(old), "different": bad}
+
+
+def _show(v, show):
+    """Text out of the user's tables stays out of logs and reports unless they ask for it."""
+    return "(text)" if isinstance(v, (str, bytes, bytearray)) and not show and not re.fullmatch(r"[\d\s:.T+-]*", str(_day(v))) else _plain(_day(v))
 
 
 def _fp_columns(name, sql, dialect):
@@ -281,9 +352,9 @@ def _fp_columns(name, sql, dialect):
     return cols
 
 
-def check_one(pair, src, dst, src_dialect, dst_dialect, values=True):
-    """One object on both engines -> {name, status, rows, checks: [{metric, source, target, ok}], error}."""
-    res = {"name": pair["name"], "status": "matched", "checks": [], "error": None}
+def check_one(pair, src, dst, src_dialect, dst_dialect, values=True, rows=20, show=False):
+    """One object on both engines -> {name, status, rows, checks: [{metric, source, target, ok}], error, not_compared, sample}."""
+    res = {"name": pair["name"], "status": "matched", "checks": [], "error": None, "not_compared": pair.get("not_compared") or []}
     try:
         a = _one(src, pair["source_sql"])
     except Exception as e:
@@ -292,28 +363,35 @@ def check_one(pair, src, dst, src_dialect, dst_dialect, values=True):
         b = _one(dst, pair["target_sql"])
     except Exception as e:
         return dict(res, status="failed", error=f"target: {str(e).splitlines()[0][:300]}")
+
+    def add(metric, x, y):
+        res["checks"].append({"metric": metric, "source": _show(x, show), "target": _show(y, show), "ok": same(x, y)})
     for k in a:
-        res["checks"].append({"metric": k, "source": _plain(a[k]), "target": _plain(b.get(k)), "ok": same(a[k], b.get(k))})
+        add(k, a[k], b.get(k))
     res["rows"] = _plain(a.get("row_count"))
-    if values:
+    cols = _fp_columns(pair["name"], pair["target_sql"], dst_dialect)
+    scols = _fp_columns(pair["name"], pair["source_sql"], src_dialect)
+    res["columns"] = len(scols)
+    if values and scols and len(cols) == len(scols):
         try:
-            cols = _fp_columns(pair["name"], pair["target_sql"], dst_dialect)
-            scols = _fp_columns(pair["name"], pair["source_sql"], src_dialect)
-            # numeric columns, judged by the values the old engine returns
-            _, rows = _rows(src, _sample_query(pair["source_sql"], src_dialect, scols)) if scols else ([], [])
-            numeric = [i for i in range(len(scols))
-                       if any(isinstance(r[i], (int, float, decimal.Decimal)) and not isinstance(r[i], bool) for r in rows)
-                       and all(r[i] is None or isinstance(r[i], (int, float, decimal.Decimal)) for r in rows)]
-            if numeric and len(cols) == len(scols):
-                va = _one(src, _values_query(pair["source_sql"], src_dialect, [scols[i] for i in numeric]))
-                vb = _one(dst, _values_query(pair["target_sql"], dst_dialect, [cols[i] for i in numeric]))
-                for j, i in enumerate(numeric):
-                    for m in ("sum", "min", "max"):
-                        k = f"v{j}__{m}"
-                        res["checks"].append({"metric": f"{scols[i].lower()}__{m}", "source": _plain(va.get(k)),
-                                              "target": _plain(vb.get(k)), "ok": same(va.get(k), vb.get(k))})
+            _, sample = _rows(src, _sample_query(pair["source_sql"], src_dialect, scols))
+            kinds = [(i, k) for i in range(len(scols)) if (k := _kind([r[i] for r in sample]))]
+            if kinds:
+                va = _one(src, _values_query(pair["source_sql"], src_dialect, [(scols[i], k) for i, k in kinds]))
+                vb = _one(dst, _values_query(pair["target_sql"], dst_dialect, [(cols[i], k) for i, k in kinds]))
+                for j, (i, kind) in enumerate(kinds):
+                    for m in ("sum", "min", "max") if kind == "number" else ("min", "max"):
+                        add(f"{scols[i].lower()}__{m}", va.get(f"v{j}__{m}"), vb.get(f"v{j}__{m}"))
         except Exception as e:  # value checks are a bonus: the fingerprint still stands
             res["values_error"] = str(e).splitlines()[0][:200]
+        if rows:
+            try:
+                res["sample"] = _sample_rows(pair, src, dst, src_dialect, dst_dialect, scols, cols, a, rows, show)
+            except Exception as e:
+                res["sample_error"] = str(e).splitlines()[0][:200]
+            if res.get("sample"):
+                n, bad = res["sample"]["rows"], len(res["sample"]["different"])
+                res["checks"].append({"metric": "sample_rows", "source": n, "target": n - bad, "ok": not bad})
     if not all(c["ok"] for c in res["checks"]):
         res["status"] = "mismatched"
     return res
@@ -333,10 +411,10 @@ def fingerprint_hash(res):
     return hashlib.sha256(body.encode()).hexdigest()[:16]
 
 
-def verify(pairs, src, dst, src_dialect, dst_dialect, values=True, progress=None):
+def verify(pairs, src, dst, src_dialect, dst_dialect, values=True, progress=None, rows=20, show=False):
     out = []
     for p in pairs:
-        r = check_one(p, src, dst, src_dialect, dst_dialect, values)
+        r = check_one(p, src, dst, src_dialect, dst_dialect, values, rows, show)
         if r["status"] == "matched":
             r["hash"] = fingerprint_hash(r)
         out.append(r)
@@ -350,14 +428,20 @@ WORDS = {
            "sum": "{m} of {n} objects matched on both engines · {d} different · {f} could not run",
            "obj": "Object", "st": "Result", "rows": "Rows", "diff": "What differs", "metric": "Number",
            "src": "Old engine", "dst": "New engine", "none": "Nothing to compare: no parity blocks found.",
-           "values": "value checks skipped: {e}",
+           "values": "value checks skipped: {e}", "rowsfail": "sample rows skipped: {e}",
+           "print": "A match is a fingerprint: counts, sums, first and last values and a sample of rows are equal. It does not compare every row.",
+           "cut": "only {n} of {t} columns were compared. Left out: {c}", "star": "only the row count was compared (SELECT * or no named columns)",
+           "nokey": "no column is unique, so no rows were compared one by one", "key": "Key `{k}`", "cols": "Columns that differ",
            "free": "**{n} more object(s) not compared** ({names}): the free version compares 3 per run. "
                    "Set `SHIFTPROOF_LICENSE` to your Shiftproof Pro key to compare all of them."},
-    "pt": {"head": "Prova de paridade do Shiftproof", "matched": "bateu", "mismatched": "DIFERENTE", "failed": "não rodou",
+    "pt": {"head": "Paridade do Shiftproof", "matched": "bateu", "mismatched": "DIFERENTE", "failed": "não rodou",
            "sum": "{m} de {n} objetos bateram nos dois bancos · {d} diferentes · {f} não rodaram",
            "obj": "Objeto", "st": "Resultado", "rows": "Linhas", "diff": "O que difere", "metric": "Número",
            "src": "Banco antigo", "dst": "Banco novo", "none": "Nada para comparar: nenhum bloco de paridade encontrado.",
-           "values": "checagem de valores pulada: {e}",
+           "values": "checagem de valores pulada: {e}", "rowsfail": "amostra de linhas pulada: {e}",
+           "print": "Bater é ter a mesma impressão digital: contagens, somas, primeiros e últimos valores e uma amostra de linhas iguais. Não compara todas as linhas.",
+           "cut": "só {n} de {t} colunas foram comparadas. Ficaram de fora: {c}", "star": "só o total de linhas foi comparado (SELECT * ou colunas sem nome)",
+           "nokey": "nenhuma coluna é única, então nenhuma linha foi comparada uma a uma", "key": "Chave `{k}`", "cols": "Colunas que diferem",
            "free": "**{n} objeto(s) a mais não comparado(s)** ({names}): a versão grátis compara 3 por vez. "
                    "Coloque sua chave do Shiftproof Pro em `SHIFTPROOF_LICENSE` para comparar todos."},
 }
@@ -380,11 +464,32 @@ def markdown(results, source_name, target_name, lang="en"):
         if r["status"] == "mismatched":
             L += ["", f"### ❌ `{r['name']}`", "", f"| {w['metric']} | {w['src']} | {w['dst']} |", "|---|---:|---:|"]
             L += [f"| `{c['metric']}` | {c['source']} | {c['target']} |" for c in r["checks"] if not c["ok"]]
+            if (r.get("sample") or {}).get("different"):
+                L += ["", f"| {w['key'].format(k=r['sample']['key'])} | {w['cols']} |", "|---|---|"]
+                L += [f"| {d['key']} | {', '.join(d['columns'])} |" for d in r["sample"]["different"][:10]]
         elif r["status"] == "failed":
             L += ["", f"### ⚠️ `{r['name']}`", "", "```", r["error"], "```"]
         if r.get("values_error"):
             L += ["", f"`{r['name']}`: " + w["values"].format(e=r["values_error"])]
-    return "\n".join(L) + "\n"
+        for note in _notes(r, w):
+            L += ["", f"⚠️ `{r['name']}`: {note}"]
+    return "\n".join(L + ["", w["print"]]) + "\n"
+
+
+def _notes(r, w):
+    """What a match does not cover."""
+    if r["status"] == "failed" or "columns" not in r:
+        return []
+    out = []
+    if r.get("not_compared"):
+        out.append(w["cut"].format(n=r["columns"], t=r["columns"] + len(r["not_compared"]), c=", ".join(r["not_compared"])))
+    if not r["columns"]:
+        out.append(w["star"])
+    elif r.get("sample_error"):
+        out.append(w["rowsfail"].format(e=r["sample_error"]))
+    elif "sample" in r and r["sample"] is None and r.get("rows"):
+        out.append(w["nokey"])
+    return out
 
 
 def sql_hash(sql):

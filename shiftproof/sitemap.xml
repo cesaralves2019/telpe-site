@@ -89,12 +89,18 @@
   <url><loc>https://telpe.ai/shiftproof/routes/pt/hive-to-sqlite.html</loc></url>
   <url><loc>https://telpe.ai/shiftproof/routes/bigquery-to-snowflake.html</loc></url>
   <url><loc>https://telpe.ai/shiftproof/routes/pt/bigquery-to-snowflake.html</loc></url>
+  <url><loc>https://telpe.ai/shiftproof/routes/snowflake-to-spark.html</loc></url>
+  <url><loc>https://telpe.ai/shiftproof/routes/pt/snowflake-to-spark.html</loc></url>
+  <url><loc>https://telpe.ai/shiftproof/routes/snowflake-to-databricks.html</loc></url>
+  <url><loc>https://telpe.ai/shiftproof/routes/pt/snowflake-to-databricks.html</loc></url>
   <url><loc>https://telpe.ai/shiftproof/routes/snowflake-to-hive.html</loc></url>
   <url><loc>https://telpe.ai/shiftproof/routes/pt/snowflake-to-hive.html</loc></url>
   <url><loc>https://telpe.ai/shiftproof/routes/redshift-to-bigquery.html</loc></url>
   <url><loc>https://telpe.ai/shiftproof/routes/pt/redshift-to-bigquery.html</loc></url>
   <url><loc>https://telpe.ai/shiftproof/routes/postgres-to-athena.html</loc></url>
   <url><loc>https://telpe.ai/shiftproof/routes/pt/postgres-to-athena.html</loc></url>
+  <url><loc>https://telpe.ai/shiftproof/routes/postgres-to-presto.html</loc></url>
+  <url><loc>https://telpe.ai/shiftproof/routes/pt/postgres-to-presto.html</loc></url>
   <url><loc>https://telpe.ai/shiftproof/routes/postgres-to-trino.html</loc></url>
   <url><loc>https://telpe.ai/shiftproof/routes/pt/postgres-to-trino.html</loc></url>
   <url><loc>https://telpe.ai/shiftproof/routes/postgres-to-spark.html</loc></url>
@@ -137,6 +143,12 @@
   <url><loc>https://telpe.ai/shiftproof/routes/pt/tsql-to-postgres.html</loc></url>
   <url><loc>https://telpe.ai/shiftproof/routes/oracle-to-postgres.html</loc></url>
   <url><loc>https://telpe.ai/shiftproof/routes/pt/oracle-to-postgres.html</loc></url>
+  <url><loc>https://telpe.ai/shiftproof/routes/duckdb-to-athena.html</loc></url>
+  <url><loc>https://telpe.ai/shiftproof/routes/pt/duckdb-to-athena.html</loc></url>
+  <url><loc>https://telpe.ai/shiftproof/routes/duckdb-to-presto.html</loc></url>
+  <url><loc>https://telpe.ai/shiftproof/routes/pt/duckdb-to-presto.html</loc></url>
+  <url><loc>https://telpe.ai/shiftproof/routes/duckdb-to-trino.html</loc></url>
+  <url><loc>https://telpe.ai/shiftproof/routes/pt/duckdb-to-trino.html</loc></url>
   <url><loc>https://telpe.ai/shiftproof/routes/duckdb-to-spark.html</loc></url>
   <url><loc>https://telpe.ai/shiftproof/routes/pt/duckdb-to-spark.html</loc></url>
   <url><loc>https://telpe.ai/shiftproof/routes/duckdb-to-databricks.html</loc></url>

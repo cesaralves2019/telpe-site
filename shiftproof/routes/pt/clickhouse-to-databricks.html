@@ -4,14 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Migração de ClickHouse para Databricks: o que muda no seu SQL · Shiftproof</title>
-<meta name="description" content="3 diferenças que o motor do Shiftproof corrige ou aponta quando o SQL vai do ClickHouse para o Databricks, cada uma com a query antes e depois.">
+<meta name="description" content="5 diferenças que o motor do Shiftproof corrige ou aponta quando o SQL vai do ClickHouse para o Databricks, cada uma com a query antes e depois.">
 <meta name="robots" content="noindex">
 <link rel="canonical" href="https://telpe.ai/shiftproof/routes/pt/clickhouse-to-databricks.html">
 <link rel="alternate" hreflang="en" href="https://telpe.ai/shiftproof/routes/clickhouse-to-databricks.html">
 <link rel="alternate" hreflang="pt-BR" href="https://telpe.ai/shiftproof/routes/pt/clickhouse-to-databricks.html">
 <meta name="theme-color" content="#ffffff">
-<link rel="stylesheet" href="../../assets/sp.css?b=20261222d">
-<link rel="stylesheet" href="../../routes/routes.css?b=20261222d">
+<link rel="stylesheet" href="../../assets/sp.css?b=20261222e">
+<link rel="stylesheet" href="../../routes/routes.css?b=20261222e">
 </head>
 <body>
 <header class="top"><div class="wrap">
@@ -23,12 +23,17 @@
 <p class="kicker">Rota de migração</p>
 <h1>ClickHouse <span class="arrow">→</span> Databricks</h1>
 <p class="rlevel"><span class="level experimental">Experimental</span> Rota experimental: ainda não tem teste de ponta a ponta, então nada aqui sai como limpo. Trate a saída como rascunho e rode a checagem de paridade.</p>
-<p class="lead">Quando o SQL vai do ClickHouse para o Databricks, estas são as 3 coisas que o motor do Shiftproof corrige ou aponta. Cada uma vem da conversão de uma query comum nesta rota; o SQL abaixo é a saída real do motor.</p>
+<p class="lead">Quando o SQL vai do ClickHouse para o Databricks, estas são as 5 coisas que o motor do Shiftproof corrige ou aponta. Cada uma vem da conversão de uma query comum nesta rota; o SQL abaixo é a saída real do motor.</p>
 <p class="ctas"><a class="btn primary" href="../../app.html?from=clickhouse&amp;to=databricks&amp;lang=pt">Abrir esta rota no conversor</a> <a class="btn ghost" href="../../quiz.html?lang=pt">Fazer o quiz de 10 perguntas</a></p>
 <ol class="rfs">
 <li class="rf"><p class="rf-msg"><span class="tag err">manual</span> todate() não existe em Databricks. Registre uma UDF com o mesmo nome ou reescreva a expressão.</p><div class="rf-code"><div><small>ClickHouse</small><pre>SELECT toDate(visited_at) AS d FROM web.visits</pre></div><div><small>Databricks, pelo Shiftproof</small><pre>SELECT
   TODATE(visited_at) AS d
 FROM web.visits</pre></div></div></li>
+<li class="rf"><p class="rf-msg"><span class="tag chk">conferir</span> AVG(qty): se a coluna for DECIMAL, ClickHouse e Databricks guardam quantidades diferentes de casas na média (Trino e Athena guardam as da coluna, Spark 4 a mais, PostgreSQL e DuckDB todas). Faça CAST da coluna para DOUBLE nos dois lados, ou ROUND, se os dígitos precisam bater.</p><div class="rf-code"><div><small>ClickHouse</small><pre>SELECT AVG(qty) AS avg_qty FROM sales.orders</pre></div><div><small>Databricks, pelo Shiftproof</small><pre>SELECT
+  AVG(qty) AS avg_qty
+FROM sales.orders</pre></div></div></li>
+<li class="rf"><p class="rf-msg"><span class="tag chk">conferir</span> Divisão 7 / 2: se os valores forem DECIMAL, ClickHouse e Databricks guardam quantidades diferentes de casas no resultado. Faça CAST de um lado para DOUBLE nos dois bancos, ou ROUND, se os dígitos precisam bater.</p><div class="rf-code"><div><small>ClickHouse</small><pre>SELECT 7 / 2 AS ratio</pre></div><div><small>Databricks, pelo Shiftproof</small><pre>SELECT
+  7 / 2 AS ratio</pre></div></div></li>
 <li class="rf"><p class="rf-msg"><span class="tag fix">corrigido</span> Índice de array: começa em 1 em ClickHouse e em 0 em Databricks. Os índices foram ajustados.</p><div class="rf-code"><div><small>ClickHouse</small><pre>SELECT tags[1] AS first_tag FROM web.visits</pre></div><div><small>Databricks, pelo Shiftproof</small><pre>SELECT
   tags[0] AS first_tag
 FROM web.visits</pre></div></div></li>

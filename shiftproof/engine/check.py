@@ -123,6 +123,11 @@ def called(sql, dialect, tree=None):
     return out
 
 
+def _grouped(e):
+    """The columns of ROLLUP (a, b), CUBE and GROUPING SETS ((a, b), (a)) are grouped too."""
+    return [x for y in e.iter_expressions() for x in _grouped(y)] if isinstance(e, (exp.Rollup, exp.Cube, exp.GroupingSets, exp.Tuple, exp.Paren)) else [e]
+
+
 def ungrouped(tree):
     """Columns selected next to a GROUP BY without being in it or inside an aggregate (__name__ is a placeholder)."""
     out = []
@@ -131,7 +136,7 @@ def ungrouped(tree):
         if g is None or not g.expressions or any(g.args.get(k) for k in ("grouping_sets", "cube", "rollup", "all", "totals")):
             continue
         keys = []
-        for e in g.expressions:
+        for e in [x for y in g.expressions for x in _grouped(y)]:
             if isinstance(e, exp.Literal) and not e.is_string and int(e.this) <= len(sel.expressions):
                 e = sel.expressions[int(e.this) - 1].unalias()
             elif isinstance(e, exp.Column) and not e.table:

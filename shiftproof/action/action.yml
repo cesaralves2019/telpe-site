@@ -1,5 +1,5 @@
 name: Shiftproof check
-description: Convert SQL to another engine, fail the build on errors, and (Pro) comment on pull requests with what is already proven on both databases.
+description: Convert SQL to another engine, fail the build on errors, and (Pro) comment on pull requests with what already matched on both databases.
 author: Telpe AI
 branding:
   icon: check-circle

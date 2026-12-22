@@ -4,13 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Trino to PostgreSQL migration: what changes in your SQL · Shiftproof</title>
-<meta name="description" content="5 differences the Shiftproof engine fixes or flags when SQL moves from Trino to PostgreSQL, each with the query before and after.">
+<meta name="description" content="7 differences the Shiftproof engine fixes or flags when SQL moves from Trino to PostgreSQL, each with the query before and after.">
 <link rel="canonical" href="https://telpe.ai/shiftproof/routes/trino-to-postgres.html">
 <link rel="alternate" hreflang="en" href="https://telpe.ai/shiftproof/routes/trino-to-postgres.html">
 <link rel="alternate" hreflang="pt-BR" href="https://telpe.ai/shiftproof/routes/pt/trino-to-postgres.html">
 <meta name="theme-color" content="#ffffff">
-<link rel="stylesheet" href="../assets/sp.css?b=20261222d">
-<link rel="stylesheet" href="../routes/routes.css?b=20261222d">
+<link rel="stylesheet" href="../assets/sp.css?b=20261222e">
+<link rel="stylesheet" href="../routes/routes.css?b=20261222e">
 </head>
 <body>
 <header class="top"><div class="wrap">
@@ -22,7 +22,7 @@
 <p class="kicker">Migration route</p>
 <h1>Trino <span class="arrow">→</span> PostgreSQL</h1>
 <p class="rlevel"><span class="level beta">Beta</span> Beta route: the rules for this family of engines are tested, but this exact route has no fixture, or one of its engines does not run in our CI. The parity check is the step that tells you the conversion is right.</p>
-<p class="lead">When SQL moves from Trino to PostgreSQL, these are the 5 things the Shiftproof engine fixes or flags. Each one comes from converting a common query on this route; the SQL below is the engine&#x27;s real output.</p>
+<p class="lead">When SQL moves from Trino to PostgreSQL, these are the 7 things the Shiftproof engine fixes or flags. Each one comes from converting a common query on this route; the SQL below is the engine&#x27;s real output.</p>
 <p class="ctas"><a class="btn primary" href="../app.html?from=trino&amp;to=postgres">Open this route in the converter</a> <a class="btn ghost" href="../quiz.html">Take the 10-question quiz</a></p>
 <ol class="rfs">
 <li class="rf"><p class="rf-msg"><span class="tag err">manual</span> REGEXP_EXTRACT() does not exist in PostgreSQL, so the converted statement fails there. Rewrite that expression.</p><div class="rf-code"><div><small>Trino</small><pre>SELECT regexp_extract(path, &#x27;[a-z]+/[0-9]+&#x27;) AS m FROM web.visits</pre></div><div><small>PostgreSQL, by Shiftproof</small><pre>SELECT
@@ -31,6 +31,11 @@ FROM web.visits</pre></div></div></li>
 <li class="rf"><p class="rf-msg"><span class="tag err">manual</span> URL_EXTRACT_HOST() does not exist in PostgreSQL, so the converted statement fails there. Rewrite that expression.</p><div class="rf-code"><div><small>Trino</small><pre>SELECT url_extract_host(referrer) AS host FROM web.visits</pre></div><div><small>PostgreSQL, by Shiftproof</small><pre>SELECT
   URL_EXTRACT_HOST(referrer) AS host
 FROM web.visits</pre></div></div></li>
+<li class="rf"><p class="rf-msg"><span class="tag chk">check</span> AVG(qty): if the column is DECIMAL, Trino and PostgreSQL keep a different number of decimals in the average (Trino and Athena keep the column&#x27;s own, Spark 4 more, PostgreSQL and DuckDB all of them). CAST the column to DOUBLE on both sides, or ROUND, if the digits must match.</p><div class="rf-code"><div><small>Trino</small><pre>SELECT AVG(qty) AS avg_qty FROM sales.orders</pre></div><div><small>PostgreSQL, by Shiftproof</small><pre>SELECT
+  AVG(qty) AS avg_qty
+FROM sales.orders</pre></div></div></li>
+<li class="rf"><p class="rf-msg"><span class="tag chk">check</span> Division 7 / 2: if the values are DECIMAL, Trino and PostgreSQL keep a different number of decimals in the result. CAST one side to DOUBLE on both engines, or ROUND, if the digits must match.</p><div class="rf-code"><div><small>Trino</small><pre>SELECT 7 / 2 AS ratio</pre></div><div><small>PostgreSQL, by Shiftproof</small><pre>SELECT
+  7 / 2 AS ratio</pre></div></div></li>
 <li class="rf"><p class="rf-msg"><span class="tag chk">check</span> Division SUM(qty) / COUNT(*): in PostgreSQL, SUM of a BIGINT column is NUMERIC (keeps decimals when divided); in Trino it stays an integer and the division truncates. CAST one side to DECIMAL if you want decimals.</p><div class="rf-code"><div><small>Trino</small><pre>SELECT customer_id, SUM(qty) / COUNT(*) AS avg_qty FROM sales.orders GROUP BY customer_id</pre></div><div><small>PostgreSQL, by Shiftproof</small><pre>SELECT
   customer_id,
   SUM(qty) / COUNT(*) AS avg_qty

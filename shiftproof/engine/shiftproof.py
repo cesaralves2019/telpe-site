@@ -1,5 +1,5 @@
 """Shiftproof engine: move SQL between data engines (Athena, Spark, Databricks, Snowflake, BigQuery, ...)
-and prove the result returns the same answer.
+and write the fingerprints that compare both sides.
 
 Runs in the browser (Pyodide) and in plain CPython for the tests. Parsing and the base dialect
 translation come from sqlglot; this module adds what a migration needs on top: fixes for the
@@ -211,6 +211,8 @@ T = {
                           "O resultado ainda usa {what}, que o {dst} não tem. Reescreva essa parte à mão."),
     "missing_function": ("error", "{name}() does not exist in {dst}, so the converted statement fails there. Rewrite that expression.",
                          "{name}() não existe em {dst}, então o comando convertido falha lá. Reescreva essa expressão."),
+    "full_join": ("error", "FULL JOIN: {dst} does not have it. This query groups, counts or limits the joined rows, so it cannot be split in two joins safely. Put the FULL JOIN in a subquery by hand (LEFT JOIN, UNION ALL, the rows only on the right).",
+                  "FULL JOIN: {dst} não tem. Esta consulta agrupa, conta ou limita as linhas do join, então não dá para dividir em dois joins com segurança. Ponha o FULL JOIN numa subconsulta à mão (LEFT JOIN, UNION ALL, as linhas só da direita)."),
     "group_by_missing": ("error", "{cols}: selected but not in GROUP BY and not inside an aggregate. {src} can accept that, {dst} refuses it. "
                          "Add the column to GROUP BY or pick a value with MAX().",
                          "{cols}: está no SELECT mas não no GROUP BY nem dentro de uma agregação. {src} pode aceitar, {dst} recusa. "
@@ -264,6 +266,24 @@ T = {
                         "Divisão {expr}: o MySQL guarda só 4 casas a mais numa divisão (div_precision_increment), o outro banco guarda todas. O resultado muda depois da 4ª casa; use ROUND se isso importar."),
     "sum_div": ("warning", "Division {expr}: in PostgreSQL, SUM of a BIGINT column is NUMERIC (keeps decimals when divided); in {other} it stays an integer and the division truncates. CAST one side to DECIMAL if you want decimals.",
                 "Divisão {expr}: no PostgreSQL, SUM de coluna BIGINT é NUMERIC (a divisão mantém decimais); em {other} continua inteiro e a divisão trunca. Faça CAST de um lado para DECIMAL se quiser decimais."),
+    "avg_scale": ("warning", "{expr}: if the column is DECIMAL, {src} and {dst} keep a different number of decimals in the average (Trino and Athena keep the column's own, Spark 4 more, PostgreSQL and DuckDB all of them). CAST the column to DOUBLE on both sides, or ROUND, if the digits must match.",
+                  "{expr}: se a coluna for DECIMAL, {src} e {dst} guardam quantidades diferentes de casas na média (Trino e Athena guardam as da coluna, Spark 4 a mais, PostgreSQL e DuckDB todas). Faça CAST da coluna para DOUBLE nos dois lados, ou ROUND, se os dígitos precisam bater."),
+    "div_scale": ("warning", "Division {expr}: if the values are DECIMAL, {src} and {dst} keep a different number of decimals in the result. CAST one side to DOUBLE on both engines, or ROUND, if the digits must match.",
+                  "Divisão {expr}: se os valores forem DECIMAL, {src} e {dst} guardam quantidades diferentes de casas no resultado. Faça CAST de um lado para DOUBLE nos dois bancos, ou ROUND, se os dígitos precisam bater."),
+    "div_zero": ("warning", "Division {expr}: when the divisor is 0, {src} gives infinity or NaN; {dst} gives another value or stops with an error. Use NULLIF(divisor, 0) if it can be 0.",
+                 "Divisão {expr}: quando o divisor é 0, {src} devolve infinito ou NaN; {dst} devolve outro valor ou para com erro. Use NULLIF(divisor, 0) se ele puder ser 0."),
+    "div_null": ("fixed", "Division {expr}: {src} gives NULL when the divisor is 0; {dst} stops with an error in ANSI mode. NULLIF(divisor, 0) keeps the NULL.",
+                 "Divisão {expr}: {src} devolve NULL quando o divisor é 0; {dst} para com erro no modo ANSI. NULLIF(divisor, 0) mantém o NULL."),
+    "order_alias": ("fixed", "ORDER BY {expr}: {dst} does not know the alias {name} inside an expression. Its own expression was written there.",
+                    "ORDER BY {expr}: {dst} não conhece o apelido {name} dentro de uma expressão. A expressão dele foi escrita no lugar."),
+    "order_alias_unsure": ("warning", "ORDER BY {expr}: {name} is both an alias and a column. Inside an expression, {src} may read the alias, {dst} reads the column. Give the alias another name.",
+                           "ORDER BY {expr}: {name} é apelido e também coluna. Dentro de uma expressão, {src} pode ler o apelido, {dst} lê a coluna. Dê outro nome ao apelido."),
+    "round_double": ("fixed", "ROUND({expr}): {dst} only rounds to a number of decimals when the value is NUMERIC. The value was cast to DECIMAL.",
+                     "ROUND({expr}): {dst} só arredonda para um número de casas quando o valor é NUMERIC. O valor ganhou CAST para DECIMAL."),
+    "date_text": ("fixed", "{expr}: {dst} does not compare a date with a text. The text was cast to DATE.",
+                  "{expr}: {dst} não compara data com texto. O texto ganhou CAST para DATE."),
+    "date_text_unsure": ("warning", "{expr}: {dst} does not compare a date with a text. If the column is a DATE, write DATE '...' instead of '...'.",
+                         "{expr}: {dst} não compara data com texto. Se a coluna for DATE, escreva DATE '...' no lugar de '...'."),
     "substr_zero": ("fixed", "{expr}: {src} reads start position 0 as 1; {dst} counts from 1 and would return one character less. Rewritten to start at 1.",
                     "{expr}: {src} lê a posição inicial 0 como 1; {dst} conta a partir de 1 e devolveria um caractere a menos. Reescrito para começar em 1."),
     "tsql_datediff_day": ("fixed", "{expr}: SQL Server counts the midnights crossed (23:59 to 00:01 is 1 day); {dst} would count elapsed time (0). Both dates are cast to DATE to keep SQL Server's count.",
@@ -900,6 +920,11 @@ ZERO_AS_ONE = {"spark", "databricks", "hive", "oracle"}  # SUBSTR(s, 0, n) start
 # SUBSTR(s, -3) counts from the end there; elsewhere a negative start is before the text
 NEG_SUBSTR = {"oracle", "mysql", "spark", "databricks", "hive", "bigquery", "snowflake", "duckdb", "sqlite", "trino",
               "presto", "athena", "clickhouse"}
+# how many decimals AVG of a DECIMAL keeps, and a DECIMAL divided by another: engines not listed keep all of them
+AVG_SCALE = {"trino": "own", "presto": "own", "athena": "own", "spark": "own + 4", "databricks": "own + 4", "hive": "own + 4", "mysql": "mysql",
+             "tsql": "6", "snowflake": "12", "bigquery": "9", "redshift": "redshift"}
+DIV_SCALE = {"trino": "the larger", "presto": "the larger", "athena": "the larger", "spark": "6 or more", "databricks": "6 or more", "hive": "6 or more",
+             "tsql": "6 or more", "snowflake": "6", "bigquery": "9", "redshift": "redshift"}
 # DATE + n adds n days there
 DATE_PLUS_DAYS = {"postgres", "redshift", "oracle", "snowflake", "spark", "databricks", "hive", "duckdb", "teradata"}
 SPARK_FAMILY = {"spark", "databricks", "hive"}
@@ -1116,6 +1141,78 @@ def _date_format(node, value, pattern, c, findings):
     return new
 
 
+ORDER_ALIAS_ALONE = {"postgres", "redshift", "tsql"}  # ORDER BY alias works there, ORDER BY alias + 1 does not
+
+
+def _order_alias(sel, c, findings):
+    order = sel.args.get("order")
+    made = {e.alias.lower(): e.this for e in sel.expressions if isinstance(e, exp.Alias)}
+    if not order or not made:
+        return
+    inside = {id(x) for x in order.find_all(exp.Column)}
+    columns = {x.name.lower() for x in sel.find_all(exp.Column) if id(x) not in inside}
+    for o in order.expressions:
+        key = o.this if isinstance(o, exp.Ordered) else o
+        if isinstance(key, exp.Column):
+            continue
+        for col in list(key.find_all(exp.Column)):
+            name = col.name.lower()
+            if col.table or name not in made or (isinstance(made[name], exp.Column) and made[name].name.lower() == name):
+                continue
+            if name in columns:
+                findings.append(c.f("order_alias_unsure", expr=_short(key, c.src), name=col.name))
+            else:
+                findings.append(c.f("order_alias", expr=_short(key, c.src), name=col.name))
+                col.replace(exp.paren(made[name].copy()) if isinstance(made[name], exp.Binary) else made[name].copy())
+
+
+def _to_mysql(sel, c, findings):
+    """FULL JOIN, which MySQL does not have, and the NULLS order of a grouped expression."""
+    full = [j for j in sel.args.get("joins") or [] if j.side == "FULL"]
+    counts = any(x.find_ancestor(exp.Select) is sel for e in sel.expressions for x in e.find_all(exp.AggFunc, exp.Window))
+    if full and (len(full) > 1 or counts or any(sel.args.get(k) for k in ("group", "distinct", "having", "order", "limit"))):
+        findings.append(c.f("full_join"))
+    group, order = sel.args.get("group"), sel.args.get("order")
+    if not group or not order:
+        return
+    out = []
+    for o in order.expressions:
+        first, natural = bool(o.args.get("nulls_first")), not o.args.get("desc")
+        if not isinstance(o.this, exp.Column) and o.this in group.expressions and first != natural:
+            # sqlglot would write the expression again in a CASE, and MySQL only takes a grouped expression as it is
+            null = exp.Is(this=exp.AnyValue(this=o.this.copy()), expression=exp.null())
+            out.append(exp.Ordered(this=exp.Case(ifs=[exp.If(this=null, true=exp.Literal.number(int(not first)))], default=exp.Literal.number(int(first))), nulls_first=True))
+            o.set("nulls_first", natural)
+        out.append(o)
+    order.set("expressions", out)
+
+
+_DAY_TEXT = re.compile(r"(\d{4})-(\d{1,2})-(\d{1,2})")
+
+
+def _a_date(n):
+    n = n.unnest()
+    if isinstance(n, (exp.Add, exp.Sub)):
+        return _a_date(n.this)
+    return isinstance(n, (exp.CurrentDate, exp.DateAdd, exp.DateSub, exp.TsOrDsToDate)) or (isinstance(n, exp.Cast) and n.to.is_type(exp.DataType.Type.DATE))
+
+
+def _date_text(tree, c, findings):
+    """A text that looks like a day, compared with a date (cast) or with a column of unknown type (a warning)."""
+    for n in list(tree.find_all(exp.EQ, exp.NEQ, exp.LT, exp.LTE, exp.GT, exp.GTE, exp.Between, exp.In)):
+        sides = [n.this, n.args.get("low"), n.args.get("high")] if isinstance(n, exp.Between) else [n.this, *n.expressions] if isinstance(n, exp.In) else [n.this, n.expression]
+        texts = [(x, _DAY_TEXT.fullmatch(x.this)) for x in sides if isinstance(x, exp.Literal) and x.is_string]
+        texts = [(x, m) for x, m in texts if m]
+        if not texts:
+            continue
+        if any(x is not None and _a_date(x) for x in sides):
+            findings.append(c.f("date_text", expr=_short(n, c.src)))
+            for x, m in texts:
+                x.replace(exp.cast(exp.Literal.string(f"{m[1]}-{int(m[2]):02d}-{int(m[3]):02d}"), "DATE"))
+        elif any(isinstance(x, exp.Column) for x in sides):
+            findings.append(c.f("date_text_unsure", expr=_short(n, c.src)))
+
+
 def _rewrite(tree, c, findings, flags):
     S, D = c.S, c.D
     # 0. legacy sources
@@ -1232,6 +1329,37 @@ def _rewrite(tree, c, findings, flags):
             if d.this.find(exp.Sum):
                 findings.append(c.f("sum_div", expr=_short(d, c.src), other=DIALECTS[c.dst if c.src in pg else c.src]))
                 break
+
+    avgs = [a for a in tree.find_all(exp.Avg) if not any(x.to.is_type(exp.DataType.Type.DOUBLE, exp.DataType.Type.FLOAT) for x in a.find_all(exp.Cast))]
+    if avgs and AVG_SCALE.get(c.src) != AVG_SCALE.get(c.dst):
+        findings.append(c.f("avg_scale", expr=_short(avgs[0], c.src)))
+    if divs and "mysql" not in (c.src, c.dst) and DIV_SCALE.get(c.src) != DIV_SCALE.get(c.dst) and not any(f["code"] == "int_div" for f in findings):
+        findings.append(c.f("div_scale", expr=_short(divs[0], c.src)))
+    for d in list(tree.find_all(exp.Div)):  # x / 0
+        by = d.expression.unnest()
+        if isinstance(by, exp.Nullif) or (isinstance(by, exp.Literal) and not by.is_string and float(by.this) != 0):
+            continue
+        if c.src == "duckdb" and c.dst not in ("duckdb", "clickhouse"):
+            findings.append(c.f("div_zero", expr=_short(d, c.src)))
+        elif c.src in ("mysql", "sqlite") and c.dst in SPARK_FAMILY:
+            findings.append(c.f("div_null", expr=_short(d, c.src)))
+            d.set("expression", exp.Nullif(this=d.expression.copy(), expression=exp.Literal.number(0)))
+    if c.dst == "postgres" and c.src != "postgres":
+        for r in tree.find_all(exp.Round):
+            if r.args.get("decimals") is not None and (any(x.to.is_type(exp.DataType.Type.DOUBLE, exp.DataType.Type.FLOAT) for x in r.this.find_all(exp.Cast))
+                                                       or (r.this.find(exp.Div) and not S.TYPED_DIVISION)):
+                if not (isinstance(r.this, exp.Cast) and r.this.to.is_type(exp.DataType.Type.DECIMAL)):
+                    findings.append(c.f("round_double", expr=_short(r.this, c.src)))
+                    r.set("this", exp.Cast(this=r.this.copy(), to=exp.DataType.build("DECIMAL")))
+
+    # 2e'. an alias of the SELECT inside an ORDER BY expression
+    if c.dst in ORDER_ALIAS_ALONE and c.src not in ORDER_ALIAS_ALONE:
+        for sel in tree.find_all(exp.Select):
+            _order_alias(sel, c, findings)
+
+    # 2e''. a date next to a text
+    if c.dst in PRESTO_FAMILY and c.src not in PRESTO_FAMILY:
+        _date_text(tree, c, findings)
 
     # 2f. EXTRACT(DOW ...) means a different numbering in each engine (Sunday = 0, Sunday = 1, Monday = 1) and
     # sqlglot passes it through as is. It becomes the source engine's own day-of-week function, which sqlglot
@@ -1623,6 +1751,9 @@ def _rewrite(tree, c, findings, flags):
             col.replace(exp.alias_(anyv, col.this.copy()) if isinstance(col.parent, exp.Select) else anyv)
         if loose:
             findings.append(c.f("group_by_any", cols=", ".join(dict.fromkeys(x.sql(c.src) for x in loose))))
+    if c.dst == "mysql" and c.src != "mysql":
+        for sel in tree.find_all(exp.Select):
+            _to_mysql(sel, c, findings)
     if c.dst == "mysql" and c.src != "mysql":  # sqlglot writes DATEDIFF(a, b), which is days, for every unit
         for dd in list(tree.find_all(exp.DateDiff)):
             unit = dd.args["unit"].name.upper() if dd.args.get("unit") is not None else "DAY"
@@ -2457,10 +2588,14 @@ def _output_columns(select_sql, dialect):
     return cols
 
 
-def fingerprint(name, select_sql, kind, dialect, out_dialect, max_cols=20):
+MAX_COLS = 20  # a fingerprint with more would be slow on wide tables; what is left out is named in the checks and in verify
+
+
+def fingerprint(name, select_sql, kind, dialect, out_dialect, max_cols=MAX_COLS):
     """A query that sums up a result set: row count, then non-NULL and distinct counts per column.
-    The same fingerprint run on two engines must give the same numbers."""
-    cols = _output_columns(select_sql, dialect)[:max_cols]
+    The same fingerprint run on two engines must give the same numbers. Returns the query and every output column."""
+    every = _output_columns(select_sql, dialect)
+    cols = every[:max_cols]
     proj = [exp.alias_(exp.Count(this=exp.Star()), "row_count")]
     for col in cols:
         ident = exp.column(col, quoted=True)
@@ -2474,7 +2609,7 @@ def fingerprint(name, select_sql, kind, dialect, out_dialect, max_cols=20):
         src = exp.Subquery(this=sqlglot.parse_one(select_sql, read=dialect), alias=exp.TableAlias(this=exp.to_identifier("q")))
     else:
         src = exp.to_table(name)
-    return exp.select(*proj).from_(src).sql(out_dialect, pretty=True), cols
+    return exp.select(*proj).from_(src).sql(out_dialect, pretty=True), every
 
 
 def parity_checks(items, order, c, head):
@@ -2482,6 +2617,7 @@ def parity_checks(items, order, c, head):
     L = [f"-- Parity checks {head}.",
          f"-- Run each pair after the objects exist on both engines. Every number must match:",
          f"-- the row count, and the non-NULL and distinct counts of each column.",
+         f"-- This is a fingerprint, not every row: cli.py verify adds sums, first and last values and a sample of rows.",
          f"-- A difference points at the column to inspect. Approximate functions can differ slightly.", ""]
     for n in order:
         it = by[n]
@@ -2499,7 +2635,10 @@ def parity_checks(items, order, c, head):
             L += [f"-- {n}: could not build a fingerprint ({str(e)[:80]})", ""]
             continue
         note = "" if cols else "  (SELECT * or no named columns: row count only)"
-        L += [f"-- ==== {n}{note}", f"-- on {c.sname}:", src_q + ";", "", f"-- on {c.dname}:", dst_q + ";", ""]
+        cut = cols[MAX_COLS:]
+        if cut:
+            note = f"  (WARNING: only the first {MAX_COLS} of {len(cols)} columns)"
+        L += [f"-- ==== {n}{note}"] + ([f"-- not compared: {', '.join(cut)}"] if cut else []) + [f"-- on {c.sname}:", src_q + ";", "", f"-- on {c.dname}:", dst_q + ";", ""]
     return "\n".join(L)
 
 
@@ -3029,8 +3168,8 @@ def executive(items, summary, per_file=None, inputs=None, src="", dst="", lang="
                  "Quase tudo converte sem conferência ou com conferência leve; o que sobra é revisão."),
         "unverified": W(f"This route has no rules tested end to end, so nothing here counts as ready: have an engineer check every statement on {dst}.",
                         f"Esta rota não tem regras testadas de ponta a ponta, então nada aqui conta como pronto: um engenheiro precisa conferir cada comando no {dst}."),
-        "medium": W("Most of the code converts, but a part changes behaviour or needs rewriting: plan review time and prove parity before cut-over.",
-                    "A maior parte converte, mas uma parte muda de comportamento ou precisa ser reescrita: reserve tempo de revisão e prove a paridade antes da virada."),
+        "medium": W("Most of the code converts, but a part changes behaviour or needs rewriting: plan review time and compare the fingerprints before cut-over.",
+                    "A maior parte converte, mas uma parte muda de comportamento ou precisa ser reescrita: reserve tempo de revisão e compare as impressões digitais antes da virada."),
         "high": W("A large share needs manual work or could not be read: treat it as a project with its own plan, starting with the hardest files.",
                   "Uma parte grande precisa de trabalho manual ou não pôde ser lida: trate como um projeto com plano próprio, começando pelos arquivos mais difíceis."),
     }["unverified" if risk == "medium" and unverified > n / 2 else risk]
@@ -3048,7 +3187,7 @@ def executive(items, summary, per_file=None, inputs=None, src="", dst="", lang="
          "detail": W(f"{ins} source table(s), with the generated copy kit. Time depends on data volume.",
                      f"{ins} tabela(s) de origem, com o kit de cópia gerado. O tempo depende do volume de dados."),
          "hours": None},
-        {"name": W("Prove parity", "Provar a paridade"),
+        {"name": W("Compare fingerprints", "Comparar impressões digitais"),
          "detail": W("Run the parity checks on both engines: row counts, distinct values and sums must match for every object.",
                      "Rodar as checagens de paridade nos dois bancos: contagens, valores distintos e somas têm que bater em cada objeto."),
          "hours": None},
@@ -3313,7 +3452,10 @@ def _dbt_model(path, text, opts):
         keep["items"] = r["items"]
         return keep
     it = items[0]
-    out = _unmask(it["select_sql"], tags)
+    # {{ macro() }} after a table reads as an alias but may write a whole WHERE: no AS that the model did not have
+    bare = re.sub(r"\bAS\s+([\"`\[]?(__jinja_\d+__))", lambda m: m.group(0) if re.search(rf"\bas\s+[\"`\[]?{m.group(2)}", query, re.I) else m.group(1),
+                  it["select_sql"], flags=re.I)
+    out = _unmask(bare, tags)
     if out is None:
         keep["findings"] = [{"level": "error",
                              "en": "Kept as written: after conversion the Jinja blocks would not sit where they were. Convert it by hand.",
@@ -3648,14 +3790,14 @@ KIT_WORDS = {
            "native": "Native bulk route: unload to Parquet in `{loc}`, then load. Fastest for big tables.",
            "s1": "1. Run `01_unload_{src}.sql` on {sname}.", "s2": "2. Run `02_load_{dst}.sql` on {dname}.",
            "generic": "Direct copy from your machine (any pair of databases, best up to a few million rows per table):",
-           "check": "Then prove it: `python cli.py verify` with `shiftproof_checks.sql`. The copy itself already compares the row counts.",
+           "check": "Then compare the fingerprints: `python cli.py verify` with `shiftproof_checks.sql`. The copy itself already compares the row counts.",
            "edit": "Edit `tables.txt` to add or remove tables. Placeholders in angle brackets (<role>) are yours to fill.",
            "snow": "Snowflake reads files through a stage: create it once with `CREATE STAGE shiftproof_stage URL = '{loc}' STORAGE_INTEGRATION = <integration>;` and `CREATE FILE FORMAT shiftproof_parquet TYPE = PARQUET;`."},
     "pt": {"title": "Copiar os dados", "tables": "{n} tabela(s) que o código lê e não cria",
            "native": "Rota nativa em lote: descarrega em Parquet em `{loc}` e depois carrega. A mais rápida para tabelas grandes.",
            "s1": "1. Rode o `01_unload_{src}.sql` no {sname}.", "s2": "2. Rode o `02_load_{dst}.sql` no {dname}.",
            "generic": "Cópia direta da sua máquina (qualquer par de bancos, ideal até alguns milhões de linhas por tabela):",
-           "check": "Depois, prove: `python cli.py verify` com o `shiftproof_checks.sql`. A cópia já compara o total de linhas.",
+           "check": "Depois, compare as impressões digitais: `python cli.py verify` com o `shiftproof_checks.sql`. A cópia já compara o total de linhas.",
            "edit": "Edite o `tables.txt` para incluir ou tirar tabelas. O que está entre <> (como <role>) é seu para preencher.",
            "snow": "O Snowflake lê arquivos por um stage: crie uma vez com `CREATE STAGE shiftproof_stage URL = '{loc}' STORAGE_INTEGRATION = <integration>;` e `CREATE FILE FORMAT shiftproof_parquet TYPE = PARQUET;`."},
 }

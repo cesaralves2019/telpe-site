@@ -4,13 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Migração de MySQL para Databricks: o que muda no seu SQL · Shiftproof</title>
-<meta name="description" content="4 diferenças que o motor do Shiftproof corrige ou aponta quando o SQL vai do MySQL para o Databricks, cada uma com a query antes e depois.">
+<meta name="description" content="6 diferenças que o motor do Shiftproof corrige ou aponta quando o SQL vai do MySQL para o Databricks, cada uma com a query antes e depois.">
 <link rel="canonical" href="https://telpe.ai/shiftproof/routes/pt/mysql-to-databricks.html">
 <link rel="alternate" hreflang="en" href="https://telpe.ai/shiftproof/routes/mysql-to-databricks.html">
 <link rel="alternate" hreflang="pt-BR" href="https://telpe.ai/shiftproof/routes/pt/mysql-to-databricks.html">
 <meta name="theme-color" content="#ffffff">
-<link rel="stylesheet" href="../../assets/sp.css?b=20261222d">
-<link rel="stylesheet" href="../../routes/routes.css?b=20261222d">
+<link rel="stylesheet" href="../../assets/sp.css?b=20261222e">
+<link rel="stylesheet" href="../../routes/routes.css?b=20261222e">
 </head>
 <body>
 <header class="top"><div class="wrap">
@@ -22,20 +22,27 @@
 <p class="kicker">Rota de migração</p>
 <h1>MySQL <span class="arrow">→</span> Databricks</h1>
 <p class="rlevel"><span class="level beta">Beta</span> Rota beta: as regras desta família de bancos são testadas, mas esta rota exata não tem caso de teste, ou um dos bancos não roda no nosso CI. A checagem de paridade é o passo que diz se a conversão está certa.</p>
-<p class="lead">Quando o SQL vai do MySQL para o Databricks, estas são as 4 coisas que o motor do Shiftproof corrige ou aponta. Cada uma vem da conversão de uma query comum nesta rota; o SQL abaixo é a saída real do motor.</p>
+<p class="lead">Quando o SQL vai do MySQL para o Databricks, estas são as 6 coisas que o motor do Shiftproof corrige ou aponta. Cada uma vem da conversão de uma query comum nesta rota; o SQL abaixo é a saída real do motor.</p>
 <p class="ctas"><a class="btn primary" href="../../app.html?from=mysql&amp;to=databricks&amp;lang=pt">Abrir esta rota no conversor</a> <a class="btn ghost" href="../../quiz.html?lang=pt">Fazer o quiz de 10 perguntas</a></p>
 <ol class="rfs">
 <li class="rf"><p class="rf-msg"><span class="tag err">manual</span> O resultado ainda usa a text or number as a condition (in MySQL || means OR), que o Databricks não tem. Reescreva essa parte à mão.</p><div class="rf-code"><div><small>MySQL</small><pre>SELECT first_name || &#x27; &#x27; || last_name AS full_name FROM crm.customers</pre></div><div><small>Databricks, pelo Shiftproof</small><pre>SELECT
   first_name OR &#x27; &#x27; OR last_name AS full_name
 FROM crm.customers</pre></div></div></li>
+<li class="rf"><p class="rf-msg"><span class="tag chk">conferir</span> AVG(qty): se a coluna for DECIMAL, MySQL e Databricks guardam quantidades diferentes de casas na média (Trino e Athena guardam as da coluna, Spark 4 a mais, PostgreSQL e DuckDB todas). Faça CAST da coluna para DOUBLE nos dois lados, ou ROUND, se os dígitos precisam bater.</p><div class="rf-code"><div><small>MySQL</small><pre>SELECT AVG(qty) AS avg_qty FROM sales.orders</pre></div><div><small>Databricks, pelo Shiftproof</small><pre>SELECT
+  AVG(qty) AS avg_qty
+FROM sales.orders</pre></div></div></li>
 <li class="rf"><p class="rf-msg"><span class="tag chk">conferir</span> Comparação de texto: a collation padrão de MySQL ignora maiúsculas (&#x27;Active&#x27; = &#x27;active&#x27;), Databricks não. Igualdade, IN, GROUP BY, DISTINCT e PARTITION BY em texto podem dar linhas diferentes.</p><div class="rf-code"><div><small>MySQL</small><pre>SELECT customer_id, SUM(qty) / COUNT(*) AS avg_qty FROM sales.orders GROUP BY customer_id</pre></div><div><small>Databricks, pelo Shiftproof</small><pre>SELECT
   customer_id,
-  SUM(qty) / NULLIF(COUNT(*), 0) AS avg_qty
+  SUM(qty) / NULLIF(NULLIF(COUNT(*), 0), 0) AS avg_qty
 FROM sales.orders
 GROUP BY
   customer_id</pre></div></div></li>
 <li class="rf"><p class="rf-msg"><span class="tag chk">conferir</span> Divisão 7 / 2: o MySQL guarda só 4 casas a mais numa divisão (div_precision_increment), o outro banco guarda todas. O resultado muda depois da 4ª casa; use ROUND se isso importar.</p><div class="rf-code"><div><small>MySQL</small><pre>SELECT 7 / 2 AS ratio</pre></div><div><small>Databricks, pelo Shiftproof</small><pre>SELECT
   7 / NULLIF(2, 0) AS ratio</pre></div></div></li>
+<li class="rf"><p class="rf-msg"><span class="tag fix">corrigido</span> Divisão qty / items: MySQL devolve NULL quando o divisor é 0; Databricks para com erro no modo ANSI. NULLIF(divisor, 0) mantém o NULL.</p><div class="rf-code"><div><small>MySQL</small><pre>SELECT order_id, qty / items AS per_item FROM sales.orders</pre></div><div><small>Databricks, pelo Shiftproof</small><pre>SELECT
+  order_id,
+  qty / NULLIF(NULLIF(items, 0), 0) AS per_item
+FROM sales.orders</pre></div></div></li>
 <li class="rf"><p class="rf-msg"><span class="tag fix">corrigido</span> LIKE name LIKE &#x27;Ana%&#x27;: MySQL ignora maiúsculas e minúsculas, Databricks não. Os dois lados ganharam LOWER() para manter o resultado de MySQL.</p><div class="rf-code"><div><small>MySQL</small><pre>SELECT name FROM crm.customers WHERE name LIKE &#x27;Ana%&#x27;</pre></div><div><small>Databricks, pelo Shiftproof</small><pre>SELECT
   name
 FROM crm.customers

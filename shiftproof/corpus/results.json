@@ -1,0 +1,3727 @@
+{
+ "generated": "2026-12-22T23:33:43+00:00",
+ "engine": "0.0.1-beta",
+ "run": null,
+ "corpus": 141,
+ "routes": [
+  {
+   "from": "postgres",
+   "to": "duckdb",
+   "level": "verified",
+   "queries": 123,
+   "with_rows": 102,
+   "skipped": 0,
+   "same": 121,
+   "refused": 0,
+   "warned": 2,
+   "silent": 0,
+   "failures": [
+    {
+     "id": "tpcds/q21",
+     "rows": 19,
+     "outcome": "warned",
+     "why": "19 rows on the old engine, 33 on the new one",
+     "codes": [
+      "int_div"
+     ]
+    },
+    {
+     "id": "tpcds/q34",
+     "rows": 8,
+     "outcome": "warned",
+     "why": "8 rows on the old engine, 10 on the new one",
+     "codes": [
+      "int_div"
+     ]
+    }
+   ]
+  },
+  {
+   "from": "mysql",
+   "to": "postgres",
+   "level": "verified",
+   "queries": 120,
+   "with_rows": 100,
+   "skipped": 1,
+   "same": 100,
+   "refused": 2,
+   "warned": 18,
+   "silent": 0,
+   "failures": [
+    {
+     "id": "tpcds/q12",
+     "rows": 42,
+     "outcome": "warned",
+     "why": "column 7: 55.838296 on the old engine, 55.83829633640138 on the new one",
+     "codes": [
+      "collation_eq",
+      "mysql_div_scale"
+     ]
+    },
+    {
+     "id": "tpcds/q18",
+     "rows": 100,
+     "outcome": "warned",
+     "why": "column 5: 55.586957 on the old engine, 55.58695652173913 on the new one",
+     "codes": [
+      "avg_scale",
+      "collation_eq"
+     ]
+    },
+    {
+     "id": "tpcds/q20",
+     "rows": 100,
+     "outcome": "warned",
+     "why": "column 7: 10.965878 on the old engine, 10.965877528075117 on the new one",
+     "codes": [
+      "collation_eq",
+      "mysql_div_scale"
+     ]
+    },
+    {
+     "id": "tpcds/q22",
+     "rows": 100,
+     "outcome": "warned",
+     "why": "column 5: 500.3881 on the old engine, 500.3880572829103 on the new one",
+     "codes": [
+      "avg_scale",
+      "collation_eq"
+     ]
+    },
+    {
+     "id": "tpcds/q27",
+     "rows": 100,
+     "outcome": "warned",
+     "why": "column 4: 52.6513 on the old engine, 52.65128205128205 on the new one",
+     "codes": [
+      "avg_scale",
+      "collation_eq"
+     ]
+    },
+    {
+     "id": "tpcds/q28",
+     "rows": 1,
+     "outcome": "warned",
+     "why": "column 1: 77.934898 on the old engine, 77.93489782016348 on the new one",
+     "codes": [
+      "avg_scale",
+      "collation_eq"
+     ]
+    },
+    {
+     "id": "tpcds/q34",
+     "rows": 19,
+     "outcome": "warned",
+     "why": "19 rows on the old engine, 10 on the new one",
+     "codes": [
+      "collation_eq",
+      "mysql_div_scale"
+     ]
+    },
+    {
+     "id": "tpcds/q36",
+     "rows": 100,
+     "outcome": "warned",
+     "why": "column 1: -0.452192 on the old engine, -0.4521923971793172 on the new one",
+     "codes": [
+      "collation_eq",
+      "mysql_div_scale"
+     ]
+    },
+    {
+     "id": "tpcds/q39a",
+     "rows": 4,
+     "outcome": "warned",
+     "why": "column 9: 349.3333 on the old engine, 349.3333333333333 on the new one",
+     "codes": [
+      "avg_scale",
+      "collation_eq",
+      "mysql_div_scale"
+     ]
+    },
+    {
+     "id": "tpcds/q49",
+     "rows": 3,
+     "outcome": "warned",
+     "why": "column 3: 0.94202899 on the old engine, 0.9420289855072463 on the new one",
+     "codes": [
+      "collation_eq",
+      "mysql_div_scale"
+     ]
+    },
+    {
+     "id": "tpcds/q5",
+     "rows": 7,
+     "outcome": "refused",
+     "why": "invalid input syntax for type boolean: \"store\" LINE 117: 'store' OR s_store_id AS id, ^",
+     "codes": [
+      "collation_eq",
+      "missing_construct"
+     ]
+    },
+    {
+     "id": "tpcds/q53",
+     "rows": 100,
+     "outcome": "warned",
+     "why": "column 3: 124.183333 on the old engine, 124.18333333333334 on the new one",
+     "codes": [
+      "avg_scale",
+      "collation_eq",
+      "mysql_div_scale"
+     ]
+    },
+    {
+     "id": "tpcds/q59",
+     "rows": 100,
+     "outcome": "warned",
+     "why": "column 4: 0.385852 on the old engine, 0.3858515195295668 on the new one",
+     "codes": [
+      "collation_eq",
+      "mysql_div_scale"
+     ]
+    },
+    {
+     "id": "tpcds/q63",
+     "rows": 100,
+     "outcome": "warned",
+     "why": "column 3: 241.174167 on the old engine, 241.17416666666668 on the new one",
+     "codes": [
+      "avg_scale",
+      "collation_eq",
+      "mysql_div_scale"
+     ]
+    },
+    {
+     "id": "tpcds/q66",
+     "rows": 1,
+     "outcome": "warned",
+     "why": "column 21: 0.676433 on the old engine, 0.6764327813726302 on the new one",
+     "codes": [
+      "collation_eq",
+      "mysql_div_scale"
+     ]
+    },
+    {
+     "id": "tpcds/q7",
+     "rows": 100,
+     "outcome": "warned",
+     "why": "column 2: 68.3333 on the old engine, 68.33333333333333 on the new one",
+     "codes": [
+      "avg_scale",
+      "collation_eq"
+     ]
+    },
+    {
+     "id": "tpcds/q80",
+     "rows": 7,
+     "outcome": "refused",
+     "why": "invalid input syntax for type boolean: \"store\" LINE 80: 'store' OR store_id AS id, ^",
+     "codes": [
+      "collation_eq",
+      "missing_construct"
+     ]
+    },
+    {
+     "id": "tpcds/q89",
+     "rows": 100,
+     "outcome": "warned",
+     "why": "column 8: 51.896667 on the old engine, 51.89666666666667 on the new one",
+     "codes": [
+      "avg_scale",
+      "collation_eq",
+      "mysql_div_scale"
+     ]
+    },
+    {
+     "id": "tpcds/q98",
+     "rows": 199,
+     "outcome": "warned",
+     "why": "column 7: 7.453524 on the old engine, 7.453523879117559 on the new one",
+     "codes": [
+      "collation_eq",
+      "mysql_div_scale"
+     ]
+    },
+    {
+     "id": "tpch/q1",
+     "rows": 4,
+     "outcome": "warned",
+     "why": "column 7: 25.575155 on the old engine, 25.575154611454693 on the new one",
+     "codes": [
+      "avg_scale",
+      "collation_eq"
+     ]
+    }
+   ]
+  },
+  {
+   "from": "trino",
+   "to": "spark",
+   "level": "verified",
+   "queries": 120,
+   "with_rows": 101,
+   "skipped": 0,
+   "same": 101,
+   "refused": 0,
+   "warned": 19,
+   "silent": 0,
+   "failures": [
+    {
+     "id": "tpcds/q12",
+     "rows": 42,
+     "outcome": "warned",
+     "why": "column 7: 55.838296 on the old engine, 55.83829633640137 on the new one",
+     "codes": [
+      "int_div"
+     ]
+    },
+    {
+     "id": "tpcds/q20",
+     "rows": 100,
+     "outcome": "warned",
+     "why": "column 7: 10.965878 on the old engine, 10.965877528075119 on the new one",
+     "codes": [
+      "int_div"
+     ]
+    },
+    {
+     "id": "tpcds/q21",
+     "rows": 19,
+     "outcome": "warned",
+     "why": "19 rows on the old engine, 33 on the new one",
+     "codes": [
+      "int_div"
+     ]
+    },
+    {
+     "id": "tpcds/q26",
+     "rows": 100,
+     "outcome": "warned",
+     "why": "column 3: 94.93 on the old engine, 94.925 on the new one",
+     "codes": [
+      "avg_scale"
+     ]
+    },
+    {
+     "id": "tpcds/q27",
+     "rows": 100,
+     "outcome": "warned",
+     "why": "column 5: 111.36 on the old engine, 111.355 on the new one",
+     "codes": [
+      "avg_scale"
+     ]
+    },
+    {
+     "id": "tpcds/q28",
+     "rows": 1,
+     "outcome": "warned",
+     "why": "column 1: 77.93 on the old engine, 77.934898 on the new one",
+     "codes": [
+      "avg_scale"
+     ]
+    },
+    {
+     "id": "tpcds/q34",
+     "rows": 8,
+     "outcome": "warned",
+     "why": "8 rows on the old engine, 10 on the new one",
+     "codes": [
+      "int_div"
+     ]
+    },
+    {
+     "id": "tpcds/q36",
+     "rows": 100,
+     "outcome": "warned",
+     "why": "column 1: -0.452192 on the old engine, -0.4521923971793172 on the new one",
+     "codes": [
+      "int_div"
+     ]
+    },
+    {
+     "id": "tpcds/q47",
+     "rows": 100,
+     "outcome": "warned",
+     "why": "column 7: 56.29 on the old engine, 56.288889 on the new one",
+     "codes": [
+      "avg_scale",
+      "int_div"
+     ]
+    },
+    {
+     "id": "tpcds/q53",
+     "rows": 100,
+     "outcome": "warned",
+     "why": "column 3: 196.35 on the old engine, 196.3525 on the new one",
+     "codes": [
+      "avg_scale",
+      "int_div"
+     ]
+    },
+    {
+     "id": "tpcds/q57",
+     "rows": 100,
+     "outcome": "warned",
+     "why": "4788 rows on the old engine, 4787 on the new one",
+     "codes": [
+      "avg_scale",
+      "int_div"
+     ]
+    },
+    {
+     "id": "tpcds/q59",
+     "rows": 100,
+     "outcome": "warned",
+     "why": "column 4: 0.385852 on the old engine, 0.3858515195295668 on the new one",
+     "codes": [
+      "int_div"
+     ]
+    },
+    {
+     "id": "tpcds/q63",
+     "rows": 100,
+     "outcome": "warned",
+     "why": "column 3: 241.17 on the old engine, 241.174167 on the new one",
+     "codes": [
+      "avg_scale",
+      "int_div"
+     ]
+    },
+    {
+     "id": "tpcds/q66",
+     "rows": 1,
+     "outcome": "warned",
+     "why": "column 21: 0.676433 on the old engine, 0.676432781373 on the new one",
+     "codes": [
+      "int_div"
+     ]
+    },
+    {
+     "id": "tpcds/q7",
+     "rows": 100,
+     "outcome": "warned",
+     "why": "column 3: 49.34 on the old engine, 49.335 on the new one",
+     "codes": [
+      "avg_scale"
+     ]
+    },
+    {
+     "id": "tpcds/q89",
+     "rows": 100,
+     "outcome": "warned",
+     "why": "column 8: 51.9 on the old engine, 51.896667 on the new one",
+     "codes": [
+      "avg_scale",
+      "int_div"
+     ]
+    },
+    {
+     "id": "tpcds/q9",
+     "rows": 1,
+     "outcome": "warned",
+     "why": "column 1: 357.51 on the old engine, 357.510146 on the new one",
+     "codes": [
+      "avg_scale"
+     ]
+    },
+    {
+     "id": "tpcds/q98",
+     "rows": 199,
+     "outcome": "warned",
+     "why": "column 7: 7.453524 on the old engine, 7.453523879117559 on the new one",
+     "codes": [
+      "int_div"
+     ]
+    },
+    {
+     "id": "tpch/q1",
+     "rows": 4,
+     "outcome": "warned",
+     "why": "column 7: 25.58 on the old engine, 25.575155 on the new one",
+     "codes": [
+      "avg_scale"
+     ]
+    }
+   ]
+  },
+  {
+   "from": "oracle",
+   "to": "postgres",
+   "level": "verified",
+   "queries": 27,
+   "with_rows": 20,
+   "skipped": 1,
+   "same": 27,
+   "refused": 0,
+   "warned": 0,
+   "silent": 0,
+   "failures": []
+  },
+  {
+   "from": "tsql",
+   "to": "postgres",
+   "level": "verified",
+   "queries": 22,
+   "with_rows": 16,
+   "skipped": 0,
+   "same": 20,
+   "refused": 0,
+   "warned": 2,
+   "silent": 0,
+   "failures": [
+    {
+     "id": "tpcds/q34",
+     "rows": 12,
+     "outcome": "warned",
+     "why": "12 rows on the old engine, 8 on the new one",
+     "codes": [
+      "collation_eq",
+      "div_scale"
+     ]
+    },
+    {
+     "id": "tpcds/q9",
+     "rows": 1,
+     "outcome": "warned",
+     "why": "column 1: 357.510145 on the old engine, 357.51014580910635 on the new one",
+     "codes": [
+      "avg_scale",
+      "tsql_avg_int"
+     ]
+    }
+   ]
+  },
+  {
+   "from": "duckdb",
+   "to": "mysql",
+   "level": "beta",
+   "queries": 139,
+   "with_rows": 118,
+   "skipped": 1,
+   "same": 109,
+   "refused": 13,
+   "warned": 17,
+   "silent": 0,
+   "failures": [
+    {
+     "id": "jaffle_shop/orders",
+     "rows": 99,
+     "outcome": "refused",
+     "why": null,
+     "codes": [
+      "jinja"
+     ]
+    },
+    {
+     "id": "sushi/customer_revenue_by_day",
+     "rows": 146,
+     "outcome": "refused",
+     "why": "(1064, \"You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near '::INT AS customer_id, /* Customer id */\\n SUM(ot.total)::DOUBLE AS revenue, /* R' at line 16\")",
+     "codes": [
+      "jinja"
+     ]
+    },
+    {
+     "id": "sushi/waiter_revenue_by_day",
+     "rows": 62,
+     "outcome": "refused",
+     "why": "(1064, \"You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near '::INT AS waiter_id, /* Waiter id */\\n SUM(oi.quantity * i.price)::DOUBLE AS reve' at line 2\")",
+     "codes": [
+      "jinja"
+     ]
+    },
+    {
+     "id": "sushi/waiter_revenue_by_day_v1",
+     "rows": 62,
+     "outcome": "refused",
+     "why": "(1064, \"You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near '::INT AS waiter_id, /* Waiter id */\\n SUM(oi.quantity * i.price)::DOUBLE AS reve' at line 2\")",
+     "codes": [
+      "jinja"
+     ]
+    },
+    {
+     "id": "tpcds/q12",
+     "rows": 33,
+     "outcome": "warned",
+     "why": "column 6: 1.597348082900581 on the old engine, 1.597348 on the new one",
+     "codes": [
+      "collation_eq",
+      "div_zero",
+      "mysql_div_scale"
+     ]
+    },
+    {
+     "id": "tpcds/q16",
+     "rows": 1,
+     "outcome": "refused",
+     "why": "(1065, 'Query was empty')",
+     "codes": [
+      "parse_error"
+     ]
+    },
+    {
+     "id": "tpcds/q20",
+     "rows": 100,
+     "outcome": "warned",
+     "why": "column 6: 45.408713914844384 on the old engine, 45.408714 on the new one",
+     "codes": [
+      "collation_eq",
+      "div_zero",
+      "mysql_div_scale"
+     ]
+    },
+    {
+     "id": "tpcds/q22",
+     "rows": 100,
+     "outcome": "warned",
+     "why": "column 5: 500.3880572829103 on the old engine, 500.3881 on the new one",
+     "codes": [
+      "avg_scale",
+      "collation_eq"
+     ]
+    },
+    {
+     "id": "tpcds/q28",
+     "rows": 1,
+     "outcome": "warned",
+     "why": "column 1: 77.93489782016348 on the old engine, 77.934898 on the new one",
+     "codes": [
+      "avg_scale",
+      "collation_eq"
+     ]
+    },
+    {
+     "id": "tpcds/q32",
+     "rows": 1,
+     "outcome": "refused",
+     "why": "(1065, 'Query was empty')",
+     "codes": [
+      "parse_error"
+     ]
+    },
+    {
+     "id": "tpcds/q34",
+     "rows": 10,
+     "outcome": "warned",
+     "why": "10 rows on the old engine, 19 on the new one",
+     "codes": [
+      "collation_eq",
+      "div_zero",
+      "mysql_div_scale"
+     ]
+    },
+    {
+     "id": "tpcds/q36",
+     "rows": 100,
+     "outcome": "warned",
+     "why": "column 1: -0.4521923971793172 on the old engine, -0.452192 on the new one",
+     "codes": [
+      "collation_eq",
+      "div_zero",
+      "mysql_div_scale"
+     ]
+    },
+    {
+     "id": "tpcds/q39a",
+     "rows": 4,
+     "outcome": "warned",
+     "why": "column 9: 349.3333333333333 on the old engine, 349.3333 on the new one",
+     "codes": [
+      "avg_scale",
+      "collation_eq",
+      "div_zero",
+      "mysql_div_scale"
+     ]
+    },
+    {
+     "id": "tpcds/q49",
+     "rows": 3,
+     "outcome": "warned",
+     "why": "column 3: 0.9420289855072463 on the old engine, 0.94202899 on the new one",
+     "codes": [
+      "collation_eq",
+      "div_zero",
+      "mysql_div_scale",
+      "unsupported"
+     ]
+    },
+    {
+     "id": "tpcds/q50",
+     "rows": 2,
+     "outcome": "refused",
+     "why": "(1065, 'Query was empty')",
+     "codes": [
+      "parse_error"
+     ]
+    },
+    {
+     "id": "tpcds/q53",
+     "rows": 100,
+     "outcome": "warned",
+     "why": "column 3: 124.18333333333334 on the old engine, 124.183333 on the new one",
+     "codes": [
+      "avg_scale",
+      "collation_eq",
+      "div_zero",
+      "mysql_div_scale"
+     ]
+    },
+    {
+     "id": "tpcds/q59",
+     "rows": 100,
+     "outcome": "warned",
+     "why": "column 4: 0.3858515195295668 on the old engine, 0.385852 on the new one",
+     "codes": [
+      "collation_eq",
+      "div_zero",
+      "mysql_div_scale"
+     ]
+    },
+    {
+     "id": "tpcds/q62",
+     "rows": 6,
+     "outcome": "refused",
+     "why": "(1065, 'Query was empty')",
+     "codes": [
+      "parse_error"
+     ]
+    },
+    {
+     "id": "tpcds/q63",
+     "rows": 100,
+     "outcome": "warned",
+     "why": "column 3: 241.17416666666668 on the old engine, 241.174167 on the new one",
+     "codes": [
+      "avg_scale",
+      "collation_eq",
+      "div_zero",
+      "mysql_div_scale"
+     ]
+    },
+    {
+     "id": "tpcds/q66",
+     "rows": 1,
+     "outcome": "warned",
+     "why": "column 21: 0.6764327813726302 on the old engine, 0.676433 on the new one",
+     "codes": [
+      "collation_eq",
+      "div_zero",
+      "mysql_div_scale"
+     ]
+    },
+    {
+     "id": "tpcds/q7",
+     "rows": 100,
+     "outcome": "warned",
+     "why": "column 2: 68.33333333333333 on the old engine, 68.3333 on the new one",
+     "codes": [
+      "avg_scale",
+      "collation_eq"
+     ]
+    },
+    {
+     "id": "tpcds/q89",
+     "rows": 100,
+     "outcome": "warned",
+     "why": "column 8: 51.89666666666667 on the old engine, 51.896667 on the new one",
+     "codes": [
+      "avg_scale",
+      "collation_eq",
+      "div_zero",
+      "mysql_div_scale"
+     ]
+    },
+    {
+     "id": "tpcds/q90",
+     "rows": 1,
+     "outcome": "warned",
+     "why": "column 1: nan on the old engine, None on the new one",
+     "codes": [
+      "div_zero",
+      "mysql_div_scale"
+     ]
+    },
+    {
+     "id": "tpcds/q92",
+     "rows": 1,
+     "outcome": "refused",
+     "why": "(1065, 'Query was empty')",
+     "codes": [
+      "parse_error"
+     ]
+    },
+    {
+     "id": "tpcds/q94",
+     "rows": 1,
+     "outcome": "refused",
+     "why": "(1065, 'Query was empty')",
+     "codes": [
+      "parse_error"
+     ]
+    },
+    {
+     "id": "tpcds/q95",
+     "rows": 1,
+     "outcome": "refused",
+     "why": "(1065, 'Query was empty')",
+     "codes": [
+      "parse_error"
+     ]
+    },
+    {
+     "id": "tpcds/q97",
+     "rows": 1,
+     "outcome": "refused",
+     "why": "1 rows on the old engine, 2 on the new one",
+     "codes": [
+      "collation_eq",
+      "full_join"
+     ]
+    },
+    {
+     "id": "tpcds/q98",
+     "rows": 190,
+     "outcome": "warned",
+     "why": "column 6: 3.079188121539504 on the old engine, 3.079188 on the new one",
+     "codes": [
+      "collation_eq",
+      "div_zero",
+      "mysql_div_scale"
+     ]
+    },
+    {
+     "id": "tpcds/q99",
+     "rows": 12,
+     "outcome": "refused",
+     "why": "(1065, 'Query was empty')",
+     "codes": [
+      "parse_error"
+     ]
+    },
+    {
+     "id": "tpch/q1",
+     "rows": 4,
+     "outcome": "warned",
+     "why": "column 7: 25.575154611454693 on the old engine, 25.575155 on the new one",
+     "codes": [
+      "avg_scale",
+      "collation_eq"
+     ]
+    }
+   ]
+  },
+  {
+   "from": "duckdb",
+   "to": "spark",
+   "level": "beta",
+   "queries": 139,
+   "with_rows": 118,
+   "skipped": 1,
+   "same": 118,
+   "refused": 12,
+   "warned": 9,
+   "silent": 0,
+   "failures": [
+    {
+     "id": "jaffle_shop/orders",
+     "rows": 99,
+     "outcome": "refused",
+     "why": null,
+     "codes": [
+      "jinja"
+     ]
+    },
+    {
+     "id": "sushi/customer_revenue_by_day",
+     "rows": 146,
+     "outcome": "refused",
+     "why": " [UNSUPPORTED_DATATYPE] Unsupported data type \"TEXT\". SQLSTATE: 0A000 == SQL (line 18, position 9) == o.ds::TEXT AS ds /* Date */ ^^^^ ",
+     "codes": [
+      "jinja"
+     ]
+    },
+    {
+     "id": "sushi/waiter_revenue_by_day",
+     "rows": 62,
+     "outcome": "refused",
+     "why": " [UNSUPPORTED_DATATYPE] Unsupported data type \"TEXT\". SQLSTATE: 0A000 == SQL (line 4, position 9) == o.ds::TEXT AS ds /* Date */ ^^^^ ",
+     "codes": [
+      "jinja"
+     ]
+    },
+    {
+     "id": "sushi/waiter_revenue_by_day_v1",
+     "rows": 62,
+     "outcome": "refused",
+     "why": " [UNSUPPORTED_DATATYPE] Unsupported data type \"TEXT\". SQLSTATE: 0A000 == SQL (line 4, position 9) == o.ds::TEXT AS ds /* Date */ ^^^^ ",
+     "codes": [
+      "jinja"
+     ]
+    },
+    {
+     "id": "tpcds/q12",
+     "rows": 33,
+     "outcome": "warned",
+     "why": "[DIVIDE_BY_ZERO] Division by zero. Use `try_divide` to tolerate divisor being 0 and return NULL instead. If necessary set \"spark.sql.ansi.enabled\" to \"false\" to bypass this error. SQLSTATE: 22012 == SQL (line 7, position 3) == SUM(ws_ext_sales_price) * 100 / SUM(SUM(ws_ext_sales_price)) OVER (PARTIT",
+     "codes": [
+      "div_scale",
+      "div_zero"
+     ]
+    },
+    {
+     "id": "tpcds/q16",
+     "rows": 1,
+     "outcome": "refused",
+     "why": "[PARSE_EMPTY_STATEMENT] Syntax error, unexpected empty statement. SQLSTATE: 42617 (line 1, pos 0) == SQL == ^^^",
+     "codes": [
+      "parse_error"
+     ]
+    },
+    {
+     "id": "tpcds/q28",
+     "rows": 1,
+     "outcome": "warned",
+     "why": "column 1: 77.93489782016348 on the old engine, 77.934898 on the new one",
+     "codes": [
+      "avg_scale"
+     ]
+    },
+    {
+     "id": "tpcds/q32",
+     "rows": 1,
+     "outcome": "refused",
+     "why": "[PARSE_EMPTY_STATEMENT] Syntax error, unexpected empty statement. SQLSTATE: 42617 (line 1, pos 0) == SQL == ^^^",
+     "codes": [
+      "parse_error"
+     ]
+    },
+    {
+     "id": "tpcds/q50",
+     "rows": 2,
+     "outcome": "refused",
+     "why": "[PARSE_EMPTY_STATEMENT] Syntax error, unexpected empty statement. SQLSTATE: 42617 (line 1, pos 0) == SQL == ^^^",
+     "codes": [
+      "parse_error"
+     ]
+    },
+    {
+     "id": "tpcds/q53",
+     "rows": 100,
+     "outcome": "warned",
+     "why": "column 3: 124.18333333333334 on the old engine, 124.183333 on the new one",
+     "codes": [
+      "avg_scale",
+      "div_scale",
+      "div_zero"
+     ]
+    },
+    {
+     "id": "tpcds/q62",
+     "rows": 6,
+     "outcome": "refused",
+     "why": "[PARSE_EMPTY_STATEMENT] Syntax error, unexpected empty statement. SQLSTATE: 42617 (line 1, pos 0) == SQL == ^^^",
+     "codes": [
+      "parse_error"
+     ]
+    },
+    {
+     "id": "tpcds/q63",
+     "rows": 100,
+     "outcome": "warned",
+     "why": "column 3: 241.17416666666668 on the old engine, 241.174167 on the new one",
+     "codes": [
+      "avg_scale",
+      "div_scale",
+      "div_zero"
+     ]
+    },
+    {
+     "id": "tpcds/q7",
+     "rows": 100,
+     "outcome": "warned",
+     "why": "column 3: 60.56666666666667 on the old engine, 60.566667 on the new one",
+     "codes": [
+      "avg_scale"
+     ]
+    },
+    {
+     "id": "tpcds/q89",
+     "rows": 100,
+     "outcome": "warned",
+     "why": "column 8: 51.89666666666667 on the old engine, 51.896667 on the new one",
+     "codes": [
+      "avg_scale",
+      "div_scale",
+      "div_zero"
+     ]
+    },
+    {
+     "id": "tpcds/q90",
+     "rows": 1,
+     "outcome": "warned",
+     "why": "[DIVIDE_BY_ZERO] Division by zero. Use `try_divide` to tolerate divisor being 0 and return NULL instead. If necessary set \"spark.sql.ansi.enabled\" to \"false\" to bypass this error. SQLSTATE: 22012 == SQL (line 2, position 3) == CAST(amc AS DECIMAL(15, 4)) / CAST(pmc AS DECIMAL(15, 4)) AS am_pm_ratio ",
+     "codes": [
+      "div_scale",
+      "div_zero"
+     ]
+    },
+    {
+     "id": "tpcds/q92",
+     "rows": 1,
+     "outcome": "refused",
+     "why": "[PARSE_EMPTY_STATEMENT] Syntax error, unexpected empty statement. SQLSTATE: 42617 (line 1, pos 0) == SQL == ^^^",
+     "codes": [
+      "parse_error"
+     ]
+    },
+    {
+     "id": "tpcds/q94",
+     "rows": 1,
+     "outcome": "refused",
+     "why": "[PARSE_EMPTY_STATEMENT] Syntax error, unexpected empty statement. SQLSTATE: 42617 (line 1, pos 0) == SQL == ^^^",
+     "codes": [
+      "parse_error"
+     ]
+    },
+    {
+     "id": "tpcds/q95",
+     "rows": 1,
+     "outcome": "refused",
+     "why": "[PARSE_EMPTY_STATEMENT] Syntax error, unexpected empty statement. SQLSTATE: 42617 (line 1, pos 0) == SQL == ^^^",
+     "codes": [
+      "parse_error"
+     ]
+    },
+    {
+     "id": "tpcds/q99",
+     "rows": 12,
+     "outcome": "refused",
+     "why": "[PARSE_EMPTY_STATEMENT] Syntax error, unexpected empty statement. SQLSTATE: 42617 (line 1, pos 0) == SQL == ^^^",
+     "codes": [
+      "parse_error"
+     ]
+    },
+    {
+     "id": "tpch/q1",
+     "rows": 4,
+     "outcome": "warned",
+     "why": "column 7: 25.575154611454693 on the old engine, 25.575155 on the new one",
+     "codes": [
+      "avg_scale"
+     ]
+    },
+    {
+     "id": "tpch/q14",
+     "rows": 1,
+     "outcome": "warned",
+     "why": "column 1: 15.48654581228407 on the old engine, 15.486546 on the new one",
+     "codes": [
+      "div_scale",
+      "div_zero"
+     ]
+    }
+   ]
+  },
+  {
+   "from": "duckdb",
+   "to": "trino",
+   "level": "beta",
+   "queries": 139,
+   "with_rows": 118,
+   "skipped": 1,
+   "same": 113,
+   "refused": 12,
+   "warned": 14,
+   "silent": 0,
+   "failures": [
+    {
+     "id": "jaffle_shop/orders",
+     "rows": 99,
+     "outcome": "refused",
+     "why": null,
+     "codes": [
+      "jinja"
+     ]
+    },
+    {
+     "id": "sushi/customer_revenue_by_day",
+     "rows": 146,
+     "outcome": "refused",
+     "why": "TrinoUserError(type=USER_ERROR, name=SYNTAX_ERROR, message=\"line 16:22: mismatched input 'AS'. Expecting: '('\", query_id=20261222_233339_00801_ze4zz)",
+     "codes": [
+      "jinja"
+     ]
+    },
+    {
+     "id": "sushi/waiter_revenue_by_day",
+     "rows": 62,
+     "outcome": "refused",
+     "why": "TrinoUserError(type=USER_ERROR, name=SYNTAX_ERROR, message=\"line 2:20: mismatched input 'AS'. Expecting: '('\", query_id=20261222_233339_00804_ze4zz)",
+     "codes": [
+      "jinja"
+     ]
+    },
+    {
+     "id": "sushi/waiter_revenue_by_day_v1",
+     "rows": 62,
+     "outcome": "refused",
+     "why": "TrinoUserError(type=USER_ERROR, name=SYNTAX_ERROR, message=\"line 2:20: mismatched input 'AS'. Expecting: '('\", query_id=20261222_233339_00805_ze4zz)",
+     "codes": [
+      "jinja"
+     ]
+    },
+    {
+     "id": "tpcds/q16",
+     "rows": 1,
+     "outcome": "refused",
+     "why": "error 400: b'Error 400 Bad Request: SQL statement is empty'",
+     "codes": [
+      "parse_error"
+     ]
+    },
+    {
+     "id": "tpcds/q26",
+     "rows": 100,
+     "outcome": "warned",
+     "why": "column 3: 94.925 on the old engine, 94.93 on the new one",
+     "codes": [
+      "avg_scale"
+     ]
+    },
+    {
+     "id": "tpcds/q27",
+     "rows": 100,
+     "outcome": "warned",
+     "why": "column 5: 111.355 on the old engine, 111.36 on the new one",
+     "codes": [
+      "avg_scale"
+     ]
+    },
+    {
+     "id": "tpcds/q28",
+     "rows": 1,
+     "outcome": "warned",
+     "why": "column 1: 77.93489782016348 on the old engine, 77.93 on the new one",
+     "codes": [
+      "avg_scale"
+     ]
+    },
+    {
+     "id": "tpcds/q32",
+     "rows": 1,
+     "outcome": "refused",
+     "why": "error 400: b'Error 400 Bad Request: SQL statement is empty'",
+     "codes": [
+      "parse_error"
+     ]
+    },
+    {
+     "id": "tpcds/q47",
+     "rows": 100,
+     "outcome": "warned",
+     "why": "column 7: 56.28888888888889 on the old engine, 56.29 on the new one",
+     "codes": [
+      "avg_scale",
+      "div_scale",
+      "div_zero"
+     ]
+    },
+    {
+     "id": "tpcds/q50",
+     "rows": 2,
+     "outcome": "refused",
+     "why": "error 400: b'Error 400 Bad Request: SQL statement is empty'",
+     "codes": [
+      "parse_error"
+     ]
+    },
+    {
+     "id": "tpcds/q53",
+     "rows": 100,
+     "outcome": "warned",
+     "why": "column 3: 196.3525 on the old engine, 196.35 on the new one",
+     "codes": [
+      "avg_scale",
+      "div_scale",
+      "div_zero"
+     ]
+    },
+    {
+     "id": "tpcds/q57",
+     "rows": 100,
+     "outcome": "warned",
+     "why": "4787 rows on the old engine, 4788 on the new one",
+     "codes": [
+      "avg_scale",
+      "div_scale",
+      "div_zero"
+     ]
+    },
+    {
+     "id": "tpcds/q58",
+     "rows": 0,
+     "outcome": "warned",
+     "why": "TrinoUserError(type=USER_ERROR, name=TYPE_MISMATCH, message=\"line 18:20: Cannot apply operator: date = varchar(10)\", query_id=20261222_233022_00382_ze4zz)",
+     "codes": [
+      "date_text_unsure",
+      "div_scale",
+      "div_zero"
+     ]
+    },
+    {
+     "id": "tpcds/q62",
+     "rows": 6,
+     "outcome": "refused",
+     "why": "error 400: b'Error 400 Bad Request: SQL statement is empty'",
+     "codes": [
+      "parse_error"
+     ]
+    },
+    {
+     "id": "tpcds/q63",
+     "rows": 100,
+     "outcome": "warned",
+     "why": "column 3: 241.17416666666668 on the old engine, 241.17 on the new one",
+     "codes": [
+      "avg_scale",
+      "div_scale",
+      "div_zero"
+     ]
+    },
+    {
+     "id": "tpcds/q7",
+     "rows": 100,
+     "outcome": "warned",
+     "why": "column 3: 49.335 on the old engine, 49.34 on the new one",
+     "codes": [
+      "avg_scale"
+     ]
+    },
+    {
+     "id": "tpcds/q83",
+     "rows": 0,
+     "outcome": "warned",
+     "why": "TrinoUserError(type=USER_ERROR, name=TYPE_MISMATCH, message=\"line 18:24: IN value and list items must be the same type or coercible to a common type. Cannot find common type between date and varchar(10), all types (without duplicates): [date, varchar(10)]\", query_id=20261222_233040_00409_ze4zz)",
+     "codes": [
+      "date_text_unsure",
+      "div_scale",
+      "div_zero"
+     ]
+    },
+    {
+     "id": "tpcds/q89",
+     "rows": 100,
+     "outcome": "warned",
+     "why": "column 8: 51.89666666666667 on the old engine, 51.9 on the new one",
+     "codes": [
+      "avg_scale",
+      "div_scale",
+      "div_zero"
+     ]
+    },
+    {
+     "id": "tpcds/q9",
+     "rows": 1,
+     "outcome": "warned",
+     "why": "column 1: 357.51014580910635 on the old engine, 357.51 on the new one",
+     "codes": [
+      "avg_scale"
+     ]
+    },
+    {
+     "id": "tpcds/q90",
+     "rows": 1,
+     "outcome": "warned",
+     "why": "TrinoUserError(type=USER_ERROR, name=DIVISION_BY_ZERO, message=\"Division by zero\", query_id=20261222_233046_00417_ze4zz)",
+     "codes": [
+      "div_scale",
+      "div_zero"
+     ]
+    },
+    {
+     "id": "tpcds/q92",
+     "rows": 1,
+     "outcome": "refused",
+     "why": "error 400: b'Error 400 Bad Request: SQL statement is empty'",
+     "codes": [
+      "parse_error"
+     ]
+    },
+    {
+     "id": "tpcds/q94",
+     "rows": 1,
+     "outcome": "refused",
+     "why": "error 400: b'Error 400 Bad Request: SQL statement is empty'",
+     "codes": [
+      "parse_error"
+     ]
+    },
+    {
+     "id": "tpcds/q95",
+     "rows": 1,
+     "outcome": "refused",
+     "why": "error 400: b'Error 400 Bad Request: SQL statement is empty'",
+     "codes": [
+      "parse_error"
+     ]
+    },
+    {
+     "id": "tpcds/q99",
+     "rows": 12,
+     "outcome": "refused",
+     "why": "error 400: b'Error 400 Bad Request: SQL statement is empty'",
+     "codes": [
+      "parse_error"
+     ]
+    },
+    {
+     "id": "tpch/q1",
+     "rows": 4,
+     "outcome": "warned",
+     "why": "column 7: 25.575154611454693 on the old engine, 25.58 on the new one",
+     "codes": [
+      "avg_scale"
+     ]
+    }
+   ]
+  },
+  {
+   "from": "duckdb",
+   "to": "postgres",
+   "level": "beta",
+   "queries": 138,
+   "with_rows": 117,
+   "skipped": 2,
+   "same": 124,
+   "refused": 12,
+   "warned": 2,
+   "silent": 0,
+   "failures": [
+    {
+     "id": "jaffle_shop/orders",
+     "rows": 99,
+     "outcome": "refused",
+     "why": null,
+     "codes": [
+      "jinja"
+     ]
+    },
+    {
+     "id": "sushi/customer_revenue_by_day",
+     "rows": 146,
+     "outcome": "refused",
+     "why": "type \"double\" does not exist LINE 17: SUM(ot.total)::DOUBLE AS revenue, /* Revenue from orders m... ^",
+     "codes": [
+      "jinja"
+     ]
+    },
+    {
+     "id": "sushi/waiter_revenue_by_day",
+     "rows": 62,
+     "outcome": "refused",
+     "why": "type \"double\" does not exist LINE 3: SUM(oi.quantity * i.price)::DOUBLE AS revenue, /* Revenue ... ^",
+     "codes": [
+      "jinja"
+     ]
+    },
+    {
+     "id": "sushi/waiter_revenue_by_day_v1",
+     "rows": 62,
+     "outcome": "refused",
+     "why": "type \"double\" does not exist LINE 3: SUM(oi.quantity * i.price)::DOUBLE AS revenue, /* Revenue ... ^",
+     "codes": [
+      "jinja"
+     ]
+    },
+    {
+     "id": "tpcds/q12",
+     "rows": 33,
+     "outcome": "warned",
+     "why": "division by zero",
+     "codes": [
+      "div_zero"
+     ]
+    },
+    {
+     "id": "tpcds/q16",
+     "rows": 1,
+     "outcome": "refused",
+     "why": "the last operation didn't produce records (result status: EMPTY_QUERY)",
+     "codes": [
+      "parse_error"
+     ]
+    },
+    {
+     "id": "tpcds/q32",
+     "rows": 1,
+     "outcome": "refused",
+     "why": "the last operation didn't produce records (result status: EMPTY_QUERY)",
+     "codes": [
+      "parse_error"
+     ]
+    },
+    {
+     "id": "tpcds/q50",
+     "rows": 2,
+     "outcome": "refused",
+     "why": "the last operation didn't produce records (result status: EMPTY_QUERY)",
+     "codes": [
+      "parse_error"
+     ]
+    },
+    {
+     "id": "tpcds/q62",
+     "rows": 6,
+     "outcome": "refused",
+     "why": "the last operation didn't produce records (result status: EMPTY_QUERY)",
+     "codes": [
+      "parse_error"
+     ]
+    },
+    {
+     "id": "tpcds/q90",
+     "rows": 1,
+     "outcome": "warned",
+     "why": "division by zero",
+     "codes": [
+      "div_zero"
+     ]
+    },
+    {
+     "id": "tpcds/q92",
+     "rows": 1,
+     "outcome": "refused",
+     "why": "the last operation didn't produce records (result status: EMPTY_QUERY)",
+     "codes": [
+      "parse_error"
+     ]
+    },
+    {
+     "id": "tpcds/q94",
+     "rows": 1,
+     "outcome": "refused",
+     "why": "the last operation didn't produce records (result status: EMPTY_QUERY)",
+     "codes": [
+      "parse_error"
+     ]
+    },
+    {
+     "id": "tpcds/q95",
+     "rows": 1,
+     "outcome": "refused",
+     "why": "the last operation didn't produce records (result status: EMPTY_QUERY)",
+     "codes": [
+      "parse_error"
+     ]
+    },
+    {
+     "id": "tpcds/q99",
+     "rows": 12,
+     "outcome": "refused",
+     "why": "the last operation didn't produce records (result status: EMPTY_QUERY)",
+     "codes": [
+      "parse_error"
+     ]
+    }
+   ]
+  },
+  {
+   "from": "spark",
+   "to": "duckdb",
+   "level": "beta",
+   "queries": 126,
+   "with_rows": 105,
+   "skipped": 0,
+   "same": 117,
+   "refused": 0,
+   "warned": 9,
+   "silent": 0,
+   "failures": [
+    {
+     "id": "tpcds/q18",
+     "rows": 100,
+     "outcome": "warned",
+     "why": "column 5: 55.586957 on the old engine, 55.58695652173913 on the new one",
+     "codes": [
+      "avg_scale"
+     ]
+    },
+    {
+     "id": "tpcds/q27",
+     "rows": 100,
+     "outcome": "warned",
+     "why": "column 6: 180.002308 on the old engine, 180.00230769230768 on the new one",
+     "codes": [
+      "avg_scale"
+     ]
+    },
+    {
+     "id": "tpcds/q28",
+     "rows": 1,
+     "outcome": "warned",
+     "why": "column 1: 77.934898 on the old engine, 77.93489782016348 on the new one",
+     "codes": [
+      "avg_scale"
+     ]
+    },
+    {
+     "id": "tpcds/q53",
+     "rows": 100,
+     "outcome": "warned",
+     "why": "column 3: 124.183333 on the old engine, 124.18333333333334 on the new one",
+     "codes": [
+      "avg_scale",
+      "div_scale"
+     ]
+    },
+    {
+     "id": "tpcds/q63",
+     "rows": 100,
+     "outcome": "warned",
+     "why": "column 3: 241.174167 on the old engine, 241.17416666666668 on the new one",
+     "codes": [
+      "avg_scale",
+      "div_scale"
+     ]
+    },
+    {
+     "id": "tpcds/q7",
+     "rows": 100,
+     "outcome": "warned",
+     "why": "column 3: 60.566667 on the old engine, 60.56666666666667 on the new one",
+     "codes": [
+      "avg_scale"
+     ]
+    },
+    {
+     "id": "tpcds/q89",
+     "rows": 100,
+     "outcome": "warned",
+     "why": "column 8: 51.896667 on the old engine, 51.89666666666667 on the new one",
+     "codes": [
+      "avg_scale",
+      "div_scale"
+     ]
+    },
+    {
+     "id": "tpch/q1",
+     "rows": 4,
+     "outcome": "warned",
+     "why": "column 7: 25.575155 on the old engine, 25.575154611454693 on the new one",
+     "codes": [
+      "avg_scale"
+     ]
+    },
+    {
+     "id": "tpch/q14",
+     "rows": 1,
+     "outcome": "warned",
+     "why": "column 1: 15.486546 on the old engine, 15.48654581228407 on the new one",
+     "codes": [
+      "div_scale"
+     ]
+    }
+   ]
+  },
+  {
+   "from": "spark",
+   "to": "mysql",
+   "level": "beta",
+   "queries": 126,
+   "with_rows": 105,
+   "skipped": 0,
+   "same": 112,
+   "refused": 1,
+   "warned": 13,
+   "silent": 0,
+   "failures": [
+    {
+     "id": "tpcds/q12",
+     "rows": 42,
+     "outcome": "warned",
+     "why": "column 7: 55.83829633640137 on the old engine, 55.838296 on the new one",
+     "codes": [
+      "collation_eq",
+      "mysql_div_scale",
+      "unsupported"
+     ]
+    },
+    {
+     "id": "tpcds/q20",
+     "rows": 100,
+     "outcome": "warned",
+     "why": "column 6: 45.408713914844384 on the old engine, 45.408714 on the new one",
+     "codes": [
+      "collation_eq",
+      "mysql_div_scale",
+      "unsupported"
+     ]
+    },
+    {
+     "id": "tpcds/q22",
+     "rows": 100,
+     "outcome": "warned",
+     "why": "column 5: 500.3880572829103 on the old engine, 500.3881 on the new one",
+     "codes": [
+      "avg_scale",
+      "collation_eq"
+     ]
+    },
+    {
+     "id": "tpcds/q27",
+     "rows": 100,
+     "outcome": "warned",
+     "why": "column 4: 52.65128205128205 on the old engine, 52.6513 on the new one",
+     "codes": [
+      "avg_scale",
+      "collation_eq"
+     ]
+    },
+    {
+     "id": "tpcds/q34",
+     "rows": 10,
+     "outcome": "warned",
+     "why": "10 rows on the old engine, 19 on the new one",
+     "codes": [
+      "collation_eq",
+      "mysql_div_scale"
+     ]
+    },
+    {
+     "id": "tpcds/q36",
+     "rows": 100,
+     "outcome": "warned",
+     "why": "column 1: -0.4521923971793172 on the old engine, -0.452192 on the new one",
+     "codes": [
+      "collation_eq",
+      "mysql_div_scale"
+     ]
+    },
+    {
+     "id": "tpcds/q39a",
+     "rows": 4,
+     "outcome": "warned",
+     "why": "column 9: 349.3333333333333 on the old engine, 349.3333 on the new one",
+     "codes": [
+      "avg_scale",
+      "collation_eq",
+      "mysql_div_scale"
+     ]
+    },
+    {
+     "id": "tpcds/q49",
+     "rows": 3,
+     "outcome": "warned",
+     "why": "column 3: 0.9420289855072463 on the old engine, 0.94202899 on the new one",
+     "codes": [
+      "collation_eq",
+      "mysql_div_scale",
+      "unsupported"
+     ]
+    },
+    {
+     "id": "tpcds/q59",
+     "rows": 100,
+     "outcome": "warned",
+     "why": "column 4: 0.3858515195295668 on the old engine, 0.385852 on the new one",
+     "codes": [
+      "collation_eq",
+      "mysql_div_scale"
+     ]
+    },
+    {
+     "id": "tpcds/q66",
+     "rows": 1,
+     "outcome": "warned",
+     "why": "column 21: 0.676432781373 on the old engine, 0.676433 on the new one",
+     "codes": [
+      "collation_eq",
+      "mysql_div_scale"
+     ]
+    },
+    {
+     "id": "tpcds/q7",
+     "rows": 100,
+     "outcome": "warned",
+     "why": "column 2: 68.33333333333333 on the old engine, 68.3333 on the new one",
+     "codes": [
+      "avg_scale",
+      "collation_eq"
+     ]
+    },
+    {
+     "id": "tpcds/q97",
+     "rows": 1,
+     "outcome": "refused",
+     "why": "1 rows on the old engine, 2 on the new one",
+     "codes": [
+      "collation_eq",
+      "full_join"
+     ]
+    },
+    {
+     "id": "tpcds/q98",
+     "rows": 190,
+     "outcome": "warned",
+     "why": "column 6: 3.079188121539504 on the old engine, 3.079188 on the new one",
+     "codes": [
+      "collation_eq",
+      "mysql_div_scale",
+      "unsupported"
+     ]
+    },
+    {
+     "id": "tpch/q14",
+     "rows": 1,
+     "outcome": "warned",
+     "why": "column 1: 15.486546 on the old engine, 15.4865458123 on the new one",
+     "codes": [
+      "like_case_warn",
+      "mysql_div_scale"
+     ]
+    }
+   ]
+  },
+  {
+   "from": "spark",
+   "to": "trino",
+   "level": "beta",
+   "queries": 126,
+   "with_rows": 105,
+   "skipped": 0,
+   "same": 111,
+   "refused": 0,
+   "warned": 15,
+   "silent": 0,
+   "failures": [
+    {
+     "id": "tpcds/q18",
+     "rows": 100,
+     "outcome": "warned",
+     "why": "column 5: 55.586957 on the old engine, 55.59 on the new one",
+     "codes": [
+      "avg_scale"
+     ]
+    },
+    {
+     "id": "tpcds/q26",
+     "rows": 100,
+     "outcome": "warned",
+     "why": "column 3: 94.925 on the old engine, 94.93 on the new one",
+     "codes": [
+      "avg_scale"
+     ]
+    },
+    {
+     "id": "tpcds/q27",
+     "rows": 100,
+     "outcome": "warned",
+     "why": "column 5: 111.355 on the old engine, 111.36 on the new one",
+     "codes": [
+      "avg_scale"
+     ]
+    },
+    {
+     "id": "tpcds/q28",
+     "rows": 1,
+     "outcome": "warned",
+     "why": "column 1: 77.934898 on the old engine, 77.93 on the new one",
+     "codes": [
+      "avg_scale"
+     ]
+    },
+    {
+     "id": "tpcds/q47",
+     "rows": 100,
+     "outcome": "warned",
+     "why": "column 7: 56.288889 on the old engine, 56.29 on the new one",
+     "codes": [
+      "avg_scale",
+      "div_scale"
+     ]
+    },
+    {
+     "id": "tpcds/q53",
+     "rows": 100,
+     "outcome": "warned",
+     "why": "column 3: 196.3525 on the old engine, 196.35 on the new one",
+     "codes": [
+      "avg_scale",
+      "div_scale"
+     ]
+    },
+    {
+     "id": "tpcds/q57",
+     "rows": 100,
+     "outcome": "warned",
+     "why": "4787 rows on the old engine, 4788 on the new one",
+     "codes": [
+      "avg_scale",
+      "div_scale"
+     ]
+    },
+    {
+     "id": "tpcds/q58",
+     "rows": 0,
+     "outcome": "warned",
+     "why": "TrinoUserError(type=USER_ERROR, name=TYPE_MISMATCH, message=\"line 20:20: Cannot apply operator: date = varchar(10)\", query_id=20261222_233231_00625_ze4zz)",
+     "codes": [
+      "date_text_unsure",
+      "div_scale"
+     ]
+    },
+    {
+     "id": "tpcds/q63",
+     "rows": 100,
+     "outcome": "warned",
+     "why": "column 3: 241.174167 on the old engine, 241.17 on the new one",
+     "codes": [
+      "avg_scale",
+      "div_scale"
+     ]
+    },
+    {
+     "id": "tpcds/q7",
+     "rows": 100,
+     "outcome": "warned",
+     "why": "column 3: 49.335 on the old engine, 49.34 on the new one",
+     "codes": [
+      "avg_scale"
+     ]
+    },
+    {
+     "id": "tpcds/q83",
+     "rows": 0,
+     "outcome": "warned",
+     "why": "TrinoUserError(type=USER_ERROR, name=TYPE_MISMATCH, message=\"line 20:24: IN value and list items must be the same type or coercible to a common type. Cannot find common type between date and varchar(10), all types (without duplicates): [date, varchar(10)]\", query_id=20261222_233241_00652_ze4zz)",
+     "codes": [
+      "date_text_unsure",
+      "div_scale"
+     ]
+    },
+    {
+     "id": "tpcds/q89",
+     "rows": 100,
+     "outcome": "warned",
+     "why": "column 8: 51.896667 on the old engine, 51.9 on the new one",
+     "codes": [
+      "avg_scale",
+      "div_scale"
+     ]
+    },
+    {
+     "id": "tpcds/q9",
+     "rows": 1,
+     "outcome": "warned",
+     "why": "column 1: 357.510146 on the old engine, 357.51 on the new one",
+     "codes": [
+      "avg_scale"
+     ]
+    },
+    {
+     "id": "tpch/q1",
+     "rows": 4,
+     "outcome": "warned",
+     "why": "column 7: 25.575155 on the old engine, 25.58 on the new one",
+     "codes": [
+      "avg_scale"
+     ]
+    },
+    {
+     "id": "tpch/q14",
+     "rows": 1,
+     "outcome": "warned",
+     "why": "column 1: 15.486546 on the old engine, 15.48654581228407 on the new one",
+     "codes": [
+      "div_scale"
+     ]
+    }
+   ]
+  },
+  {
+   "from": "spark",
+   "to": "postgres",
+   "level": "beta",
+   "queries": 125,
+   "with_rows": 104,
+   "skipped": 1,
+   "same": 116,
+   "refused": 0,
+   "warned": 9,
+   "silent": 0,
+   "failures": [
+    {
+     "id": "tpcds/q18",
+     "rows": 100,
+     "outcome": "warned",
+     "why": "column 5: 55.586957 on the old engine, 55.58695652173913 on the new one",
+     "codes": [
+      "avg_scale",
+      "unsupported"
+     ]
+    },
+    {
+     "id": "tpcds/q27",
+     "rows": 100,
+     "outcome": "warned",
+     "why": "column 6: 180.002308 on the old engine, 180.00230769230768 on the new one",
+     "codes": [
+      "avg_scale"
+     ]
+    },
+    {
+     "id": "tpcds/q28",
+     "rows": 1,
+     "outcome": "warned",
+     "why": "column 1: 77.934898 on the old engine, 77.93489782016348 on the new one",
+     "codes": [
+      "avg_scale"
+     ]
+    },
+    {
+     "id": "tpcds/q53",
+     "rows": 100,
+     "outcome": "warned",
+     "why": "column 3: 124.183333 on the old engine, 124.18333333333334 on the new one",
+     "codes": [
+      "avg_scale",
+      "div_scale"
+     ]
+    },
+    {
+     "id": "tpcds/q63",
+     "rows": 100,
+     "outcome": "warned",
+     "why": "column 3: 241.174167 on the old engine, 241.17416666666668 on the new one",
+     "codes": [
+      "avg_scale",
+      "div_scale"
+     ]
+    },
+    {
+     "id": "tpcds/q7",
+     "rows": 100,
+     "outcome": "warned",
+     "why": "column 3: 60.566667 on the old engine, 60.56666666666667 on the new one",
+     "codes": [
+      "avg_scale"
+     ]
+    },
+    {
+     "id": "tpcds/q89",
+     "rows": 100,
+     "outcome": "warned",
+     "why": "column 8: 51.896667 on the old engine, 51.89666666666667 on the new one",
+     "codes": [
+      "avg_scale",
+      "div_scale"
+     ]
+    },
+    {
+     "id": "tpch/q1",
+     "rows": 4,
+     "outcome": "warned",
+     "why": "column 7: 25.575155 on the old engine, 25.575154611454693 on the new one",
+     "codes": [
+      "avg_scale"
+     ]
+    },
+    {
+     "id": "tpch/q14",
+     "rows": 1,
+     "outcome": "warned",
+     "why": "column 1: 15.486546 on the old engine, 15.48654581228407 on the new one",
+     "codes": [
+      "div_scale"
+     ]
+    }
+   ]
+  },
+  {
+   "from": "postgres",
+   "to": "mysql",
+   "level": "beta",
+   "queries": 123,
+   "with_rows": 102,
+   "skipped": 0,
+   "same": 106,
+   "refused": 1,
+   "warned": 16,
+   "silent": 0,
+   "failures": [
+    {
+     "id": "tpcds/q12",
+     "rows": 42,
+     "outcome": "warned",
+     "why": "column 7: 55.83829633640137 on the old engine, 55.838296 on the new one",
+     "codes": [
+      "collation_eq",
+      "int_div",
+      "mysql_div_scale"
+     ]
+    },
+    {
+     "id": "tpcds/q20",
+     "rows": 100,
+     "outcome": "warned",
+     "why": "column 7: 10.965877528075119 on the old engine, 10.965878 on the new one",
+     "codes": [
+      "collation_eq",
+      "int_div",
+      "mysql_div_scale"
+     ]
+    },
+    {
+     "id": "tpcds/q21",
+     "rows": 19,
+     "outcome": "warned",
+     "why": "19 rows on the old engine, 33 on the new one",
+     "codes": [
+      "collation_eq",
+      "int_div",
+      "mysql_div_scale"
+     ]
+    },
+    {
+     "id": "tpcds/q22",
+     "rows": 100,
+     "outcome": "warned",
+     "why": "column 5: 500.3880572829103 on the old engine, 500.3881 on the new one",
+     "codes": [
+      "avg_scale",
+      "collation_eq"
+     ]
+    },
+    {
+     "id": "tpcds/q28",
+     "rows": 1,
+     "outcome": "warned",
+     "why": "column 1: 77.93489782016348 on the old engine, 77.934898 on the new one",
+     "codes": [
+      "avg_scale",
+      "collation_eq"
+     ]
+    },
+    {
+     "id": "tpcds/q34",
+     "rows": 8,
+     "outcome": "warned",
+     "why": "8 rows on the old engine, 19 on the new one",
+     "codes": [
+      "collation_eq",
+      "int_div",
+      "mysql_div_scale"
+     ]
+    },
+    {
+     "id": "tpcds/q39a",
+     "rows": 4,
+     "outcome": "warned",
+     "why": "column 9: 349.3333333333333 on the old engine, 349.3333 on the new one",
+     "codes": [
+      "avg_scale",
+      "collation_eq",
+      "int_div",
+      "mysql_div_scale"
+     ]
+    },
+    {
+     "id": "tpcds/q49",
+     "rows": 3,
+     "outcome": "warned",
+     "why": "column 3: 0.9420289855072463 on the old engine, 0.94202899 on the new one",
+     "codes": [
+      "collation_eq",
+      "mysql_div_scale",
+      "unsupported"
+     ]
+    },
+    {
+     "id": "tpcds/q53",
+     "rows": 100,
+     "outcome": "warned",
+     "why": "column 3: 124.18333333333334 on the old engine, 124.183333 on the new one",
+     "codes": [
+      "avg_scale",
+      "collation_eq",
+      "int_div",
+      "mysql_div_scale"
+     ]
+    },
+    {
+     "id": "tpcds/q59",
+     "rows": 100,
+     "outcome": "warned",
+     "why": "column 4: 0.3858515195295668 on the old engine, 0.385852 on the new one",
+     "codes": [
+      "collation_eq",
+      "int_div",
+      "mysql_div_scale"
+     ]
+    },
+    {
+     "id": "tpcds/q63",
+     "rows": 100,
+     "outcome": "warned",
+     "why": "column 3: 241.17416666666668 on the old engine, 241.174167 on the new one",
+     "codes": [
+      "avg_scale",
+      "collation_eq",
+      "int_div",
+      "mysql_div_scale"
+     ]
+    },
+    {
+     "id": "tpcds/q66",
+     "rows": 1,
+     "outcome": "warned",
+     "why": "column 21: 0.6764327813726302 on the old engine, 0.676433 on the new one",
+     "codes": [
+      "collation_eq",
+      "int_div",
+      "mysql_div_scale"
+     ]
+    },
+    {
+     "id": "tpcds/q7",
+     "rows": 100,
+     "outcome": "warned",
+     "why": "column 2: 68.33333333333333 on the old engine, 68.3333 on the new one",
+     "codes": [
+      "avg_scale",
+      "collation_eq"
+     ]
+    },
+    {
+     "id": "tpcds/q89",
+     "rows": 100,
+     "outcome": "warned",
+     "why": "column 8: 51.89666666666667 on the old engine, 51.896667 on the new one",
+     "codes": [
+      "avg_scale",
+      "collation_eq",
+      "int_div",
+      "mysql_div_scale"
+     ]
+    },
+    {
+     "id": "tpcds/q97",
+     "rows": 1,
+     "outcome": "refused",
+     "why": "1 rows on the old engine, 2 on the new one",
+     "codes": [
+      "collation_eq",
+      "full_join"
+     ]
+    },
+    {
+     "id": "tpcds/q98",
+     "rows": 199,
+     "outcome": "warned",
+     "why": "column 7: 7.453523879117559 on the old engine, 7.453524 on the new one",
+     "codes": [
+      "collation_eq",
+      "int_div",
+      "mysql_div_scale"
+     ]
+    },
+    {
+     "id": "tpch/q1",
+     "rows": 4,
+     "outcome": "warned",
+     "why": "column 7: 25.575154611454693 on the old engine, 25.575155 on the new one",
+     "codes": [
+      "avg_scale",
+      "collation_eq"
+     ]
+    }
+   ]
+  },
+  {
+   "from": "postgres",
+   "to": "spark",
+   "level": "beta",
+   "queries": 123,
+   "with_rows": 102,
+   "skipped": 0,
+   "same": 114,
+   "refused": 0,
+   "warned": 9,
+   "silent": 0,
+   "failures": [
+    {
+     "id": "tpcds/q21",
+     "rows": 19,
+     "outcome": "warned",
+     "why": "19 rows on the old engine, 33 on the new one",
+     "codes": [
+      "int_div"
+     ]
+    },
+    {
+     "id": "tpcds/q28",
+     "rows": 1,
+     "outcome": "warned",
+     "why": "column 1: 77.93489782016348 on the old engine, 77.934898 on the new one",
+     "codes": [
+      "avg_scale"
+     ]
+    },
+    {
+     "id": "tpcds/q34",
+     "rows": 8,
+     "outcome": "warned",
+     "why": "8 rows on the old engine, 10 on the new one",
+     "codes": [
+      "int_div"
+     ]
+    },
+    {
+     "id": "tpcds/q53",
+     "rows": 100,
+     "outcome": "warned",
+     "why": "column 3: 124.18333333333334 on the old engine, 124.183333 on the new one",
+     "codes": [
+      "avg_scale",
+      "int_div"
+     ]
+    },
+    {
+     "id": "tpcds/q63",
+     "rows": 100,
+     "outcome": "warned",
+     "why": "column 3: 241.17416666666668 on the old engine, 241.174167 on the new one",
+     "codes": [
+      "avg_scale",
+      "int_div"
+     ]
+    },
+    {
+     "id": "tpcds/q7",
+     "rows": 100,
+     "outcome": "warned",
+     "why": "column 3: 60.56666666666667 on the old engine, 60.566667 on the new one",
+     "codes": [
+      "avg_scale"
+     ]
+    },
+    {
+     "id": "tpcds/q89",
+     "rows": 100,
+     "outcome": "warned",
+     "why": "column 8: 51.89666666666667 on the old engine, 51.896667 on the new one",
+     "codes": [
+      "avg_scale",
+      "int_div"
+     ]
+    },
+    {
+     "id": "tpch/q1",
+     "rows": 4,
+     "outcome": "warned",
+     "why": "column 7: 25.575154611454693 on the old engine, 25.575155 on the new one",
+     "codes": [
+      "avg_scale"
+     ]
+    },
+    {
+     "id": "tpch/q14",
+     "rows": 1,
+     "outcome": "warned",
+     "why": "column 1: 15.48654581228407 on the old engine, 15.486546 on the new one",
+     "codes": [
+      "div_scale"
+     ]
+    }
+   ]
+  },
+  {
+   "from": "postgres",
+   "to": "trino",
+   "level": "beta",
+   "queries": 123,
+   "with_rows": 102,
+   "skipped": 0,
+   "same": 104,
+   "refused": 0,
+   "warned": 19,
+   "silent": 0,
+   "failures": [
+    {
+     "id": "tpcds/q12",
+     "rows": 42,
+     "outcome": "warned",
+     "why": "column 7: 55.83829633640137 on the old engine, 55.838296 on the new one",
+     "codes": [
+      "div_scale",
+      "sum_div"
+     ]
+    },
+    {
+     "id": "tpcds/q20",
+     "rows": 100,
+     "outcome": "warned",
+     "why": "column 7: 10.965877528075119 on the old engine, 10.965878 on the new one",
+     "codes": [
+      "div_scale",
+      "sum_div"
+     ]
+    },
+    {
+     "id": "tpcds/q26",
+     "rows": 100,
+     "outcome": "warned",
+     "why": "column 3: 94.925 on the old engine, 94.93 on the new one",
+     "codes": [
+      "avg_scale"
+     ]
+    },
+    {
+     "id": "tpcds/q27",
+     "rows": 100,
+     "outcome": "warned",
+     "why": "column 5: 111.355 on the old engine, 111.36 on the new one",
+     "codes": [
+      "avg_scale"
+     ]
+    },
+    {
+     "id": "tpcds/q28",
+     "rows": 1,
+     "outcome": "warned",
+     "why": "column 1: 77.93489782016348 on the old engine, 77.93 on the new one",
+     "codes": [
+      "avg_scale"
+     ]
+    },
+    {
+     "id": "tpcds/q47",
+     "rows": 100,
+     "outcome": "warned",
+     "why": "column 7: 56.28888888888889 on the old engine, 56.29 on the new one",
+     "codes": [
+      "avg_scale",
+      "div_scale"
+     ]
+    },
+    {
+     "id": "tpcds/q53",
+     "rows": 100,
+     "outcome": "warned",
+     "why": "column 3: 196.3525 on the old engine, 196.35 on the new one",
+     "codes": [
+      "avg_scale",
+      "div_scale"
+     ]
+    },
+    {
+     "id": "tpcds/q57",
+     "rows": 100,
+     "outcome": "warned",
+     "why": "4787 rows on the old engine, 4788 on the new one",
+     "codes": [
+      "avg_scale",
+      "div_scale"
+     ]
+    },
+    {
+     "id": "tpcds/q58",
+     "rows": 0,
+     "outcome": "warned",
+     "why": "TrinoUserError(type=USER_ERROR, name=TYPE_MISMATCH, message=\"line 18:20: Cannot apply operator: date = varchar(10)\", query_id=20261222_233152_00543_ze4zz)",
+     "codes": [
+      "date_text_unsure",
+      "div_scale"
+     ]
+    },
+    {
+     "id": "tpcds/q59",
+     "rows": 100,
+     "outcome": "warned",
+     "why": "column 4: 0.3858515195295668 on the old engine, 0.385852 on the new one",
+     "codes": [
+      "div_scale"
+     ]
+    },
+    {
+     "id": "tpcds/q63",
+     "rows": 100,
+     "outcome": "warned",
+     "why": "column 3: 241.17416666666668 on the old engine, 241.17 on the new one",
+     "codes": [
+      "avg_scale",
+      "div_scale"
+     ]
+    },
+    {
+     "id": "tpcds/q66",
+     "rows": 1,
+     "outcome": "warned",
+     "why": "column 21: 0.6764327813726302 on the old engine, 0.676433 on the new one",
+     "codes": [
+      "div_scale"
+     ]
+    },
+    {
+     "id": "tpcds/q7",
+     "rows": 100,
+     "outcome": "warned",
+     "why": "column 3: 49.335 on the old engine, 49.34 on the new one",
+     "codes": [
+      "avg_scale"
+     ]
+    },
+    {
+     "id": "tpcds/q83",
+     "rows": 0,
+     "outcome": "warned",
+     "why": "TrinoUserError(type=USER_ERROR, name=TYPE_MISMATCH, message=\"line 18:24: IN value and list items must be the same type or coercible to a common type. Cannot find common type between date and varchar(10), all types (without duplicates): [date, varchar(10)]\", query_id=20261222_233200_00557_ze4zz)",
+     "codes": [
+      "date_text_unsure",
+      "div_scale"
+     ]
+    },
+    {
+     "id": "tpcds/q89",
+     "rows": 100,
+     "outcome": "warned",
+     "why": "column 8: 51.89666666666667 on the old engine, 51.9 on the new one",
+     "codes": [
+      "avg_scale",
+      "div_scale"
+     ]
+    },
+    {
+     "id": "tpcds/q9",
+     "rows": 1,
+     "outcome": "warned",
+     "why": "column 1: 357.51014580910635 on the old engine, 357.51 on the new one",
+     "codes": [
+      "avg_scale"
+     ]
+    },
+    {
+     "id": "tpcds/q98",
+     "rows": 199,
+     "outcome": "warned",
+     "why": "column 7: 7.453523879117559 on the old engine, 7.453524 on the new one",
+     "codes": [
+      "div_scale",
+      "sum_div"
+     ]
+    },
+    {
+     "id": "tpch/q1",
+     "rows": 4,
+     "outcome": "warned",
+     "why": "column 7: 25.575154611454693 on the old engine, 25.58 on the new one",
+     "codes": [
+      "avg_scale"
+     ]
+    },
+    {
+     "id": "tpch/q14",
+     "rows": 1,
+     "outcome": "warned",
+     "why": "column 1: 15.48654581228407 on the old engine, 15.486546 on the new one",
+     "codes": [
+      "div_scale",
+      "sum_div"
+     ]
+    }
+   ]
+  },
+  {
+   "from": "mysql",
+   "to": "duckdb",
+   "level": "beta",
+   "queries": 121,
+   "with_rows": 101,
+   "skipped": 0,
+   "same": 101,
+   "refused": 2,
+   "warned": 18,
+   "silent": 0,
+   "failures": [
+    {
+     "id": "tpcds/q12",
+     "rows": 42,
+     "outcome": "warned",
+     "why": "column 7: 55.838296 on the old engine, 55.83829633640138 on the new one",
+     "codes": [
+      "collation_eq",
+      "mysql_div_scale"
+     ]
+    },
+    {
+     "id": "tpcds/q18",
+     "rows": 100,
+     "outcome": "warned",
+     "why": "column 5: 55.586957 on the old engine, 55.58695652173913 on the new one",
+     "codes": [
+      "avg_scale",
+      "collation_eq"
+     ]
+    },
+    {
+     "id": "tpcds/q20",
+     "rows": 100,
+     "outcome": "warned",
+     "why": "column 7: 10.965878 on the old engine, 10.965877528075117 on the new one",
+     "codes": [
+      "collation_eq",
+      "mysql_div_scale"
+     ]
+    },
+    {
+     "id": "tpcds/q22",
+     "rows": 100,
+     "outcome": "warned",
+     "why": "column 5: 500.3881 on the old engine, 500.3880572829103 on the new one",
+     "codes": [
+      "avg_scale",
+      "collation_eq"
+     ]
+    },
+    {
+     "id": "tpcds/q27",
+     "rows": 100,
+     "outcome": "warned",
+     "why": "column 4: 52.6513 on the old engine, 52.65128205128205 on the new one",
+     "codes": [
+      "avg_scale",
+      "collation_eq"
+     ]
+    },
+    {
+     "id": "tpcds/q28",
+     "rows": 1,
+     "outcome": "warned",
+     "why": "column 1: 77.934898 on the old engine, 77.93489782016348 on the new one",
+     "codes": [
+      "avg_scale",
+      "collation_eq"
+     ]
+    },
+    {
+     "id": "tpcds/q34",
+     "rows": 19,
+     "outcome": "warned",
+     "why": "19 rows on the old engine, 10 on the new one",
+     "codes": [
+      "collation_eq",
+      "mysql_div_scale"
+     ]
+    },
+    {
+     "id": "tpcds/q36",
+     "rows": 100,
+     "outcome": "warned",
+     "why": "column 1: -0.452192 on the old engine, -0.4521923971793172 on the new one",
+     "codes": [
+      "collation_eq",
+      "mysql_div_scale"
+     ]
+    },
+    {
+     "id": "tpcds/q39a",
+     "rows": 4,
+     "outcome": "warned",
+     "why": "column 9: 349.3333 on the old engine, 349.3333333333333 on the new one",
+     "codes": [
+      "avg_scale",
+      "collation_eq",
+      "mysql_div_scale"
+     ]
+    },
+    {
+     "id": "tpcds/q49",
+     "rows": 3,
+     "outcome": "warned",
+     "why": "column 3: 0.94202899 on the old engine, 0.9420289855072463 on the new one",
+     "codes": [
+      "collation_eq",
+      "mysql_div_scale"
+     ]
+    },
+    {
+     "id": "tpcds/q5",
+     "rows": 7,
+     "outcome": "refused",
+     "why": "Conversion Error: Could not convert string 'catalog_page' to BOOL LINE 127: 'catalog_page' OR cp_catalog_page_id AS id, ^",
+     "codes": [
+      "collation_eq",
+      "missing_construct"
+     ]
+    },
+    {
+     "id": "tpcds/q53",
+     "rows": 100,
+     "outcome": "warned",
+     "why": "column 3: 124.183333 on the old engine, 124.18333333333334 on the new one",
+     "codes": [
+      "avg_scale",
+      "collation_eq",
+      "mysql_div_scale"
+     ]
+    },
+    {
+     "id": "tpcds/q59",
+     "rows": 100,
+     "outcome": "warned",
+     "why": "column 4: 0.385852 on the old engine, 0.3858515195295668 on the new one",
+     "codes": [
+      "collation_eq",
+      "mysql_div_scale"
+     ]
+    },
+    {
+     "id": "tpcds/q63",
+     "rows": 100,
+     "outcome": "warned",
+     "why": "column 3: 241.174167 on the old engine, 241.17416666666668 on the new one",
+     "codes": [
+      "avg_scale",
+      "collation_eq",
+      "mysql_div_scale"
+     ]
+    },
+    {
+     "id": "tpcds/q66",
+     "rows": 1,
+     "outcome": "warned",
+     "why": "column 21: 0.676433 on the old engine, 0.6764327813726302 on the new one",
+     "codes": [
+      "collation_eq",
+      "mysql_div_scale"
+     ]
+    },
+    {
+     "id": "tpcds/q7",
+     "rows": 100,
+     "outcome": "warned",
+     "why": "column 2: 68.3333 on the old engine, 68.33333333333333 on the new one",
+     "codes": [
+      "avg_scale",
+      "collation_eq"
+     ]
+    },
+    {
+     "id": "tpcds/q80",
+     "rows": 7,
+     "outcome": "refused",
+     "why": "Conversion Error: Could not convert string 'web_site' to BOOL LINE 96: 'web_site' OR web_site_id AS id, ^",
+     "codes": [
+      "collation_eq",
+      "missing_construct"
+     ]
+    },
+    {
+     "id": "tpcds/q89",
+     "rows": 100,
+     "outcome": "warned",
+     "why": "column 8: 51.896667 on the old engine, 51.89666666666667 on the new one",
+     "codes": [
+      "avg_scale",
+      "collation_eq",
+      "mysql_div_scale"
+     ]
+    },
+    {
+     "id": "tpcds/q98",
+     "rows": 199,
+     "outcome": "warned",
+     "why": "column 7: 7.453524 on the old engine, 7.453523879117559 on the new one",
+     "codes": [
+      "collation_eq",
+      "mysql_div_scale"
+     ]
+    },
+    {
+     "id": "tpch/q1",
+     "rows": 4,
+     "outcome": "warned",
+     "why": "column 7: 25.575155 on the old engine, 25.575154611454693 on the new one",
+     "codes": [
+      "avg_scale",
+      "collation_eq"
+     ]
+    }
+   ]
+  },
+  {
+   "from": "mysql",
+   "to": "spark",
+   "level": "beta",
+   "queries": 121,
+   "with_rows": 101,
+   "skipped": 0,
+   "same": 106,
+   "refused": 2,
+   "warned": 13,
+   "silent": 0,
+   "failures": [
+    {
+     "id": "tpcds/q12",
+     "rows": 42,
+     "outcome": "warned",
+     "why": "column 7: 55.838296 on the old engine, 55.83829633640137 on the new one",
+     "codes": [
+      "collation_eq",
+      "mysql_div_scale"
+     ]
+    },
+    {
+     "id": "tpcds/q20",
+     "rows": 100,
+     "outcome": "warned",
+     "why": "column 7: 10.965878 on the old engine, 10.965877528075119 on the new one",
+     "codes": [
+      "collation_eq",
+      "mysql_div_scale"
+     ]
+    },
+    {
+     "id": "tpcds/q22",
+     "rows": 100,
+     "outcome": "warned",
+     "why": "column 5: 500.3881 on the old engine, 500.3880572829103 on the new one",
+     "codes": [
+      "avg_scale",
+      "collation_eq"
+     ]
+    },
+    {
+     "id": "tpcds/q27",
+     "rows": 100,
+     "outcome": "warned",
+     "why": "column 4: 52.6513 on the old engine, 52.65128205128205 on the new one",
+     "codes": [
+      "avg_scale",
+      "collation_eq"
+     ]
+    },
+    {
+     "id": "tpcds/q34",
+     "rows": 19,
+     "outcome": "warned",
+     "why": "19 rows on the old engine, 10 on the new one",
+     "codes": [
+      "collation_eq",
+      "mysql_div_scale"
+     ]
+    },
+    {
+     "id": "tpcds/q36",
+     "rows": 100,
+     "outcome": "warned",
+     "why": "column 1: -0.452192 on the old engine, -0.4521923971793172 on the new one",
+     "codes": [
+      "collation_eq",
+      "mysql_div_scale"
+     ]
+    },
+    {
+     "id": "tpcds/q39a",
+     "rows": 4,
+     "outcome": "warned",
+     "why": "column 9: 349.3333 on the old engine, 349.3333333333333 on the new one",
+     "codes": [
+      "avg_scale",
+      "collation_eq",
+      "mysql_div_scale"
+     ]
+    },
+    {
+     "id": "tpcds/q49",
+     "rows": 3,
+     "outcome": "warned",
+     "why": "column 3: 0.94202899 on the old engine, 0.9420289855072463 on the new one",
+     "codes": [
+      "collation_eq",
+      "mysql_div_scale"
+     ]
+    },
+    {
+     "id": "tpcds/q5",
+     "rows": 7,
+     "outcome": "refused",
+     "why": "[DATATYPE_MISMATCH.BINARY_OP_WRONG_TYPE] Cannot resolve \"(store OR s_store_id)\" due to data type mismatch: the binary operator requires the input type \"BOOLEAN\", not \"STRING\". SQLSTATE: 42K09; line 117 pos 4; 'GlobalLimit 100 +- 'LocalLimit 100 +- 'Sort ['channel ASC NULLS FIRST, 'id ASC NULLS FIRST",
+     "codes": [
+      "collation_eq",
+      "missing_construct"
+     ]
+    },
+    {
+     "id": "tpcds/q59",
+     "rows": 100,
+     "outcome": "warned",
+     "why": "column 4: 0.385852 on the old engine, 0.3858515195295668 on the new one",
+     "codes": [
+      "collation_eq",
+      "mysql_div_scale"
+     ]
+    },
+    {
+     "id": "tpcds/q66",
+     "rows": 1,
+     "outcome": "warned",
+     "why": "column 21: 0.676433 on the old engine, 0.676432781373 on the new one",
+     "codes": [
+      "collation_eq",
+      "mysql_div_scale"
+     ]
+    },
+    {
+     "id": "tpcds/q7",
+     "rows": 100,
+     "outcome": "warned",
+     "why": "column 2: 68.3333 on the old engine, 68.33333333333333 on the new one",
+     "codes": [
+      "avg_scale",
+      "collation_eq"
+     ]
+    },
+    {
+     "id": "tpcds/q80",
+     "rows": 7,
+     "outcome": "refused",
+     "why": "[DATATYPE_MISMATCH.BINARY_OP_WRONG_TYPE] Cannot resolve \"(store OR store_id)\" due to data type mismatch: the binary operator requires the input type \"BOOLEAN\", not \"STRING\". SQLSTATE: 42K09; line 80 pos 4; 'GlobalLimit 100 +- 'LocalLimit 100 +- 'Sort ['channel ASC NULLS FIRST, 'id ASC NULLS FIRST], ",
+     "codes": [
+      "collation_eq",
+      "missing_construct"
+     ]
+    },
+    {
+     "id": "tpcds/q98",
+     "rows": 199,
+     "outcome": "warned",
+     "why": "column 7: 7.453524 on the old engine, 7.453523879117559 on the new one",
+     "codes": [
+      "collation_eq",
+      "mysql_div_scale"
+     ]
+    },
+    {
+     "id": "tpch/q14",
+     "rows": 1,
+     "outcome": "warned",
+     "why": "column 1: 15.4865458123 on the old engine, 15.486546 on the new one",
+     "codes": [
+      "mysql_div_scale"
+     ]
+    }
+   ]
+  },
+  {
+   "from": "mysql",
+   "to": "trino",
+   "level": "beta",
+   "queries": 121,
+   "with_rows": 101,
+   "skipped": 0,
+   "same": 95,
+   "refused": 2,
+   "warned": 24,
+   "silent": 0,
+   "failures": [
+    {
+     "id": "tpcds/q12",
+     "rows": 42,
+     "outcome": "warned",
+     "why": "column 7: 55.838296 on the old engine, 55.83829633640138 on the new one",
+     "codes": [
+      "collation_eq",
+      "mysql_div_scale"
+     ]
+    },
+    {
+     "id": "tpcds/q18",
+     "rows": 100,
+     "outcome": "warned",
+     "why": "column 5: 55.586957 on the old engine, 55.59 on the new one",
+     "codes": [
+      "avg_scale",
+      "collation_eq"
+     ]
+    },
+    {
+     "id": "tpcds/q20",
+     "rows": 100,
+     "outcome": "warned",
+     "why": "column 7: 10.965878 on the old engine, 10.965877528075117 on the new one",
+     "codes": [
+      "collation_eq",
+      "mysql_div_scale"
+     ]
+    },
+    {
+     "id": "tpcds/q22",
+     "rows": 100,
+     "outcome": "warned",
+     "why": "column 5: 500.3881 on the old engine, 500.3880572829103 on the new one",
+     "codes": [
+      "avg_scale",
+      "collation_eq"
+     ]
+    },
+    {
+     "id": "tpcds/q26",
+     "rows": 100,
+     "outcome": "warned",
+     "why": "column 3: 94.925 on the old engine, 94.93 on the new one",
+     "codes": [
+      "avg_scale",
+      "collation_eq"
+     ]
+    },
+    {
+     "id": "tpcds/q27",
+     "rows": 100,
+     "outcome": "warned",
+     "why": "column 5: 111.355 on the old engine, 111.36 on the new one",
+     "codes": [
+      "avg_scale",
+      "collation_eq"
+     ]
+    },
+    {
+     "id": "tpcds/q28",
+     "rows": 1,
+     "outcome": "warned",
+     "why": "column 1: 77.934898 on the old engine, 77.93 on the new one",
+     "codes": [
+      "avg_scale",
+      "collation_eq"
+     ]
+    },
+    {
+     "id": "tpcds/q34",
+     "rows": 19,
+     "outcome": "warned",
+     "why": "19 rows on the old engine, 10 on the new one",
+     "codes": [
+      "collation_eq",
+      "mysql_div_scale"
+     ]
+    },
+    {
+     "id": "tpcds/q36",
+     "rows": 100,
+     "outcome": "warned",
+     "why": "column 1: -0.452192 on the old engine, -0.4521923971793172 on the new one",
+     "codes": [
+      "collation_eq",
+      "mysql_div_scale"
+     ]
+    },
+    {
+     "id": "tpcds/q39a",
+     "rows": 4,
+     "outcome": "warned",
+     "why": "column 9: 349.3333 on the old engine, 349.3333333333333 on the new one",
+     "codes": [
+      "avg_scale",
+      "collation_eq",
+      "mysql_div_scale"
+     ]
+    },
+    {
+     "id": "tpcds/q47",
+     "rows": 100,
+     "outcome": "warned",
+     "why": "column 7: 56.288889 on the old engine, 56.29 on the new one",
+     "codes": [
+      "avg_scale",
+      "collation_eq",
+      "mysql_div_scale"
+     ]
+    },
+    {
+     "id": "tpcds/q49",
+     "rows": 3,
+     "outcome": "warned",
+     "why": "column 3: 0.94202899 on the old engine, 0.9420289855072463 on the new one",
+     "codes": [
+      "collation_eq",
+      "mysql_div_scale"
+     ]
+    },
+    {
+     "id": "tpcds/q5",
+     "rows": 7,
+     "outcome": "refused",
+     "why": "TrinoUserError(type=USER_ERROR, name=TYPE_MISMATCH, message=\"line 117:5: Logical expression term must evaluate to a boolean (actual: varchar(5))\", query_id=20261222_233112_00463_ze4zz)",
+     "codes": [
+      "collation_eq",
+      "missing_construct"
+     ]
+    },
+    {
+     "id": "tpcds/q53",
+     "rows": 100,
+     "outcome": "warned",
+     "why": "column 3: 196.3525 on the old engine, 196.35 on the new one",
+     "codes": [
+      "avg_scale",
+      "collation_eq",
+      "mysql_div_scale"
+     ]
+    },
+    {
+     "id": "tpcds/q57",
+     "rows": 100,
+     "outcome": "warned",
+     "why": "4787 rows on the old engine, 4788 on the new one",
+     "codes": [
+      "avg_scale",
+      "collation_eq",
+      "mysql_div_scale"
+     ]
+    },
+    {
+     "id": "tpcds/q58",
+     "rows": 0,
+     "outcome": "warned",
+     "why": "TrinoUserError(type=USER_ERROR, name=TYPE_MISMATCH, message=\"line 18:20: Cannot apply operator: date = varchar(10)\", query_id=20261222_233114_00470_ze4zz)",
+     "codes": [
+      "collation_eq",
+      "date_text_unsure",
+      "mysql_div_scale"
+     ]
+    },
+    {
+     "id": "tpcds/q59",
+     "rows": 100,
+     "outcome": "warned",
+     "why": "column 4: 0.385852 on the old engine, 0.3858515195295668 on the new one",
+     "codes": [
+      "collation_eq",
+      "mysql_div_scale"
+     ]
+    },
+    {
+     "id": "tpcds/q63",
+     "rows": 100,
+     "outcome": "warned",
+     "why": "column 3: 241.174167 on the old engine, 241.17 on the new one",
+     "codes": [
+      "avg_scale",
+      "collation_eq",
+      "mysql_div_scale"
+     ]
+    },
+    {
+     "id": "tpcds/q66",
+     "rows": 1,
+     "outcome": "warned",
+     "why": "column 21: 0.676433 on the old engine, 0.6764327813726302 on the new one",
+     "codes": [
+      "collation_eq",
+      "mysql_div_scale"
+     ]
+    },
+    {
+     "id": "tpcds/q7",
+     "rows": 100,
+     "outcome": "warned",
+     "why": "column 3: 49.335 on the old engine, 49.34 on the new one",
+     "codes": [
+      "avg_scale",
+      "collation_eq"
+     ]
+    },
+    {
+     "id": "tpcds/q80",
+     "rows": 7,
+     "outcome": "refused",
+     "why": "TrinoUserError(type=USER_ERROR, name=TYPE_MISMATCH, message=\"line 80:5: Logical expression term must evaluate to a boolean (actual: varchar(5))\", query_id=20261222_233128_00495_ze4zz)",
+     "codes": [
+      "collation_eq",
+      "missing_construct"
+     ]
+    },
+    {
+     "id": "tpcds/q83",
+     "rows": 0,
+     "outcome": "warned",
+     "why": "TrinoUserError(type=USER_ERROR, name=TYPE_MISMATCH, message=\"line 18:24: IN value and list items must be the same type or coercible to a common type. Cannot find common type between date and varchar(10), all types (without duplicates): [date, varchar(10)]\", query_id=20261222_233128_00498_ze4zz)",
+     "codes": [
+      "collation_eq",
+      "date_text_unsure",
+      "mysql_div_scale"
+     ]
+    },
+    {
+     "id": "tpcds/q89",
+     "rows": 100,
+     "outcome": "warned",
+     "why": "column 8: 51.896667 on the old engine, 51.9 on the new one",
+     "codes": [
+      "avg_scale",
+      "collation_eq",
+      "mysql_div_scale"
+     ]
+    },
+    {
+     "id": "tpcds/q9",
+     "rows": 1,
+     "outcome": "warned",
+     "why": "column 1: 357.510146 on the old engine, 357.51 on the new one",
+     "codes": [
+      "avg_scale"
+     ]
+    },
+    {
+     "id": "tpcds/q98",
+     "rows": 199,
+     "outcome": "warned",
+     "why": "column 7: 7.453524 on the old engine, 7.453523879117559 on the new one",
+     "codes": [
+      "collation_eq",
+      "mysql_div_scale"
+     ]
+    },
+    {
+     "id": "tpch/q1",
+     "rows": 4,
+     "outcome": "warned",
+     "why": "column 7: 25.575155 on the old engine, 25.58 on the new one",
+     "codes": [
+      "avg_scale",
+      "collation_eq"
+     ]
+    }
+   ]
+  },
+  {
+   "from": "trino",
+   "to": "duckdb",
+   "level": "beta",
+   "queries": 120,
+   "with_rows": 101,
+   "skipped": 0,
+   "same": 100,
+   "refused": 0,
+   "warned": 20,
+   "silent": 0,
+   "failures": [
+    {
+     "id": "tpcds/q12",
+     "rows": 42,
+     "outcome": "warned",
+     "why": "column 7: 55.838296 on the old engine, 55.83829633640138 on the new one",
+     "codes": [
+      "int_div"
+     ]
+    },
+    {
+     "id": "tpcds/q20",
+     "rows": 100,
+     "outcome": "warned",
+     "why": "column 7: 10.965878 on the old engine, 10.965877528075117 on the new one",
+     "codes": [
+      "int_div"
+     ]
+    },
+    {
+     "id": "tpcds/q21",
+     "rows": 19,
+     "outcome": "warned",
+     "why": "19 rows on the old engine, 33 on the new one",
+     "codes": [
+      "int_div"
+     ]
+    },
+    {
+     "id": "tpcds/q26",
+     "rows": 100,
+     "outcome": "warned",
+     "why": "column 3: 94.93 on the old engine, 94.925 on the new one",
+     "codes": [
+      "avg_scale"
+     ]
+    },
+    {
+     "id": "tpcds/q27",
+     "rows": 100,
+     "outcome": "warned",
+     "why": "column 5: 111.36 on the old engine, 111.355 on the new one",
+     "codes": [
+      "avg_scale"
+     ]
+    },
+    {
+     "id": "tpcds/q28",
+     "rows": 1,
+     "outcome": "warned",
+     "why": "column 1: 77.93 on the old engine, 77.93489782016348 on the new one",
+     "codes": [
+      "avg_scale"
+     ]
+    },
+    {
+     "id": "tpcds/q34",
+     "rows": 8,
+     "outcome": "warned",
+     "why": "8 rows on the old engine, 10 on the new one",
+     "codes": [
+      "int_div"
+     ]
+    },
+    {
+     "id": "tpcds/q36",
+     "rows": 100,
+     "outcome": "warned",
+     "why": "column 1: -0.452192 on the old engine, -0.4521923971793172 on the new one",
+     "codes": [
+      "int_div"
+     ]
+    },
+    {
+     "id": "tpcds/q47",
+     "rows": 100,
+     "outcome": "warned",
+     "why": "column 7: 56.29 on the old engine, 56.28888888888889 on the new one",
+     "codes": [
+      "avg_scale",
+      "int_div"
+     ]
+    },
+    {
+     "id": "tpcds/q53",
+     "rows": 100,
+     "outcome": "warned",
+     "why": "column 3: 196.35 on the old engine, 196.3525 on the new one",
+     "codes": [
+      "avg_scale",
+      "int_div"
+     ]
+    },
+    {
+     "id": "tpcds/q57",
+     "rows": 100,
+     "outcome": "warned",
+     "why": "4788 rows on the old engine, 4787 on the new one",
+     "codes": [
+      "avg_scale",
+      "int_div"
+     ]
+    },
+    {
+     "id": "tpcds/q59",
+     "rows": 100,
+     "outcome": "warned",
+     "why": "column 4: 0.385852 on the old engine, 0.3858515195295668 on the new one",
+     "codes": [
+      "int_div"
+     ]
+    },
+    {
+     "id": "tpcds/q63",
+     "rows": 100,
+     "outcome": "warned",
+     "why": "column 3: 241.17 on the old engine, 241.17416666666668 on the new one",
+     "codes": [
+      "avg_scale",
+      "int_div"
+     ]
+    },
+    {
+     "id": "tpcds/q66",
+     "rows": 1,
+     "outcome": "warned",
+     "why": "column 21: 0.676433 on the old engine, 0.6764327813726302 on the new one",
+     "codes": [
+      "int_div"
+     ]
+    },
+    {
+     "id": "tpcds/q7",
+     "rows": 100,
+     "outcome": "warned",
+     "why": "column 3: 49.34 on the old engine, 49.335 on the new one",
+     "codes": [
+      "avg_scale"
+     ]
+    },
+    {
+     "id": "tpcds/q89",
+     "rows": 100,
+     "outcome": "warned",
+     "why": "column 8: 51.9 on the old engine, 51.89666666666667 on the new one",
+     "codes": [
+      "avg_scale",
+      "int_div"
+     ]
+    },
+    {
+     "id": "tpcds/q9",
+     "rows": 1,
+     "outcome": "warned",
+     "why": "column 1: 357.51 on the old engine, 357.51014580910635 on the new one",
+     "codes": [
+      "avg_scale"
+     ]
+    },
+    {
+     "id": "tpcds/q98",
+     "rows": 199,
+     "outcome": "warned",
+     "why": "column 7: 7.453524 on the old engine, 7.453523879117559 on the new one",
+     "codes": [
+      "int_div"
+     ]
+    },
+    {
+     "id": "tpch/q1",
+     "rows": 4,
+     "outcome": "warned",
+     "why": "column 7: 25.58 on the old engine, 25.575154611454693 on the new one",
+     "codes": [
+      "avg_scale"
+     ]
+    },
+    {
+     "id": "tpch/q14",
+     "rows": 1,
+     "outcome": "warned",
+     "why": "column 1: 15.486546 on the old engine, 15.48654581228407 on the new one",
+     "codes": [
+      "div_scale"
+     ]
+    }
+   ]
+  },
+  {
+   "from": "trino",
+   "to": "mysql",
+   "level": "beta",
+   "queries": 120,
+   "with_rows": 101,
+   "skipped": 0,
+   "same": 102,
+   "refused": 1,
+   "warned": 17,
+   "silent": 0,
+   "failures": [
+    {
+     "id": "tpcds/q21",
+     "rows": 19,
+     "outcome": "warned",
+     "why": "19 rows on the old engine, 33 on the new one",
+     "codes": [
+      "collation_eq",
+      "int_div",
+      "mysql_div_scale"
+     ]
+    },
+    {
+     "id": "tpcds/q22",
+     "rows": 100,
+     "outcome": "warned",
+     "why": "column 5: 500.3880572829103 on the old engine, 500.3881 on the new one",
+     "codes": [
+      "avg_scale",
+      "collation_eq"
+     ]
+    },
+    {
+     "id": "tpcds/q26",
+     "rows": 100,
+     "outcome": "warned",
+     "why": "column 3: 94.93 on the old engine, 94.925 on the new one",
+     "codes": [
+      "avg_scale",
+      "collation_eq"
+     ]
+    },
+    {
+     "id": "tpcds/q27",
+     "rows": 100,
+     "outcome": "warned",
+     "why": "column 5: 111.36 on the old engine, 111.355 on the new one",
+     "codes": [
+      "avg_scale",
+      "collation_eq"
+     ]
+    },
+    {
+     "id": "tpcds/q28",
+     "rows": 1,
+     "outcome": "warned",
+     "why": "column 1: 77.93 on the old engine, 77.934898 on the new one",
+     "codes": [
+      "avg_scale",
+      "collation_eq"
+     ]
+    },
+    {
+     "id": "tpcds/q34",
+     "rows": 8,
+     "outcome": "warned",
+     "why": "8 rows on the old engine, 19 on the new one",
+     "codes": [
+      "collation_eq",
+      "int_div",
+      "mysql_div_scale"
+     ]
+    },
+    {
+     "id": "tpcds/q39a",
+     "rows": 4,
+     "outcome": "warned",
+     "why": "column 9: 349.3333333333333 on the old engine, 349.3333 on the new one",
+     "codes": [
+      "avg_scale",
+      "collation_eq",
+      "int_div",
+      "mysql_div_scale"
+     ]
+    },
+    {
+     "id": "tpcds/q47",
+     "rows": 100,
+     "outcome": "warned",
+     "why": "column 7: 56.29 on the old engine, 56.288889 on the new one",
+     "codes": [
+      "avg_scale",
+      "collation_eq",
+      "int_div",
+      "mysql_div_scale",
+      "unsupported"
+     ]
+    },
+    {
+     "id": "tpcds/q49",
+     "rows": 3,
+     "outcome": "warned",
+     "why": "column 3: 0.9420289855072463 on the old engine, 0.94202899 on the new one",
+     "codes": [
+      "collation_eq",
+      "mysql_div_scale",
+      "unsupported"
+     ]
+    },
+    {
+     "id": "tpcds/q53",
+     "rows": 100,
+     "outcome": "warned",
+     "why": "column 3: 196.35 on the old engine, 196.3525 on the new one",
+     "codes": [
+      "avg_scale",
+      "collation_eq",
+      "int_div",
+      "mysql_div_scale"
+     ]
+    },
+    {
+     "id": "tpcds/q57",
+     "rows": 100,
+     "outcome": "warned",
+     "why": "4788 rows on the old engine, 4787 on the new one",
+     "codes": [
+      "avg_scale",
+      "collation_eq",
+      "int_div",
+      "mysql_div_scale",
+      "unsupported"
+     ]
+    },
+    {
+     "id": "tpcds/q63",
+     "rows": 100,
+     "outcome": "warned",
+     "why": "column 3: 241.17 on the old engine, 241.174167 on the new one",
+     "codes": [
+      "avg_scale",
+      "collation_eq",
+      "int_div",
+      "mysql_div_scale"
+     ]
+    },
+    {
+     "id": "tpcds/q7",
+     "rows": 100,
+     "outcome": "warned",
+     "why": "column 3: 49.34 on the old engine, 49.335 on the new one",
+     "codes": [
+      "avg_scale",
+      "collation_eq"
+     ]
+    },
+    {
+     "id": "tpcds/q89",
+     "rows": 100,
+     "outcome": "warned",
+     "why": "column 8: 51.9 on the old engine, 51.896667 on the new one",
+     "codes": [
+      "avg_scale",
+      "collation_eq",
+      "int_div",
+      "mysql_div_scale"
+     ]
+    },
+    {
+     "id": "tpcds/q9",
+     "rows": 1,
+     "outcome": "warned",
+     "why": "column 1: 357.51 on the old engine, 357.510146 on the new one",
+     "codes": [
+      "avg_scale"
+     ]
+    },
+    {
+     "id": "tpcds/q97",
+     "rows": 1,
+     "outcome": "refused",
+     "why": "1 rows on the old engine, 2 on the new one",
+     "codes": [
+      "collation_eq",
+      "full_join"
+     ]
+    },
+    {
+     "id": "tpch/q1",
+     "rows": 4,
+     "outcome": "warned",
+     "why": "column 7: 25.58 on the old engine, 25.575155 on the new one",
+     "codes": [
+      "avg_scale",
+      "collation_eq"
+     ]
+    },
+    {
+     "id": "tpch/q14",
+     "rows": 1,
+     "outcome": "warned",
+     "why": "column 1: 15.486546 on the old engine, 15.4865458123 on the new one",
+     "codes": [
+      "like_case_warn",
+      "mysql_div_scale"
+     ]
+    }
+   ]
+  },
+  {
+   "from": "trino",
+   "to": "postgres",
+   "level": "beta",
+   "queries": 119,
+   "with_rows": 100,
+   "skipped": 1,
+   "same": 101,
+   "refused": 0,
+   "warned": 18,
+   "silent": 0,
+   "failures": [
+    {
+     "id": "tpcds/q12",
+     "rows": 42,
+     "outcome": "warned",
+     "why": "column 7: 55.838296 on the old engine, 55.83829633640137 on the new one",
+     "codes": [
+      "div_scale",
+      "sum_div"
+     ]
+    },
+    {
+     "id": "tpcds/q20",
+     "rows": 100,
+     "outcome": "warned",
+     "why": "column 7: 10.965878 on the old engine, 10.965877528075119 on the new one",
+     "codes": [
+      "div_scale",
+      "sum_div"
+     ]
+    },
+    {
+     "id": "tpcds/q26",
+     "rows": 100,
+     "outcome": "warned",
+     "why": "column 3: 94.93 on the old engine, 94.925 on the new one",
+     "codes": [
+      "avg_scale"
+     ]
+    },
+    {
+     "id": "tpcds/q27",
+     "rows": 100,
+     "outcome": "warned",
+     "why": "column 5: 111.36 on the old engine, 111.355 on the new one",
+     "codes": [
+      "avg_scale"
+     ]
+    },
+    {
+     "id": "tpcds/q28",
+     "rows": 1,
+     "outcome": "warned",
+     "why": "column 1: 77.93 on the old engine, 77.93489782016348 on the new one",
+     "codes": [
+      "avg_scale"
+     ]
+    },
+    {
+     "id": "tpcds/q36",
+     "rows": 100,
+     "outcome": "warned",
+     "why": "column 1: -0.452192 on the old engine, -0.4521923971793172 on the new one",
+     "codes": [
+      "div_scale",
+      "sum_div"
+     ]
+    },
+    {
+     "id": "tpcds/q47",
+     "rows": 100,
+     "outcome": "warned",
+     "why": "column 7: 56.29 on the old engine, 56.28888888888889 on the new one",
+     "codes": [
+      "avg_scale",
+      "div_scale"
+     ]
+    },
+    {
+     "id": "tpcds/q53",
+     "rows": 100,
+     "outcome": "warned",
+     "why": "column 3: 196.35 on the old engine, 196.3525 on the new one",
+     "codes": [
+      "avg_scale",
+      "div_scale"
+     ]
+    },
+    {
+     "id": "tpcds/q57",
+     "rows": 100,
+     "outcome": "warned",
+     "why": "4788 rows on the old engine, 4787 on the new one",
+     "codes": [
+      "avg_scale",
+      "div_scale"
+     ]
+    },
+    {
+     "id": "tpcds/q59",
+     "rows": 100,
+     "outcome": "warned",
+     "why": "column 4: 0.385852 on the old engine, 0.3858515195295668 on the new one",
+     "codes": [
+      "div_scale"
+     ]
+    },
+    {
+     "id": "tpcds/q63",
+     "rows": 100,
+     "outcome": "warned",
+     "why": "column 3: 241.17 on the old engine, 241.17416666666668 on the new one",
+     "codes": [
+      "avg_scale",
+      "div_scale"
+     ]
+    },
+    {
+     "id": "tpcds/q66",
+     "rows": 1,
+     "outcome": "warned",
+     "why": "column 21: 0.676433 on the old engine, 0.6764327813726302 on the new one",
+     "codes": [
+      "div_scale"
+     ]
+    },
+    {
+     "id": "tpcds/q7",
+     "rows": 100,
+     "outcome": "warned",
+     "why": "column 3: 49.34 on the old engine, 49.335 on the new one",
+     "codes": [
+      "avg_scale"
+     ]
+    },
+    {
+     "id": "tpcds/q89",
+     "rows": 100,
+     "outcome": "warned",
+     "why": "column 8: 51.9 on the old engine, 51.89666666666667 on the new one",
+     "codes": [
+      "avg_scale",
+      "div_scale"
+     ]
+    },
+    {
+     "id": "tpcds/q9",
+     "rows": 1,
+     "outcome": "warned",
+     "why": "column 1: 357.51 on the old engine, 357.51014580910635 on the new one",
+     "codes": [
+      "avg_scale"
+     ]
+    },
+    {
+     "id": "tpcds/q98",
+     "rows": 199,
+     "outcome": "warned",
+     "why": "column 7: 7.453524 on the old engine, 7.453523879117559 on the new one",
+     "codes": [
+      "div_scale",
+      "sum_div"
+     ]
+    },
+    {
+     "id": "tpch/q1",
+     "rows": 4,
+     "outcome": "warned",
+     "why": "column 7: 25.58 on the old engine, 25.575154611454693 on the new one",
+     "codes": [
+      "avg_scale"
+     ]
+    },
+    {
+     "id": "tpch/q14",
+     "rows": 1,
+     "outcome": "warned",
+     "why": "column 1: 15.486546 on the old engine, 15.48654581228407 on the new one",
+     "codes": [
+      "div_scale",
+      "sum_div"
+     ]
+    }
+   ]
+  },
+  {
+   "from": "tsql",
+   "to": "spark",
+   "level": "beta",
+   "queries": 22,
+   "with_rows": 16,
+   "skipped": 0,
+   "same": 20,
+   "refused": 0,
+   "warned": 2,
+   "silent": 0,
+   "failures": [
+    {
+     "id": "tpcds/q34",
+     "rows": 12,
+     "outcome": "warned",
+     "why": "12 rows on the old engine, 10 on the new one",
+     "codes": [
+      "collation_eq",
+      "int_div"
+     ]
+    },
+    {
+     "id": "tpcds/q9",
+     "rows": 1,
+     "outcome": "warned",
+     "why": "column 1: 357.510145 on the old engine, 357.510146 on the new one",
+     "codes": [
+      "avg_scale",
+      "tsql_avg_int"
+     ]
+    }
+   ]
+  }
+ ]
+}

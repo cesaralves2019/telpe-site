@@ -195,3 +195,90 @@ def test_free_compares_three_and_pro_compares_all(tmp_path, monkeypatch, capsys)
     assert cli.main(argv) == 0
     assert len(json.loads((tmp_path / "r.json").read_text())) == 5
     assert "not compared" not in capsys.readouterr().out
+
+# ---------------------------------------------------------------- phase 5: columns left out, text and dates, sample rows
+
+def pair_of(tmp_path, build_src, build_dst, sql, src="sqlite", dst="sqlite", **kw):
+    for name, build in (("a.db", build_src), ("b.db", build_dst)):
+        c = sqlite3.connect(tmp_path / name)
+        c.executescript(build)
+        c.commit()
+        c.close()
+    import shiftproof as S
+    text = json.loads(S.convert(sql, json.dumps({"source": src, "target": dst, "output": "parity"})))["files"][0]["content"]
+    a, b = (V.connect(f"sqlite:///{tmp_path / n}") for n in ("a.db", "b.db"))
+    return V.verify(V.parse_checks(text), a, b, src, dst, **kw)[0]
+
+
+VIEW = "CREATE VIEW v AS SELECT id, nm, d FROM t"
+T = "CREATE TABLE t (id INTEGER, nm TEXT, d TEXT); INSERT INTO t VALUES {}; " + VIEW
+
+
+def test_columns_past_the_limit_are_named_and_the_match_says_so(tmp_path):
+    names = [f"c{i}" for i in range(25)]
+    sql = "CREATE VIEW v AS SELECT " + ", ".join(names) + " FROM t"
+    build = f"CREATE TABLE t ({', '.join(names)}); INSERT INTO t VALUES ({', '.join('1' for _ in names)}); {sql}"
+    r = pair_of(tmp_path, build, build, sql)
+    assert r["name"] == "v" and r["status"] == "matched" and r["not_compared"] == names[20:]
+    md = V.markdown([r], "A", "B")
+    assert "20 of 25 columns" in md and "c20, c21, c22, c23, c24" in md
+    assert "20 de 25 colunas" in V.markdown([r], "A", "B", "pt")
+
+
+def test_select_star_says_it_only_counted_rows(tmp_path):
+    build = "CREATE TABLE t (id INTEGER); INSERT INTO t VALUES (1); CREATE VIEW v AS SELECT * FROM t"
+    r = pair_of(tmp_path, build, build, "CREATE VIEW v AS SELECT * FROM t")
+    assert r["status"] == "matched" and "only the row count" in V.markdown([r], "A", "B")
+
+
+def test_text_and_dates_are_compared_by_first_and_last_value(tmp_path):
+    a = T.format("(1, 'ana', '2026-01-01'), (2, 'bo', '2026-01-02')")
+    b = T.format("(1, 'ana', '2026-01-01 00:00:00'), (2, 'bO', '2026-01-02')")  # same counts, one letter apart
+    r = pair_of(tmp_path, a, b, VIEW, rows=0)
+    bad = {c["metric"] for c in r["checks"] if not c["ok"]}
+    assert r["status"] == "mismatched" and bad == {"nm__max"}
+    assert {"nm__min", "nm__max", "d__min", "d__max"} <= {c["metric"] for c in r["checks"]}
+
+
+def test_rows_are_compared_by_key_and_catch_what_no_total_can(tmp_path):
+    a = T.format("(1, 'ana', 'x'), (2, 'bo', 'y'), (3, 'cy', 'z')")
+    b = T.format("(1, 'bo', 'x'), (2, 'ana', 'y'), (3, 'cy', 'z')")  # two names swapped: every count, min and max is equal
+    r = pair_of(tmp_path, a, b, VIEW)
+    assert [c["metric"] for c in r["checks"] if not c["ok"]] == ["sample_rows"] and r["status"] == "mismatched"
+    assert r["sample"]["key"] == "id" and r["sample"]["rows"] == 3 and r["sample"]["different"] == [{"key": 1, "columns": ["nm"]}, {"key": 2, "columns": ["nm"]}]
+    assert pair_of(tmp_path / "x" if (tmp_path / "x").mkdir() is None else None, a, a, VIEW)["status"] == "matched"
+
+
+def test_a_row_missing_on_the_new_engine_shows_in_the_sample(tmp_path):
+    a, b = T.format("(1, 'ana', 'x'), (2, 'bo', 'y')"), T.format("(1, 'ana', 'x'), (7, 'bo', 'y')")
+    r = pair_of(tmp_path, a, b, VIEW)
+    assert {"key": 2, "columns": ["(row missing)"]} in r["sample"]["different"]
+
+
+def test_without_a_unique_column_the_report_says_rows_were_not_compared(tmp_path):
+    a = T.format("(1, 'ana', 'x'), (1, 'ana', 'x')")
+    r = pair_of(tmp_path, a, a, VIEW)
+    assert r["status"] == "matched" and r["sample"] is None and "no column is unique" in V.markdown([r], "A", "B")
+
+
+def test_the_content_of_text_columns_is_not_printed_unless_asked(tmp_path):
+    a, b = T.format("(1, 'ana@mail', 'x')"), T.format("(1, 'bob@mail', 'x')")
+    r = pair_of(tmp_path, a, b, VIEW)
+    assert r["status"] == "mismatched" and "@mail" not in json.dumps(r) + V.markdown([r], "A", "B")
+    (tmp_path / "s").mkdir()
+    assert "ana@mail" in V.markdown([pair_of(tmp_path / "s", a, b, VIEW, show=True)], "A", "B")
+
+
+def test_parity_says_fingerprint_and_never_prove():
+    import re
+    root = os.path.join(HERE, "..")
+    for f in ("assets/i18n.js", "assets/bi-i18n.js", "index.html", "app.html", "project.html", "quiz.html", "bi.html", "README.md", "engine/shiftproof.py",
+              "engine/verify.py", "engine/cli.py", "engine/prcomment.py", "engine/bi.py", "tools/make_routes.py", "action/README.md", "action/action.yml"):
+        path = os.path.join(root, f)
+        if not os.path.exists(path):
+            continue
+        with open(path, encoding="utf-8") as fh:
+            text = re.sub(r"[\w./-]*(?:proof\.json|prove\.py|Shiftproof|shiftproof|SHIFTPROOF)[\w./-]*", "", fh.read())
+        text = re.sub(r"\bproves nothing\b|not proof|#prove|\"[\w.]*[pP]ro[ov][\w]*\"|\.prove|class=\"[^\"]*\"|bi-prove|pv-h|prove-out", "", text)
+        found = re.findall(r".{0,40}\b(?:prov(?:e|es|en|ed|a|am|ado|ada|ados|ar)|proof)\b.{0,40}", text)
+        assert not found, (f, found[:5])

@@ -13,8 +13,8 @@
 <link rel="canonical" href="https://telpe.ai/shiftproof/">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23121212'/%3E%3Cg fill='%23fff'%3E%3Ccircle cx='9' cy='9' r='2.6'/%3E%3Ccircle cx='16' cy='9' r='2.6'/%3E%3Ccircle cx='23' cy='9' r='2.6'/%3E%3Ccircle cx='9' cy='16' r='2.6'/%3E%3Ccircle cx='23' cy='16' r='2.6'/%3E%3Ccircle cx='9' cy='23' r='2.6'/%3E%3Ccircle cx='16' cy='23' r='2.6'/%3E%3Ccircle cx='23' cy='23' r='2.6'/%3E%3C/g%3E%3Ccircle cx='16' cy='16' r='2.6' fill='%23ff3d1f'/%3E%3C/svg%3E">
 <link rel="preload" href="assets/fonts/geist-sans-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="assets/sp.css?b=20261222d">
-<script src="assets/i18n.js?b=20261222d"></script>
+<link rel="stylesheet" href="assets/sp.css?b=20261222e">
+<script src="assets/i18n.js?b=20261222e"></script>
 <script type="application/ld+json">
 {"@context":"https://schema.org","@type":"SoftwareApplication","name":"Shiftproof","applicationCategory":"DeveloperApplication","operatingSystem":"Web browser, Linux, macOS, Windows","url":"https://telpe.ai/shiftproof/","description":"Converts SQL between Athena, Presto, Trino, Spark, Databricks, Hive, BigQuery, Snowflake, Redshift, PostgreSQL, MySQL, SQL Server, Oracle, DuckDB, ClickHouse, SQLite and Teradata, each route labelled verified, beta or experimental, with a migration risk report, parity checks, dbt models, AWS Glue jobs, PySpark scripts and Databricks notebooks. Browser, CLI and GitHub Action.","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"publisher":{"@type":"Organization","name":"Telpe AI","url":"https://telpe.ai/"}}
 </script>
@@ -31,7 +31,7 @@
       <a class="hide-sm" href="#change" data-i18n="c.navChange">What changes</a>
       <a class="hide-sm" href="project.html" data-i18n="pj.nav">Whole project</a>
       <a class="hide-sm" href="bi.html" data-i18n="nav.bi">BI reports</a>
-      <a class="hide-sm" href="demo.html" data-i18n="nav.proof">The proof</a>
+      <a class="hide-sm" href="demo.html" data-i18n="nav.proof">Test results</a>
       <a class="hide-sm" href="#legacy" data-i18n="nav.legacy">Legacy</a>
       <a class="hide-sm" href="#pricing" data-i18n="nav.pricing">Pricing</a>
       <span class="lang" role="group" aria-label="Language"><button data-lang="en" aria-pressed="true">EN</button><button data-lang="pt" aria-pressed="false">PT</button></span>
@@ -78,7 +78,7 @@
       <div class="steps3">
         <div><h3 data-i18n="how.s1t">Pick the engines and paste</h3><p data-i18n="how.s1p">Choose where the SQL comes from and where it goes. Paste statements, open .sql files, or drop a PySpark / AWS Glue job and Shiftproof pulls out its spark.sql queries.</p></div>
         <div><h3 data-i18n="how.s2t">Read the report</h3><p data-i18n="how.s2p">Each statement shows what was fixed, what to check, and what cannot be converted, with the reason in plain words.</p></div>
-        <div><h3 data-i18n="how.s3t">Ship it and prove it</h3><p data-i18n="how.s3p">Download a SQL script, dbt models, a Glue job, a PySpark script, a Databricks notebook or an Athena deploy script, plus the parity checks.</p></div>
+        <div><h3 data-i18n="how.s3t">Ship it with a fingerprint</h3><p data-i18n="how.s3p">Download a SQL script, dbt models, a Glue job, a PySpark script, a Databricks notebook or an Athena deploy script, plus the parity checks.</p></div>
       </div>
     </div>
   </section>
@@ -109,7 +109,7 @@
         <h2 data-i18n="par.title">Don't hope it matches. Check.</h2>
         <p class="sub" data-i18n="par.sub">Pick the Parity checks output and Shiftproof writes one fingerprint query per object, for both engines: the row count, plus non-NULL and distinct counts for every column. Run each pair after the migration. If a number differs, you know which column to look at before your users do.</p>
         <ul class="ticklist">
-          <li data-i18n="par.p1">Same numbers on both sides: the migration is safe to switch.</li>
+          <li data-i18n="par.p1">Same fingerprint on both sides: the numbers agree. It is strong evidence, not every row.</li>
           <li class="x" data-i18n="par.p2">One column differs: that is where the silent bug lives.</li>
           <li data-i18n="par.p3">Works for views, tables and plain queries.</li>
         </ul>
@@ -117,7 +117,7 @@
 <pre class="run-cmd"><span class="k">python</span> cli.py verify --from athena --to databricks views/ \
   --source-url "athena://eu-west-1/?s3_staging_dir=s3://bucket/tmp/" \
   --target-url '<span class="d">databricks://${DATABRICKS_TOKEN}@host/sql/1.0/warehouses/ID</span>'</pre>
-        <p class="run-s" data-i18n="par.runS">It compares every count, plus the sum, minimum and maximum of each numeric column, prints what matched and what did not, and keeps the list of verified objects. Your credentials and data stay on your machine.</p>
+        <p class="run-s" data-i18n="par.runS">It compares every count, the sum of each numeric column, the first and last value of numbers, text and dates, and a sample of rows by key. It prints what matched and what did not, and keeps the list of verified objects. Your credentials and data stay on your machine.</p>
       </div>
       <div class="sheet">
         <table>
@@ -174,7 +174,7 @@ app.html?from=snowflake&amp;to=databricks</pre></div>
 <span class="k">curl</span> -sO https://telpe.ai/shiftproof/engine/functions.json
 <span class="k">python</span> cli.py convert --from bigquery \
   --to snowflake --output dbt models/</pre></div>
-        <div><h3 data-i18n="int.ci">GitHub Actions</h3><p data-i18n="int.cip">Check every pull request that touches SQL; the build fails on errors or warnings, your choice. One comment per pull request shows what changed, what to look at and what is already proven on both databases.</p>
+        <div><h3 data-i18n="int.ci">GitHub Actions</h3><p data-i18n="int.cip">Check every pull request that touches SQL; the build fails on errors or warnings, your choice. One comment per pull request shows what changed, what to look at and what already matched on both databases.</p>
 <pre>- <span class="k">uses</span>: cesaralves2019/telpe-site/shiftproof/action@main
   <span class="k">with</span>:
     from: athena
@@ -245,7 +245,7 @@ app.html?from=snowflake&amp;to=databricks</pre></div>
           <h3><span data-i18n="price.pro">Pro</span><span class="badge" data-soon data-i18n="price.proBadge">Launching soon</span></h3>
           <div class="price"><span data-i18n="price.proPrice">$79</span><small data-i18n="price.per">/month</small></div>
           <p class="note" data-i18n="price.proNote">Or $790 a year, per user. For consultancies and teams that migrate again and again.</p>
-          <ul><li data-i18n="price.r1">Unlimited migration projects, for every client</li><li data-i18n="price.s2">Power BI and Tableau: rebuilt charts and dashboards, with the full assessment report</li><li data-i18n="price.p7">Pull request comments for teams: what changed and what is already proven</li><li data-i18n="price.p2">Encrypted run history on your device, with backup to move it</li><li data-i18n="price.p4">New conversion rules first</li></ul>
+          <ul><li data-i18n="price.r1">Unlimited migration projects, for every client</li><li data-i18n="price.s2">Power BI and Tableau: rebuilt charts and dashboards, with the full assessment report</li><li data-i18n="price.p7">Pull request comments for teams: what changed and what already matched</li><li data-i18n="price.p2">Encrypted run history on your device, with backup to move it</li><li data-i18n="price.p4">New conversion rules first</li></ul>
           <a class="btn primary" data-buy="pro_month" href="https://github.com/cesaralves2019/telpe-site/issues/1" target="_blank" rel="noopener" data-i18n="price.proCta">Get notified at launch</a>
           <p class="note" style="margin:10px 0 0" hidden><a data-buy="pro_year" href="#" data-i18n="price.buyYear">Or pay yearly: $790</a></p>
         </div>
@@ -276,10 +276,10 @@ app.html?from=snowflake&amp;to=databricks</pre></div>
   <div class="wrap"><span data-i18n="foot.made">Shiftproof is made by Telpe AI.</span> <span data-i18n="foot.tm">Not affiliated with any of the database vendors named here.</span> · <a href="routes/" data-i18n="foot.routes">Migration routes</a> · <a href="quiz.html" data-i18n="foot.quiz">SQL quiz</a> · <a href="privacy.html" data-i18n="foot.privacy">Privacy</a> · <a href="https://github.com/cesaralves2019/telpe-site/tree/main/shiftproof" target="_blank" rel="noopener">GitHub</a></div>
 </footer>
 
-<script src="assets/landing.js?b=20261222d"></script>
+<script src="assets/landing.js?b=20261222e"></script>
 <script type="module">
 // When the Stripe Payment Links are set in assets/account.js, the pricing buttons go to checkout.
-import { CHECKOUT } from "./assets/account.js?b=20261222d";
+import { CHECKOUT } from "./assets/account.js?b=20261222e";
 const links = [...document.querySelectorAll("[data-buy]")].filter((a) => CHECKOUT[a.dataset.buy]);
 if (links.length) {
   document.querySelectorAll("#pricing [data-soon]").forEach((el) => el.remove());

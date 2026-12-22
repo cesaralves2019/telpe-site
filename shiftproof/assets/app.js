@@ -1,9 +1,9 @@
 // Shiftproof converter page.
-import * as ws from "./workspace-ui.js?b=20261222d";
-import { writeZip } from "./zip.js?b=20261222d";
-import { TARGETS as DIALECTS, SOURCES, outputsFor, showLevel } from "./routes.js?b=20261222d";
+import * as ws from "./workspace-ui.js?b=20261222e";
+import { writeZip } from "./zip.js?b=20261222e";
+import { TARGETS as DIALECTS, SOURCES, outputsFor, showLevel } from "./routes.js?b=20261222e";
 const FREE_LIMIT = 3;
-const BUILD = "20261222d";
+const BUILD = "20261222e";
 const $ = (s) => document.querySelector(s);
 // "Wrong conversion?": a GitHub issue filled with the route, the statement, the output and the findings
 function wrongUrl(it) {
