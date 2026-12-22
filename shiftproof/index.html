@@ -13,8 +13,8 @@
 <link rel="canonical" href="https://telpe.ai/shiftproof/">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23121212'/%3E%3Cg fill='%23fff'%3E%3Ccircle cx='9' cy='9' r='2.6'/%3E%3Ccircle cx='16' cy='9' r='2.6'/%3E%3Ccircle cx='23' cy='9' r='2.6'/%3E%3Ccircle cx='9' cy='16' r='2.6'/%3E%3Ccircle cx='23' cy='16' r='2.6'/%3E%3Ccircle cx='9' cy='23' r='2.6'/%3E%3Ccircle cx='16' cy='23' r='2.6'/%3E%3Ccircle cx='23' cy='23' r='2.6'/%3E%3C/g%3E%3Ccircle cx='16' cy='16' r='2.6' fill='%23ff3d1f'/%3E%3C/svg%3E">
 <link rel="preload" href="assets/fonts/geist-sans-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="assets/sp.css?b=20261222e">
-<script src="assets/i18n.js?b=20261222e"></script>
+<link rel="stylesheet" href="assets/sp.css?b=20261222f">
+<script src="assets/i18n.js?b=20261222f"></script>
 <script type="application/ld+json">
 {"@context":"https://schema.org","@type":"SoftwareApplication","name":"Shiftproof","applicationCategory":"DeveloperApplication","operatingSystem":"Web browser, Linux, macOS, Windows","url":"https://telpe.ai/shiftproof/","description":"Converts SQL between Athena, Presto, Trino, Spark, Databricks, Hive, BigQuery, Snowflake, Redshift, PostgreSQL, MySQL, SQL Server, Oracle, DuckDB, ClickHouse, SQLite and Teradata, each route labelled verified, beta or experimental, with a migration risk report, parity checks, dbt models, AWS Glue jobs, PySpark scripts and Databricks notebooks. Browser, CLI and GitHub Action.","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"publisher":{"@type":"Organization","name":"Telpe AI","url":"https://telpe.ai/"}}
 </script>
@@ -33,7 +33,7 @@
       <a class="hide-sm" href="bi.html" data-i18n="nav.bi">BI reports</a>
       <a class="hide-sm" href="demo.html" data-i18n="nav.proof">Test results</a>
       <a class="hide-sm" href="#legacy" data-i18n="nav.legacy">Legacy</a>
-      <a class="hide-sm" href="#pricing" data-i18n="nav.pricing">Pricing</a>
+      <a class="hide-sm" href="#pricing" data-i18n="nav.pricing">Free beta</a>
       <span class="lang" role="group" aria-label="Language"><button data-lang="en" aria-pressed="true">EN</button><button data-lang="pt" aria-pressed="false">PT</button></span>
       <a class="btn primary small" href="app.html" data-i18n="nav.app">Open the converter</a>
     </nav>
@@ -172,10 +172,12 @@ app.html?from=snowflake&amp;to=databricks</pre></div>
 <pre><span class="k">pip install</span> sqlglot==30.40.0
 <span class="k">curl</span> -sO "https://telpe.ai/shiftproof/engine/{shiftproof,check,prepare,cli,verify,license,copydata,prcomment,bi,bicli,biformula,biread,biwrite,sap,dataframe}.py"
 <span class="k">curl</span> -sO https://telpe.ai/shiftproof/engine/functions.json
+<span class="k">curl</span> -sO https://telpe.ai/shiftproof/engine/SHA256SUMS
+<span class="k">sha256sum</span> -c SHA256SUMS
 <span class="k">python</span> cli.py convert --from bigquery \
   --to snowflake --output dbt models/</pre></div>
         <div><h3 data-i18n="int.ci">GitHub Actions</h3><p data-i18n="int.cip">Check every pull request that touches SQL; the build fails on errors or warnings, your choice. One comment per pull request shows what changed, what to look at and what already matched on both databases.</p>
-<pre>- <span class="k">uses</span>: cesaralves2019/telpe-site/shiftproof/action@main
+<pre>- <span class="k">uses</span>: cesaralves2019/telpe-site/shiftproof/action@v1
   <span class="k">with</span>:
     from: athena
     to: spark
@@ -222,34 +224,9 @@ app.html?from=snowflake&amp;to=databricks</pre></div>
 
   <section class="band soft" id="pricing">
     <div class="wrap">
-      <h2 data-i18n="price.title">Pricing</h2>
-      <p class="sub" data-i18n="price.sub">The converter, the CLI and the GitHub Action are free. Pay once for a migration, or subscribe if you migrate all the time.</p>
-      <div class="plans three">
-        <div class="plan">
-          <h3 data-i18n="price.free">Free</h3>
-          <div class="price">$0</div>
-          <p class="note" data-i18n="price.freeNote">Browser, CLI and GitHub Action</p>
-          <ul><li data-i18n="price.f1">3 statements per run in the browser; no limit in the CLI</li><li data-i18n="price.f2">Full risk report for every statement</li><li data-i18n="price.f3">SQL, dbt, Glue, PySpark, Databricks and Athena outputs</li><li data-i18n="price.f4">Parity checks, migration assessment and the GitHub Action</li></ul>
-          <a class="btn primary" href="app.html" data-i18n="price.freeCta">Open the converter</a>
-        </div>
-        <div class="plan dark">
-          <h3><span data-i18n="price.pass">Migration pass</span><span class="badge" data-soon data-i18n="price.proBadge">Launching soon</span></h3>
-          <div class="price"><span data-i18n="price.passPrice">$99</span></div>
-          <div class="price-sub"><s data-i18n="price.passWas">$199</s> <span data-i18n="price.once">one payment</span></div>
-          <p class="note" data-i18n="price.passNote">Founder price for the first 20 passes, then $199. One migration project, 90 days, no subscription.</p>
-          <ul><li data-i18n="price.s1">Everything in Pro for one migration project, for 90 days</li><li data-i18n="price.p5">Whole projects and dbt projects: drop a folder or .zip, download the converted project and a PDF report</li><li data-i18n="price.p6">Data copy kit and parity run on both databases for every object</li><li data-i18n="price.s2">Power BI and Tableau: rebuilt charts and dashboards, with the full assessment report</li><li data-i18n="price.p1">Unlimited statements in the browser</li><li data-i18n="price.p3">Still 100% in your browser: your SQL never reaches us</li></ul>
-          <a class="btn signal" data-buy="pass" href="https://github.com/cesaralves2019/telpe-site/issues/1" target="_blank" rel="noopener" data-i18n="price.proCta">Get notified at launch</a>
-          <p class="note" data-soon style="margin:10px 0 0" data-i18n="price.proHow">Opens a GitHub page: click Subscribe there and you get one notification on launch day.</p>
-        </div>
-        <div class="plan">
-          <h3><span data-i18n="price.pro">Pro</span><span class="badge" data-soon data-i18n="price.proBadge">Launching soon</span></h3>
-          <div class="price"><span data-i18n="price.proPrice">$79</span><small data-i18n="price.per">/month</small></div>
-          <p class="note" data-i18n="price.proNote">Or $790 a year, per user. For consultancies and teams that migrate again and again.</p>
-          <ul><li data-i18n="price.r1">Unlimited migration projects, for every client</li><li data-i18n="price.s2">Power BI and Tableau: rebuilt charts and dashboards, with the full assessment report</li><li data-i18n="price.p7">Pull request comments for teams: what changed and what already matched</li><li data-i18n="price.p2">Encrypted run history on your device, with backup to move it</li><li data-i18n="price.p4">New conversion rules first</li></ul>
-          <a class="btn primary" data-buy="pro_month" href="https://github.com/cesaralves2019/telpe-site/issues/1" target="_blank" rel="noopener" data-i18n="price.proCta">Get notified at launch</a>
-          <p class="note" style="margin:10px 0 0" hidden><a data-buy="pro_year" href="#" data-i18n="price.buyYear">Or pay yearly: $790</a></p>
-        </div>
-      </div>
+      <h2 data-i18n="beta.title">Free beta</h2>
+      <p class="sub" data-i18n="beta.sub">Shiftproof is in beta and everything is open: no price, no key, no limit on statements. In return, tell us when a conversion is wrong.</p>
+      <a class="btn primary" href="app.html" data-i18n="price.freeCta">Open the converter</a>
     </div>
   </section>
 
@@ -276,21 +253,11 @@ app.html?from=snowflake&amp;to=databricks</pre></div>
   <div class="wrap"><span data-i18n="foot.made">Shiftproof is made by Telpe AI.</span> <span data-i18n="foot.tm">Not affiliated with any of the database vendors named here.</span> · <a href="routes/" data-i18n="foot.routes">Migration routes</a> · <a href="quiz.html" data-i18n="foot.quiz">SQL quiz</a> · <a href="privacy.html" data-i18n="foot.privacy">Privacy</a> · <a href="https://github.com/cesaralves2019/telpe-site/tree/main/shiftproof" target="_blank" rel="noopener">GitHub</a></div>
 </footer>
 
-<script src="assets/landing.js?b=20261222e"></script>
+<script src="assets/landing.js?b=20261222f"></script>
 <script type="module">
-// When the Stripe Payment Links are set in assets/account.js, the pricing buttons go to checkout.
-import { CHECKOUT } from "./assets/account.js?b=20261222e";
-const links = [...document.querySelectorAll("[data-buy]")].filter((a) => CHECKOUT[a.dataset.buy]);
-if (links.length) {
-  document.querySelectorAll("#pricing [data-soon]").forEach((el) => el.remove());
-  const keys = { pass: "price.buyPass", pro_month: "price.buyPro", pro_year: "price.buyYear" };
-  for (const a of links) {
-    a.href = CHECKOUT[a.dataset.buy]; a.removeAttribute("target");
-    a.dataset.i18n = keys[a.dataset.buy];
-    if (a.parentElement.hidden) a.parentElement.hidden = false;
-  }
-  window.SP.apply(document.querySelector("#pricing"));
-}
+// Free beta: prices only appear when the Stripe Payment Links are set in assets/account.js, or without the playground.
+import { CHECKOUT_URL } from "./assets/account.js?b=20261222f";
+if (CHECKOUT_URL || !window.SP.PLAYGROUND) import("./assets/plans.js?b=20261222f").then((m) => m.show(document.querySelector("#pricing .wrap")));
 </script>
 </body>
 </html>

@@ -114,6 +114,8 @@ Reads in batches, creates each table from the values it sees, writes, then compa
 pip install sqlglot==30.40.0
 curl -sO "https://telpe.ai/shiftproof/engine/{shiftproof,check,prepare,cli,verify,license,copydata,prcomment,bi,bicli,biformula,biread,biwrite,sap,dataframe}.py"
 curl -sO https://telpe.ai/shiftproof/engine/functions.json
+curl -sO https://telpe.ai/shiftproof/engine/SHA256SUMS
+sha256sum -c SHA256SUMS          # every line must say OK (macOS: shasum -a 256 -c SHA256SUMS)
 
 python cli.py engines
 python cli.py check   --from athena --to spark views/ --fail-on warning   # exit 1 when something needs a look
@@ -125,6 +127,9 @@ python cli.py convert --from abap --to snowflake src/ --sap-context ddic/dd03l.c
 python cli.py convert --from postgres --to abap --output cds views/ --out sap/
 python cli.py convert --from tsql --to pyspark views/ --out jobs/
 ```
+
+The list comes from the same site, so it catches a broken or partial download. To compare with what is in the repository:
+`curl -s https://raw.githubusercontent.com/cesaralves2019/telpe-site/main/shiftproof/engine/SHA256SUMS | sha256sum -c`.
 
 ## Parity run on both databases (`verify`)
 
@@ -153,7 +158,7 @@ Exit codes: 0 ok, 1 findings at or above `--fail-on`, 2 usage or input error.
 
 ```yaml
 - uses: actions/checkout@v4
-- uses: cesaralves2019/telpe-site/shiftproof/action@main
+- uses: cesaralves2019/telpe-site/shiftproof/action@v1
   with:
     from: athena
     to: spark
@@ -162,6 +167,12 @@ Exit codes: 0 ok, 1 findings at or above `--fail-on`, 2 usage or input error.
 ```
 
 The report is written to the job summary.
+
+`v1` follows the compatible versions; each release also has its own tag (`v0.0.1-beta`). To be sure that the code never
+changes under you, use the full commit SHA of a release (`...action@<40 hex digits>`). Never use `@main`: it is whatever
+was pushed last. The Action pins what it runs itself (`actions/setup-python` by SHA, sqlglot by version and sha256 in
+`action/requirements.txt`); in `drivers`, write the versions you tested (`databricks-sql-connector==4.0.0`). Connection
+URLs are never printed: errors from the drivers have the host, the password and the URL removed.
 
 ### Pull request comments for teams (Pro)
 
@@ -175,7 +186,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: cesaralves2019/telpe-site/shiftproof/action@main
+      - uses: cesaralves2019/telpe-site/shiftproof/action@v1
         with:
           from: snowflake
           to: databricks

@@ -1,5 +1,5 @@
 // Engines and outputs, shared by the converter and the project page.
-import { LEVELS } from "./levels.js?b=20261222e";
+import { LEVELS } from "./levels.js?b=20261222f";
 export const DIALECTS = {
   athena: "Amazon Athena", presto: "Presto", trino: "Trino", spark: "Spark SQL", databricks: "Databricks",
   hive: "Hive", bigquery: "BigQuery", snowflake: "Snowflake", redshift: "Amazon Redshift", postgres: "PostgreSQL",

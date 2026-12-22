@@ -142,15 +142,15 @@ def _copy(args):
     sname = shiftproof.LEGACY.get(args.source) or shiftproof.DIALECTS.get(args.source, "PySpark")
     tname = shiftproof._name(args.target)
     try:
-        print(f"shiftproof: from {sname} at {V.redact(args.source_url)}", file=sys.stderr)
+        print(f"shiftproof: reading from {sname}", file=sys.stderr)
         src = V.connect(args.source_url, write=False)
-        print(f"shiftproof: to {tname} at {V.redact(args.target_url)}", file=sys.stderr)
+        print(f"shiftproof: writing to {tname}", file=sys.stderr)
         dst = V.connect(args.target_url, write=True)
     except V.VerifyError as e:
         print(f"shiftproof: {e}", file=sys.stderr)
         return 2
     except Exception as e:
-        print(f"shiftproof: could not connect: {str(e).splitlines()[0][:300]}", file=sys.stderr)
+        print(f"shiftproof: could not connect: {V.why(e)}", file=sys.stderr)
         return 2
     results = []
     for t in tables:
@@ -214,15 +214,15 @@ def _verify(args):
     sname = shiftproof.LEGACY.get(args.source) or shiftproof.DIALECTS.get(args.source, "PySpark")
     tname = shiftproof._name(args.target)
     try:
-        print(f"shiftproof: {sname} at {V.redact(args.source_url)}", file=sys.stderr)
+        print(f"shiftproof: connecting to {sname}", file=sys.stderr)
         src = V.connect(args.source_url)
-        print(f"shiftproof: {tname} at {V.redact(args.target_url)}", file=sys.stderr)
+        print(f"shiftproof: connecting to {tname}", file=sys.stderr)
         dst = V.connect(args.target_url)
     except V.VerifyError as e:
         print(f"shiftproof: {e}", file=sys.stderr)
         return 2
     except Exception as e:
-        print(f"shiftproof: could not connect: {str(e).splitlines()[0][:300]}", file=sys.stderr)
+        print(f"shiftproof: could not connect: {V.why(e)}", file=sys.stderr)
         return 2
     mark = {"matched": "ok  ", "mismatched": "DIFF", "failed": "FAIL"}
     results = V.verify(pairs, src, dst, V.dialect_of(args.source), V.dialect_of(args.target), values=not args.no_values, rows=0 if args.no_values else args.sample_rows, show=args.show_values,

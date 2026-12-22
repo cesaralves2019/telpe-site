@@ -113,9 +113,26 @@ class _SparkConn:
         pass
 
 
+_SECRETS = set()  # the parts of every connection URL of this run
+
+
+def why(e, limit=300):
+    """An error's first line as it can be printed: drivers like to quote the host, the password or the whole URL."""
+    text = re.sub(r"\b[a-z][a-z0-9+]*://\S+", "***", (str(e).splitlines() or [type(e).__name__])[0], flags=re.I)
+    for s in sorted(_SECRETS, key=len, reverse=True):
+        text = text.replace(s, "***")
+    return text[:limit]
+
+
 def connect(url, write=False):
     """A DB-API connection for a URL (see the module help). Read only unless write (the copy's target)."""
-    u = urlparse(url)
+    try:
+        u = urlparse(url)
+        u.port
+    except ValueError:  # its message quotes a piece of the password
+        raise VerifyError("the connection URL could not be read: write special characters in the password with %, for example %2F for /") from None
+    _SECRETS.update(x for y in (url, u.netloc, u.hostname, u.password, u.username if u.scheme == "databricks" else "", *parse_qs(u.query).get("password", []))
+                    if y for x in (y, unquote(_env(y))) if len(x) > 2)
     scheme = u.scheme.lower()
     q = {k: v[-1] for k, v in parse_qs(u.query).items()}
     user, pw = unquote(_env(u.username or "")), unquote(_env(u.password or ""))
@@ -374,11 +391,11 @@ def check_one(pair, src, dst, src_dialect, dst_dialect, values=True, rows=20, sh
     try:
         a = _one(src, pair["source_sql"])
     except Exception as e:
-        return dict(res, status="failed", error=f"source: {str(e).splitlines()[0][:300]}")
+        return dict(res, status="failed", error=f"source: {why(e)}")
     try:
         b = _one(dst, pair["target_sql"])
     except Exception as e:
-        return dict(res, status="failed", error=f"target: {str(e).splitlines()[0][:300]}")
+        return dict(res, status="failed", error=f"target: {why(e)}")
 
     def add(metric, x, y):
         res["checks"].append({"metric": metric, "source": _show(x, show), "target": _show(y, show), "ok": same(x, y)})
@@ -398,12 +415,12 @@ def check_one(pair, src, dst, src_dialect, dst_dialect, values=True, rows=20, sh
                     for m in ("sum", "min", "max") if kind == "number" else ("min", "max"):
                         add(f"{scols[i].lower()}__{m}", va.get(f"v{j}__{m}"), vb.get(f"v{j}__{m}"))
         except Exception as e:  # value checks are a bonus: the fingerprint still stands
-            res["values_error"] = str(e).splitlines()[0][:200]
+            res["values_error"] = why(e, 200)
         if rows:
             try:
                 res["sample"] = _sample_rows(pair, src, dst, src_dialect, dst_dialect, scols, cols, a, rows, show)
             except Exception as e:
-                res["sample_error"] = str(e).splitlines()[0][:200]
+                res["sample_error"] = why(e, 200)
             if res.get("sample"):
                 n, bad = res["sample"]["rows"], len(res["sample"]["different"])
                 res["checks"].append({"metric": "sample_rows", "source": n, "target": n - bad, "ok": not bad})

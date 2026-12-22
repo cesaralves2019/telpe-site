@@ -4,13 +4,14 @@
   const WAITLIST = "https://github.com/cesaralves2019/telpe-site/issues/1";
   // Feedback and conversion reports: a new GitHub issue, filled in, that the person reviews before sending.
   const FEEDBACK = "https://github.com/cesaralves2019/telpe-site/issues/new";
-  // PLAYGROUND: one switch for demos. true = no prices, plans, licences or limits anywhere on the
+  // PLAYGROUND: one switch for demos. true = free beta, no prices, plans, licences or limits on the
   // site: every feature is open (assets/account.js reads it) and the paid copy is hidden (sp.css,
   // .playground rules) or replaced by the texts in PG below. false = back to the paid launch setup.
   const PLAYGROUND = true;
   if (PLAYGROUND) document.documentElement.classList.add("playground");
   const PG = {
     en: {
+      "nav.pricing": "Free beta",
       "l.cta": "Convert your SQL",
       "ws.createP": "Create a password to keep an encrypted history of your runs on this device. The converter works without it.",
       "ws.empty": "No runs yet. Each conversion you run is saved here.",
@@ -21,6 +22,7 @@
       "proModal": ""
     },
     pt: {
+      "nav.pricing": "Beta gratuito",
       "l.cta": "Converter seu SQL",
       "ws.createP": "Crie uma senha para guardar o histórico criptografado das suas execuções neste aparelho. O conversor funciona sem isso.",
       "ws.empty": "Nenhuma execução ainda. Cada conversão que você rodar fica salva aqui.",
@@ -203,6 +205,8 @@
       "how.s3p": "Download a SQL script, dbt models, a Glue job, a PySpark script, a Databricks notebook or an Athena deploy script, plus the parity checks.",
       "ai.title": "Optional AI review",
       "ai.sub": "For the tricky parts, send the original and the converted SQL to Claude with your own Anthropic API key. It also translates PySpark DataFrame code into SQL. The request goes straight from your browser to Anthropic.",
+      "beta.title": "Free beta",
+      "beta.sub": "Shiftproof is in beta and everything is open: no price, no key, no limit on statements. In return, tell us when a conversion is wrong.",
       "price.title": "Pricing",
       "price.sub": "The converter, the CLI and the GitHub Action are free. Pay once for a migration, or subscribe if you migrate all the time.",
       "price.free": "Free",
@@ -639,6 +643,8 @@
       "how.s3p": "Baixe um script SQL, modelos dbt, um job do Glue, um script PySpark, um notebook do Databricks ou um script de criação no Athena, mais a checagem de paridade.",
       "ai.title": "Revisão opcional com IA",
       "ai.sub": "Para as partes difíceis, envie o SQL original e o convertido para o Claude com a sua própria chave da API da Anthropic. Ele também traduz código de DataFrame do PySpark para SQL. O pedido vai direto do seu navegador para a Anthropic.",
+      "beta.title": "Beta gratuito",
+      "beta.sub": "O Shiftproof está em beta e tudo está aberto: sem preço, sem chave, sem limite de comandos. Em troca, conte quando uma conversão sair errada.",
       "price.title": "Preços",
       "price.sub": "O conversor, a linha de comando e a GitHub Action são grátis. Pague uma vez por migração, ou assine se você migra o tempo todo.",
       "price.free": "Grátis",
