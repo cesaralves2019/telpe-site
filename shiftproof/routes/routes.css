@@ -5,6 +5,8 @@
 .rp h2 { font-size: clamp(26px, 3vw, 36px); margin: 0 0 14px; }
 .rp .kicker { font: 600 13px var(--sans); letter-spacing: 0.08em; text-transform: uppercase; color: var(--signal-ink); margin: 0 0 14px; }
 .rp .lead { font-size: 19px; color: var(--ink-2); max-width: 44em; }
+.rp .rlevel { max-width: 48em; color: var(--ink-2); margin: 0 0 18px; }
+.rp .rlevel .level { margin-right: 6px; }
 .rp .ctas { display: flex; flex-wrap: wrap; gap: 12px; margin: 28px 0 44px; }
 .rfs { list-style: none; padding: 0; margin: 0; counter-reset: rf; }
 .rf { border-top: 1px solid var(--rule); padding: 26px 0; }

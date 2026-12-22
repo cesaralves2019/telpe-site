@@ -5,23 +5,25 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SQL Server to ClickHouse migration: what changes in your SQL · Shiftproof</title>
 <meta name="description" content="10 differences the Shiftproof engine fixes or flags when SQL moves from SQL Server to ClickHouse, each with the query before and after.">
+<meta name="robots" content="noindex">
 <link rel="canonical" href="https://telpe.ai/shiftproof/routes/tsql-to-clickhouse.html">
 <link rel="alternate" hreflang="en" href="https://telpe.ai/shiftproof/routes/tsql-to-clickhouse.html">
 <link rel="alternate" hreflang="pt-BR" href="https://telpe.ai/shiftproof/routes/pt/tsql-to-clickhouse.html">
 <meta name="theme-color" content="#ffffff">
-<link rel="stylesheet" href="../assets/sp.css?b=20261221a">
-<link rel="stylesheet" href="../routes/routes.css?b=20261221a">
+<link rel="stylesheet" href="../assets/sp.css?b=20261222d">
+<link rel="stylesheet" href="../routes/routes.css?b=20261222d">
 </head>
 <body>
 <header class="top"><div class="wrap">
-<a class="brand" href="../"><span class="mark" aria-hidden="true"><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b></span>Shiftproof <small>by Telpe AI</small></a>
+<a class="brand" href="../"><span class="mark" aria-hidden="true"><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b></span>Shiftproof <small>by Telpe AI · beta</small></a>
 <nav><a class="hide-sm" href="./">All migration routes</a><a class="hide-sm" href="pt/tsql-to-clickhouse.html" hreflang="pt-BR">PT</a>
 <a class="btn primary small" href="../app.html?from=tsql&amp;to=clickhouse">Open the converter</a></nav>
 </div></header>
 <main class="wrap rp">
 <p class="kicker">Migration route</p>
 <h1>SQL Server <span class="arrow">→</span> ClickHouse</h1>
-<p class="lead">When SQL moves from SQL Server to ClickHouse, these are the 10 things the Shiftproof 1.0 engine fixes or flags. Each one comes from converting a common query on this route; the SQL below is the engine&#x27;s real output.</p>
+<p class="rlevel"><span class="level experimental">Experimental</span> Experimental route: it has no end-to-end test yet, so nothing here is called clean. Treat the output as a draft and run the parity check.</p>
+<p class="lead">When SQL moves from SQL Server to ClickHouse, these are the 10 things the Shiftproof engine fixes or flags. Each one comes from converting a common query on this route; the SQL below is the engine&#x27;s real output.</p>
 <p class="ctas"><a class="btn primary" href="../app.html?from=tsql&amp;to=clickhouse">Open this route in the converter</a> <a class="btn ghost" href="../quiz.html">Take the 10-question quiz</a></p>
 <ol class="rfs">
 <li class="rf"><p class="rf-msg"><span class="tag chk">check</span> Text comparison: SQL Server&#x27;s default collation ignores case (&#x27;Active&#x27; = &#x27;active&#x27;), ClickHouse does not. Equality, IN, GROUP BY, DISTINCT and PARTITION BY on text can give different rows.</p><div class="rf-code"><div><small>SQL Server</small><pre>SELECT customer_id, SUM(qty) / COUNT(*) AS avg_qty FROM sales.orders GROUP BY customer_id</pre></div><div><small>ClickHouse, by Shiftproof</small><pre>SELECT
@@ -52,18 +54,14 @@ WHERE
 FROM sales.orders
 ORDER BY
   shipped_at NULLS FIRST</pre></div></div></li>
-<li class="rf"><p class="rf-msg"><span class="tag fix">fixed</span> DATEDIFF(DAY, CAST(created_at AS DATETIME2), CAST(closed_at…: SQL Server counts the midnights crossed (23:59 to 00:01 is 1 day); ClickHouse would count elapsed time (0). Both dates are cast to DATE to keep SQL Server&#x27;s count.</p><div class="rf-code"><div><small>SQL Server</small><pre>SELECT DATEDIFF(day, created_at, closed_at) AS d FROM crm.customers</pre></div><div><small>ClickHouse, by Shiftproof</small><pre>SELECT
-  DATE_DIFF(
-    DAY,
-    CAST(CAST(created_at AS DateTime64(6)) AS Nullable(DATE)),
-    CAST(CAST(closed_at AS DateTime64(6)) AS Nullable(DATE))
-  ) AS d
+<li class="rf"><p class="rf-msg"><span class="tag fix">fixed</span> DATEDIFF(DAY, created_at, closed_at): SQL Server counts the midnights crossed (23:59 to 00:01 is 1 day); ClickHouse would count elapsed time (0). Both dates are cast to DATE to keep SQL Server&#x27;s count.</p><div class="rf-code"><div><small>SQL Server</small><pre>SELECT DATEDIFF(day, created_at, closed_at) AS d FROM crm.customers</pre></div><div><small>ClickHouse, by Shiftproof</small><pre>SELECT
+  DATE_DIFF(DAY, CAST(created_at AS Nullable(DATE)), CAST(closed_at AS Nullable(DATE))) AS d
 FROM crm.customers</pre></div></div></li>
 <li class="rf"><p class="rf-msg"><span class="tag fix">fixed</span> LEN(name): SQL Server&#x27;s LEN ignores trailing spaces, ClickHouse&#x27;s LENGTH counts them. Rewritten as LENGTH(RTRIM(...)).</p><div class="rf-code"><div><small>SQL Server</small><pre>SELECT LENGTH(name) AS n FROM crm.customers</pre></div><div><small>ClickHouse, by Shiftproof</small><pre>SELECT
   CHAR_LENGTH(RTRIM(name)) AS n
 FROM crm.customers</pre></div></div></li>
-<li class="rf"><p class="rf-msg"><span class="tag fix">fixed</span> first_name + &#x27; &#x27;: + joins text in SQL Server; in ClickHouse it is arithmetic and fails on text. Rewritten as ||.</p><div class="rf-code"><div><small>SQL Server</small><pre>SELECT first_name + &#x27; &#x27; + last_name AS full_name FROM crm.customers</pre></div><div><small>ClickHouse, by Shiftproof</small><pre>SELECT
-  first_name || &#x27; &#x27; + last_name AS full_name
+<li class="rf"><p class="rf-msg"><span class="tag fix">fixed</span> first_name + &#x27; &#x27; + last_name: + joins text in SQL Server; in ClickHouse it is arithmetic and fails on text. Rewritten as ||.</p><div class="rf-code"><div><small>SQL Server</small><pre>SELECT first_name + &#x27; &#x27; + last_name AS full_name FROM crm.customers</pre></div><div><small>ClickHouse, by Shiftproof</small><pre>SELECT
+  first_name || &#x27; &#x27; || last_name AS full_name
 FROM crm.customers</pre></div></div></li>
 </ol>
 <section class="prove">
@@ -71,7 +69,6 @@ FROM crm.customers</pre></div></div></li>
 <p>Shiftproof writes one fingerprint query per object for both engines: row count, non-NULL and distinct counts per column, plus the sum, minimum and maximum of numeric columns. Run them yourself, or let the command line run both sides from your machine:</p>
 <pre>python cli.py verify --from tsql --to clickhouse views/ \
   --source-url "..." --target-url "..."</pre>
-<p>Every change to the engine is tested in CI against live PostgreSQL, MySQL, Trino, Spark, DuckDB and SQLite. SQL Server / ClickHouse has not yet been run live in our tests, so the parity check is the step that tells you the conversion is right.</p>
 <p>The converter runs in your browser and the command line runs on your machine: your SQL and data never reach us.</p>
 </section>
 <nav class="more"><h2>Other routes from SQL Server</h2><div><a href="tsql-to-athena.html">Amazon Athena</a><a href="tsql-to-presto.html">Presto</a><a href="tsql-to-trino.html">Trino</a><a href="tsql-to-spark.html">Spark SQL</a><a href="tsql-to-databricks.html">Databricks</a><a href="tsql-to-hive.html">Hive</a><a href="tsql-to-bigquery.html">BigQuery</a><a href="tsql-to-snowflake.html">Snowflake</a><a href="tsql-to-redshift.html">Amazon Redshift</a><a href="tsql-to-postgres.html">PostgreSQL</a><a href="tsql-to-mysql.html">MySQL</a><a href="tsql-to-oracle.html">Oracle</a><a href="tsql-to-duckdb.html">DuckDB</a><a href="tsql-to-sqlite.html">SQLite</a><a href="tsql-to-teradata.html">Teradata</a></div></nav>

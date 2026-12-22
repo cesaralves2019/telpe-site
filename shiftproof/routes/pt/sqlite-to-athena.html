@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Migração de SQLite para Amazon Athena: o que muda no seu SQL · Shiftproof</title>
+<meta name="description" content="3 diferenças que o motor do Shiftproof corrige ou aponta quando o SQL vai do SQLite para o Amazon Athena, cada uma com a query antes e depois.">
+<link rel="canonical" href="https://telpe.ai/shiftproof/routes/pt/sqlite-to-athena.html">
+<link rel="alternate" hreflang="en" href="https://telpe.ai/shiftproof/routes/sqlite-to-athena.html">
+<link rel="alternate" hreflang="pt-BR" href="https://telpe.ai/shiftproof/routes/pt/sqlite-to-athena.html">
+<meta name="theme-color" content="#ffffff">
+<link rel="stylesheet" href="../../assets/sp.css?b=20261222d">
+<link rel="stylesheet" href="../../routes/routes.css?b=20261222d">
+</head>
+<body>
+<header class="top"><div class="wrap">
+<a class="brand" href="../../"><span class="mark" aria-hidden="true"><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b></span>Shiftproof <small>by Telpe AI · beta</small></a>
+<nav><a class="hide-sm" href="./">Todas as rotas de migração</a><a class="hide-sm" href="../sqlite-to-athena.html" hreflang="en">EN</a>
+<a class="btn primary small" href="../../app.html?from=sqlite&amp;to=athena&amp;lang=pt">Abrir o conversor</a></nav>
+</div></header>
+<main class="wrap rp">
+<p class="kicker">Rota de migração</p>
+<h1>SQLite <span class="arrow">→</span> Amazon Athena</h1>
+<p class="rlevel"><span class="level beta">Beta</span> Rota beta: as regras desta família de bancos são testadas, mas esta rota exata não tem caso de teste, ou um dos bancos não roda no nosso CI. A checagem de paridade é o passo que diz se a conversão está certa.</p>
+<p class="lead">Quando o SQL vai do SQLite para o Amazon Athena, estas são as 3 coisas que o motor do Shiftproof corrige ou aponta. Cada uma vem da conversão de uma query comum nesta rota; o SQL abaixo é a saída real do motor.</p>
+<p class="ctas"><a class="btn primary" href="../../app.html?from=sqlite&amp;to=athena&amp;lang=pt">Abrir esta rota no conversor</a> <a class="btn ghost" href="../../quiz.html?lang=pt">Fazer o quiz de 10 perguntas</a></p>
+<ol class="rfs">
+<li class="rf"><p class="rf-msg"><span class="tag err">manual</span> O resultado ainda usa SQLite&#x27;s date(value, &#x27;+7 days&#x27;) modifiers, que o Amazon Athena não tem. Reescreva essa parte à mão.</p><div class="rf-code"><div><small>SQLite</small><pre>SELECT date(created_at, &#x27;+7 days&#x27;) AS d FROM crm.customers</pre></div><div><small>Amazon Athena, pelo Shiftproof</small><pre>SELECT
+  DATE(created_at, &#x27;+7 days&#x27;) AS d
+FROM crm.customers</pre></div></div></li>
+<li class="rf"><p class="rf-msg"><span class="tag fix">corrigido</span> LIKE name LIKE &#x27;Ana%&#x27;: SQLite ignora maiúsculas e minúsculas, Amazon Athena não. Os dois lados ganharam LOWER() para manter o resultado de SQLite.</p><div class="rf-code"><div><small>SQLite</small><pre>SELECT name FROM crm.customers WHERE name LIKE &#x27;Ana%&#x27;</pre></div><div><small>Amazon Athena, pelo Shiftproof</small><pre>SELECT
+  name
+FROM crm.customers
+WHERE
+  LOWER(name) LIKE LOWER(&#x27;Ana%&#x27;)</pre></div></div></li>
+<li class="rf"><p class="rf-msg"><span class="tag fix">corrigido</span> ORDER BY: SQLite e Amazon Athena ordenam NULL de forma diferente. Acrescentado NULLS FIRST / NULLS LAST para manter a ordem de SQLite.</p><div class="rf-code"><div><small>SQLite</small><pre>SELECT customer_id FROM sales.orders ORDER BY shipped_at</pre></div><div><small>Amazon Athena, pelo Shiftproof</small><pre>SELECT
+  customer_id
+FROM sales.orders
+ORDER BY
+  shipped_at NULLS FIRST</pre></div></div></li>
+</ol>
+<section class="prove">
+<h2>Depois, confira que os números não mudaram</h2>
+<p>O Shiftproof escreve uma query de impressão digital por objeto para os dois bancos: linhas, não nulos e distintos por coluna, mais soma, mínimo e máximo das colunas numéricas. Rode você mesmo, ou deixe a linha de comando rodar os dois lados da sua máquina:</p>
+<pre>python cli.py verify --from sqlite --to athena views/ \
+  --source-url "..." --target-url "..."</pre>
+<p>O conversor roda no seu navegador e a linha de comando roda na sua máquina: seu SQL e seus dados nunca chegam até nós.</p>
+</section>
+<nav class="more"><h2>Outras rotas a partir do SQLite</h2><div><a href="sqlite-to-presto.html">Presto</a><a href="sqlite-to-trino.html">Trino</a><a href="sqlite-to-spark.html">Spark SQL</a><a href="sqlite-to-databricks.html">Databricks</a><a href="sqlite-to-hive.html">Hive</a><a href="sqlite-to-bigquery.html">BigQuery</a><a href="sqlite-to-snowflake.html">Snowflake</a><a href="sqlite-to-redshift.html">Amazon Redshift</a><a href="sqlite-to-postgres.html">PostgreSQL</a><a href="sqlite-to-mysql.html">MySQL</a><a href="sqlite-to-tsql.html">SQL Server</a><a href="sqlite-to-oracle.html">Oracle</a><a href="sqlite-to-duckdb.html">DuckDB</a><a href="sqlite-to-clickhouse.html">ClickHouse</a></div></nav>
+</main>
+<footer class="foot"><div class="wrap">O Shiftproof é feito pela Telpe AI. Sem vínculo com nenhum fornecedor de banco citado aqui.</div></footer>
+</body>
+</html>
