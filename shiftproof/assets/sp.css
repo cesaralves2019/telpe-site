@@ -407,10 +407,10 @@ body.tool .bar { background: #fff; }
 .pj-figs div:first-child b { color: var(--signal); }
 .pj-figs span { display: block; font-size: 13px; color: var(--ink-3); margin-top: 6px; }
 .pj-bar { display: flex; height: 10px; border-radius: 999px; overflow: hidden; background: var(--rule); gap: 2px; }
-.pj-bar i.a { background: var(--ok); } .pj-bar i.r { background: #f0a030; } .pj-bar i.m { background: var(--err); }
+.pj-bar i.a { background: var(--ok); } .pj-bar i.r { background: #f0a030; } .pj-bar i.u { background: #9a9fa8; } .pj-bar i.m { background: var(--err); }
 .pj-legend { display: flex; gap: 16px; flex-wrap: wrap; font-size: 13px; color: var(--ink-3); margin: 8px 0 18px; }
 .pj-legend span::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; }
-.pj-legend .a::before { background: var(--ok); } .pj-legend .r::before { background: #f0a030; } .pj-legend .m::before { background: var(--err); }
+.pj-legend .a::before { background: var(--ok); } .pj-legend .r::before { background: #f0a030; } .pj-legend .u::before { background: #9a9fa8; } .pj-legend .m::before { background: var(--err); }
 .pj-acts { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
 .pj-acts .tag { font-size: 11px; font-weight: 600; background: var(--signal); color: #fff; border-radius: 999px; padding: 1px 7px; margin-left: 6px; vertical-align: 1px; }
 .pj-table { width: 100%; border-collapse: collapse; font-size: 14px; }
