@@ -36,6 +36,8 @@ DIALECTS = {"postgres", "redshift", "snowflake", "bigquery", "duckdb", "clickhou
             "athena", "mysql", "sqlite", "tsql", "oracle", "teradata"}
 SPARKS = {"spark", "databricks", "hive"}
 PRESTOS = {"trino", "presto", "athena"}
+DISTINCT_ON = {"postgres", "duckdb", "clickhouse"}
+QUALIFY = {"snowflake", "bigquery", "databricks", "duckdb", "teradata", "redshift", "clickhouse"}
 _ORDER_IN_AGG = {"postgres", "duckdb", "bigquery"} | PRESTOS
 _ARRAYS = {"postgres", "redshift", "snowflake", "bigquery", "duckdb", "clickhouse"} | SPARKS | PRESTOS
 
@@ -43,6 +45,7 @@ _ARRAYS = {"postgres", "redshift", "snowflake", "bigquery", "duckdb", "clickhous
 CONSTRUCTS = [
     ("CONNECT BY / START WITH (hierarchical query)", "CONNECT BY / START WITH (consulta hierárquica)",
      lambda n: isinstance(n, (exp.Connect, exp.Prior)), {"oracle", "snowflake", "redshift"}),
+    ("NOCYCLE in CONNECT BY", "NOCYCLE em CONNECT BY", lambda n: isinstance(n, exp.Connect) and n.args.get("nocycle"), {"oracle", "redshift"}),
     ("the ROWNUM pseudo-column", "a pseudocoluna ROWNUM", lambda n: _bare(n, "ROWNUM"), {"oracle"}),
     ("SYSDATE without parentheses", "SYSDATE sem parênteses", lambda n: _bare(n, "SYSDATE"), {"oracle", "redshift"}),
     ("the pseudo-column _TABLE_SUFFIX / _PARTITIONTIME", "a pseudocoluna _TABLE_SUFFIX / _PARTITIONTIME",
@@ -58,9 +61,8 @@ CONSTRUCTS = [
      lambda n: isinstance(n, exp.Lateral) and isinstance(n.this, exp.Explode) and isinstance(n.this.this, exp.Kwarg), {"snowflake"}),
     ("LATERAL VIEW", "LATERAL VIEW", lambda n: isinstance(n, exp.Lateral) and n.args.get("view"), SPARKS),
     ("INSERT ... PARTITION (...)", "INSERT ... PARTITION (...)", lambda n: isinstance(n, exp.Insert) and n.args.get("partition") is not None, SPARKS),
-    ("DISTINCT ON", "DISTINCT ON", lambda n: isinstance(n, exp.Distinct) and n.args.get("on") is not None, {"postgres", "duckdb", "clickhouse"}),
-    ("QUALIFY", "QUALIFY", lambda n: isinstance(n, exp.Qualify),
-     {"snowflake", "bigquery", "databricks", "duckdb", "teradata", "redshift", "clickhouse"}),
+    ("DISTINCT ON", "DISTINCT ON", lambda n: isinstance(n, exp.Distinct) and n.args.get("on") is not None, DISTINCT_ON),
+    ("QUALIFY", "QUALIFY", lambda n: isinstance(n, exp.Qualify), QUALIFY),
     ("ILIKE", "ILIKE", lambda n: isinstance(n, exp.ILike),
      {"postgres", "redshift", "snowflake", "duckdb", "databricks", "spark", "clickhouse"}),
     ("PIVOT / UNPIVOT", "PIVOT / UNPIVOT", lambda n: isinstance(n, exp.Pivot),
@@ -141,7 +143,7 @@ def ungrouped(tree):
             if n in keys or isinstance(n, (exp.AggFunc, exp.AnonymousAggFunc, exp.Subquery, exp.Select)):
                 return
             if isinstance(n, exp.Column):
-                if n.name.lower() not in names and not n.name.startswith("__") and not isinstance(n.this, exp.Star) and n not in out:
+                if n.name.lower() not in names and not n.name.startswith("__") and not isinstance(n.this, exp.Star):
                     out.append(n)
                 return
             for child in n.iter_expressions():
@@ -188,7 +190,7 @@ def problems(sql, src, dst, source_sql=""):
     if src in LOOSE_GROUP_BY | {"postgres"} and dst not in LOOSE_GROUP_BY:
         cols = ungrouped(tree)
         if cols:
-            out.append(("group_by_missing", {"cols": ", ".join(c.sql(dst) for c in cols[:5])}))
+            out.append(("group_by_missing", {"cols": ", ".join(list(dict.fromkeys(c.sql(dst) for c in cols))[:5])}))
     have = functions(dst)
     if have is not None:
         known = functions(src)

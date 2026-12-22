@@ -113,3 +113,26 @@ def test_the_browser_check_already_knows_what_the_engine_refuses(dst):
             missed += [(src, q, f["en"]) for f in it["findings"] if f["code"] == "engine_refused"]
     assert not missed
     assert passed > 300
+
+
+@pytest.mark.parametrize("engine", ["postgres", "mysql", "trino", "spark"])
+def test_preparing_never_touches_a_table_that_is_already_there(engine):
+    if prepare.available(engine) != engine:
+        pytest.skip(f"SHIFTPROOF_CHECK has no {engine}")
+    import verify
+    conn = verify.connect(prepare._engines()[engine], write=True)
+
+    def run(sql):
+        cur = conn.cursor()
+        cur.execute(sql)
+        out = cur.fetchall() if engine == "trino" or sql.startswith("SELECT") else None
+        cur.close()
+        if engine in ("postgres", "mysql"):
+            conn.commit()
+        return out
+    run("DROP TABLE IF EXISTS already_there")
+    run("CREATE TABLE already_there (a INT)")
+    run("INSERT INTO already_there VALUES (7)")
+    assert prepare.prepare("SELECT a, b FROM already_there WHERE b LIKE 'x%'", engine)[1] == "passed"
+    assert [tuple(r) for r in run("SELECT a FROM already_there")] == [(7,)]
+    run("DROP TABLE already_there")

@@ -2,7 +2,7 @@
 
 SQLite and DuckDB are used when Python has them. Others only when SHIFTPROOF_CHECK names them, as the CI does:
     SHIFTPROOF_CHECK="postgres=postgres://user:pw@localhost/db spark=spark://local"
-Point it at a scratch database: tables are created there (and dropped, or rolled back).
+The empty tables go into a schema of their own, dropped (or rolled back) at the end; a table that already exists is never touched.
 
 Column types are guessed from how each column is used, so a type complaint proves nothing and is ignored.
 Only refusals that cannot come from a wrong guess count: syntax, a function that does not exist, GROUP BY.
@@ -17,6 +17,7 @@ from sqlglot import exp
 
 ON = {"databricks": "spark", "pyspark": "spark"}  # open-source Spark stands in for Databricks
 _CONN = {}
+OWN = f"shiftproof_check_{os.getpid()}"
 
 
 def _engines():
@@ -157,19 +158,28 @@ def prepare(sql, dst):
             if engine == "postgres":
                 run("CREATE SCHEMA shiftproof_check")
                 run("SET LOCAL search_path TO shiftproof_check, pg_catalog")
+            elif engine in ("mysql", "trino", "spark"):  # a schema of its own: the server can hold real tables with these names
+                before = conn.s.catalog.currentDatabase() if engine == "spark" else None
+                run(f"CREATE SCHEMA IF NOT EXISTS {OWN}")
+                drops += [f"DROP SCHEMA {OWN}"] + ([f"USE {before}"] if before else [])
+                run(f"USE {OWN}")
             for db in sorted({k[0] for k in made if len(k) == 2}):
                 if engine == "sqlite":
                     run(f"ATTACH ':memory:' AS {q(db)}")
-                else:
+                elif engine in ("postgres", "duckdb"):
                     run(f"CREATE SCHEMA IF NOT EXISTS {q(db.lower() if engine == 'postgres' else db)}")
+                else:
+                    try:
+                        run(f"CREATE SCHEMA {q(db)}")
+                        drops.append(f"DROP SCHEMA {q(db)}")
+                    except Exception:
+                        pass  # it exists, and it is not ours to drop
             for key, cols in made.items():
                 fix = str.lower if engine == "postgres" else str
                 name = ".".join(q(fix(p)) for p in key)
                 body = ", ".join(f"{q(fix(c))} {exp.DataType.build(t).sql(engine)}" for c, t in (cols or {"id": "BIGINT"}).items())
-                if engine in ("mysql", "trino", "spark"):
-                    run(f"DROP TABLE IF EXISTS {name}")
-                    drops.append(f"DROP TABLE IF EXISTS {name}")
                 run(f"CREATE TABLE {name} ({body})" + (" USING parquet" if engine == "spark" else ""))
+                drops.append(f"DROP TABLE {name}")  # only what was created here is dropped
         except Exception:
             return engine, "unsure", ""
         try:
@@ -181,7 +191,7 @@ def prepare(sql, dst):
     finally:
         if engine == "postgres":
             conn.rollback()
-        for d in drops:
+        for d in reversed(drops) if engine in ("mysql", "trino", "spark") else []:
             try:
                 run(d)
             except Exception:
