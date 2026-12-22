@@ -1,8 +1,11 @@
 """verify: the parity checks run on two real databases (two SQLite files stand in for the two engines)."""
+import datetime
 import json
 import os
 import sqlite3
 import sys
+
+import pytest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "engine"))
@@ -282,3 +285,25 @@ def test_parity_says_fingerprint_and_never_prove():
         text = re.sub(r"\bproves nothing\b|not proof|#prove|\"[\w.]*[pP]ro[ov][\w]*\"|\.prove|class=\"[^\"]*\"|bi-prove|pv-h|prove-out", "", text)
         found = re.findall(r".{0,40}\b(?:prov(?:e|es|en|ed|a|am|ado|ada|ados|ar)|proof)\b.{0,40}", text)
         assert not found, (f, found[:5])
+
+
+def test_a_refused_query_does_not_spoil_the_next_object():
+    """PostgreSQL refuses everything after an error until a rollback: one bad value check failed all the objects after it."""
+    class Conn:
+        def __init__(self):
+            self.db, self.rolled_back = sqlite3.connect(":memory:"), 0
+
+        def cursor(self):
+            return self.db.cursor()
+
+        def rollback(self):
+            self.rolled_back += 1
+    c = Conn()
+    with pytest.raises(sqlite3.OperationalError):
+        V._rows(c, "SELECT nope")
+    assert c.rolled_back == 1
+
+
+def test_a_date_kept_as_text_on_one_side_is_compared_as_a_date():
+    kinds = V._kinds([("2026-01-02", 3, "a")], [(datetime.date(2026, 1, 2), 3, 4)])
+    assert kinds == [(0, "text", "date"), (1, "number", "number")]  # a text next to a number is not compared

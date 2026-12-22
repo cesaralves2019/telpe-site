@@ -217,6 +217,12 @@ def _rows(conn, sql):
         cur.execute(sql)
         cols = [d[0].lower() for d in cur.description]
         return cols, cur.fetchall()
+    except Exception:
+        try:
+            conn.rollback()  # PostgreSQL refuses everything after an error until this
+        except Exception:
+            pass
+        raise
     finally:
         try:
             cur.close()
@@ -313,6 +319,16 @@ def _kind(values):
     return None
 
 
+def _kinds(old, new):
+    """[(column, kind on the old engine, kind on the new one)] that can be compared: a date kept as text is still a date."""
+    out = []
+    for i in range(len(old[0]) if old else 0):
+        x, y = _kind([r[i] for r in old]), _kind([r[i] for r in new])
+        if x and y and (x == y or "number" not in (x, y)):
+            out.append((i, x, y))
+    return out
+
+
 def _sample_rows(pair, src, dst, src_dialect, dst_dialect, scols, cols, fp, rows, show):
     """The rows of the first and last keys on both sides: {key, rows, different: [{key, columns}]}; None without a unique column."""
     def unique(c):
@@ -374,12 +390,11 @@ def check_one(pair, src, dst, src_dialect, dst_dialect, values=True, rows=20, sh
     res["columns"] = len(scols)
     if values and scols and len(cols) == len(scols):
         try:
-            _, sample = _rows(src, _sample_query(pair["source_sql"], src_dialect, scols))
-            kinds = [(i, k) for i in range(len(scols)) if (k := _kind([r[i] for r in sample]))]
+            kinds = _kinds(_rows(src, _sample_query(pair["source_sql"], src_dialect, scols))[1], _rows(dst, _sample_query(pair["target_sql"], dst_dialect, cols))[1])
             if kinds:
-                va = _one(src, _values_query(pair["source_sql"], src_dialect, [(scols[i], k) for i, k in kinds]))
-                vb = _one(dst, _values_query(pair["target_sql"], dst_dialect, [(cols[i], k) for i, k in kinds]))
-                for j, (i, kind) in enumerate(kinds):
+                va = _one(src, _values_query(pair["source_sql"], src_dialect, [(scols[i], x) for i, x, _ in kinds]))
+                vb = _one(dst, _values_query(pair["target_sql"], dst_dialect, [(cols[i], y) for i, _, y in kinds]))
+                for j, (i, kind, _) in enumerate(kinds):
                     for m in ("sum", "min", "max") if kind == "number" else ("min", "max"):
                         add(f"{scols[i].lower()}__{m}", va.get(f"v{j}__{m}"), vb.get(f"v{j}__{m}"))
         except Exception as e:  # value checks are a bonus: the fingerprint still stands
