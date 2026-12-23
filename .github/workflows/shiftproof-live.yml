@@ -126,8 +126,9 @@ jobs:
         run: |
           git add shiftproof/demo/proof.json   # new the first time: git diff alone would not see it
           git diff --cached --quiet && exit 0
-          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
-            commit -m "Shiftproof: demo proof from run ${{ github.run_id }} [skip ci]"
+          git config user.name "github-actions[bot]"   # the rebase below needs it too
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Shiftproof: demo proof from run ${{ github.run_id }} [skip ci]"
           git pull --rebase && git push
 
   # SQL that is not ours (TPC-H, TPC-DS, public dbt projects), on every pair of engines that runs here: the pass
@@ -211,6 +212,7 @@ jobs:
         run: |
           git add shiftproof/corpus/results.json
           git diff --cached --quiet && exit 0
-          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
-            commit -m "Shiftproof: corpus results from run ${{ github.run_id }} [skip ci]"
+          git config user.name "github-actions[bot]"   # the rebase below needs it too
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Shiftproof: corpus results from run ${{ github.run_id }} [skip ci]"
           git pull --rebase && git push

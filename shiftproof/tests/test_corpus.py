@@ -2,7 +2,9 @@
 import json
 import os
 import re
+import subprocess
 import sys
+import textwrap
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.join(HERE, "..")
@@ -42,3 +44,27 @@ def test_the_results_add_up_and_list_every_failure():
         assert len(r["failures"]) == r["queries"] - r["same"]
         assert r["level"] == S.level(r["from"], r["to"]) != "experimental"
         assert all(f["why"] or f["codes"] for f in r["failures"])
+
+
+def test_ci_publishes_the_results_when_main_moved_meanwhile(tmp_path):
+    ci = open(os.path.join(ROOT, "..", ".github", "workflows", "shiftproof-live.yml"), encoding="utf-8").read()
+    steps = re.findall(r"- name: Publish the (?:proof|results)\n.*?run: \|\n((?: {10}[^\n]*\n?)+)", ci, re.S)
+    assert len(steps) == 2
+    # a CI machine: no name or e-mail configured anywhere, and none guessed from the host
+    env = {"PATH": os.environ["PATH"], "HOME": str(tmp_path), "GIT_CONFIG_NOSYSTEM": "1",
+           "GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": "user.useConfigOnly", "GIT_CONFIG_VALUE_0": "true"}
+
+    def sh(script, cwd):
+        done = subprocess.run(["bash", "-e", "-c", script], cwd=cwd, env=env, capture_output=True, text=True)
+        assert done.returncode == 0, done.stderr
+
+    who = "git -c user.name=t -c user.email=t@example.com commit -qm"
+    sh(f"git init -q --bare -b main hub; git clone -q hub a; cd a; git checkout -q -b main; mkdir -p shiftproof/demo shiftproof/corpus; "
+       f"echo 1 > shiftproof/demo/proof.json; echo 1 > shiftproof/corpus/results.json; git add .; {who} one; git push -q origin main; "
+       "cd ..; git clone -q hub b; git clone -q hub c", tmp_path)
+    for step, clone, file in zip(steps, "bc", ("demo/proof.json", "corpus/results.json")):
+        # someone else's push lands while the job runs
+        sh(f"git pull -q origin main; echo {clone} >> other; git add other; {who} other; git push -q origin main", tmp_path / "a")
+        sh(f"echo 2 > shiftproof/{file}", tmp_path / clone)
+        sh(textwrap.dedent(step).replace("${{ github.run_id }}", "1"), tmp_path / clone)
+        sh(f"git pull -q origin main; grep -q 2 shiftproof/{file}", tmp_path / "a")
