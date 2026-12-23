@@ -89,7 +89,8 @@ Reads in batches, creates each table from the values it sees, writes, then compa
 
 ```bash
 pip install sqlglot==30.40.0
-curl -sO "https://telpe.ai/shiftproof/engine/{shiftproof,cli,verify,license,copydata,prcomment,bi,bicli,biformula,biread,biwrite,sap}.py"
+curl -sO "https://telpe.ai/shiftproof/engine/{shiftproof,check,prepare,cli,verify,license,copydata,prcomment,bi,bicli,biformula,biread,biwrite,sap,dataframe}.py"
+curl -sO https://telpe.ai/shiftproof/engine/functions.json
 
 python cli.py engines
 python cli.py check   --from athena --to spark views/ --fail-on warning   # exit 1 when something needs a look
@@ -184,6 +185,11 @@ must match.
 
 ## Layout
 
+- `engine/check.py`: the last look at every converted statement. It is read back strictly in the target's dialect, searched
+  for constructs and functions the target does not have (`engine/functions.json`, written by `tools/make_functions.py`)
+  and, where an engine is at hand, prepared there against empty tables (`engine/prepare.py`: DuckDB and SQLite when
+  installed, others with `SHIFTPROOF_CHECK="postgres=postgres://... spark=spark://local"`, a scratch database). What does
+  not pass is an error. Routes without end-to-end tests (`covered()` in `shiftproof.py`) give "not verified", never "clean".
 - `engine/shiftproof.py`: the engine (rules, report, outputs). `engine/cli.py`: the command line.
 - `engine/sqlglot-30.40.0-py3-none-any.whl`: vendored for the browser (Pyodide).
 - `assets/`: the web page (no build step). `action/`: the GitHub Action.

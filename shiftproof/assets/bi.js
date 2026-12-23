@@ -1,6 +1,6 @@
 // Shiftproof BI page: a Tableau workbook or a Power BI project converted to the other tool, in this tab.
-import * as ws from "./workspace-ui.js?b=20261221a";
-import { writeZip, readZip, decodeText } from "./zip.js?b=20261221b";
+import * as ws from "./workspace-ui.js?b=20261222a";
+import { writeZip, readZip, decodeText } from "./zip.js?b=20261222a";
 const BUILD = "20261221b";
 const $ = (s) => document.querySelector(s);
 const t = (k, v) => window.SP.t(k, v);

@@ -3,7 +3,7 @@ name: Shiftproof live engines
 # Fails if any view gives a different answer and Shiftproof did not warn about it.
 on:
   push:
-    paths: ["shiftproof/engine/**", "shiftproof/demo/**", "!shiftproof/demo/proof.json", "shiftproof/tests/test_live_engines.py", ".github/workflows/shiftproof-live.yml"]
+    paths: ["shiftproof/engine/**", "shiftproof/demo/**", "!shiftproof/demo/proof.json", "shiftproof/tests/test_live_engines.py", "shiftproof/tests/test_check.py", ".github/workflows/shiftproof-live.yml"]
   workflow_dispatch:
 permissions:
   contents: read
@@ -55,6 +55,14 @@ jobs:
             trino=trino://127.0.0.1:8080/memory/default
             spark=spark://local
         run: python -m pytest shiftproof/tests/test_live_engines.py shiftproof/tests/test_dataframe.py -q -s
+      - name: Converted statements prepared on each engine, against empty tables
+        env:
+          SHIFTPROOF_CHECK: >-
+            postgres=postgres://sp:sp@127.0.0.1:5432/sp
+            mysql=mysql://root:sp@127.0.0.1:3306/sp
+            trino=trino://127.0.0.1:8080/memory/default
+            spark=spark://local
+        run: python -m pytest shiftproof/tests/test_check.py -q
 
   # The proof on the demo page: the Northbay project on real PostgreSQL and Spark, plain conversion
   # against Shiftproof. On main, the new demo/proof.json is committed so the page shows the latest run.
