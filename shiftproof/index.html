@@ -3,20 +3,20 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Shiftproof · Change the engine. Seamlessly.</title>
-<meta name="description" content="Convert SQL between Athena, Spark, AWS Glue, Databricks, Snowflake, BigQuery, Redshift, Postgres, Teradata and 8 more engines. Convert BI reports between Power BI and Tableau. Known differences that change results are fixed or flagged, and parity checks compare both sides. Runs in your browser: your SQL never leaves your machine.">
+<title>Shiftproof · Move SQL from Athena, Presto and Trino to Spark, Glue and Databricks</title>
+<meta name="description" content="Beta. Converts SQL from Athena, Presto and Trino to Spark, AWS Glue and Databricks, and between 17 engines in all, each route labelled verified, beta or experimental. Known differences that change results are fixed or flagged, and parity checks compare both sides. Runs in your browser: your SQL never leaves your machine.">
 <meta name="theme-color" content="#ffffff">
 <meta property="og:title" content="Shiftproof · Move SQL to a new engine. Know exactly what changes.">
-<meta property="og:description" content="Any engine to any engine, a risk report per statement, parity checks, CLI and GitHub Action. Free, local, deterministic.">
+<meta property="og:description" content="Athena, Presto and Trino to Spark, Glue and Databricks, and more routes, each with its level of trust. A risk report per statement, parity checks, CLI and GitHub Action.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://telpe.ai/shiftproof/">
 <link rel="canonical" href="https://telpe.ai/shiftproof/">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23121212'/%3E%3Cg fill='%23fff'%3E%3Ccircle cx='9' cy='9' r='2.6'/%3E%3Ccircle cx='16' cy='9' r='2.6'/%3E%3Ccircle cx='23' cy='9' r='2.6'/%3E%3Ccircle cx='9' cy='16' r='2.6'/%3E%3Ccircle cx='23' cy='16' r='2.6'/%3E%3Ccircle cx='9' cy='23' r='2.6'/%3E%3Ccircle cx='16' cy='23' r='2.6'/%3E%3Ccircle cx='23' cy='23' r='2.6'/%3E%3C/g%3E%3Ccircle cx='16' cy='16' r='2.6' fill='%23ff3d1f'/%3E%3C/svg%3E">
 <link rel="preload" href="assets/fonts/geist-sans-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="assets/sp.css?b=20261221a">
-<script src="assets/i18n.js?b=20261221a"></script>
+<link rel="stylesheet" href="assets/sp.css?b=20261223a">
+<script src="assets/i18n.js?b=20261223a"></script>
 <script type="application/ld+json">
-{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Shiftproof","applicationCategory":"DeveloperApplication","operatingSystem":"Web browser, Linux, macOS, Windows","url":"https://telpe.ai/shiftproof/","description":"Converts SQL between Athena, Presto, Trino, Spark, Databricks, Hive, BigQuery, Snowflake, Redshift, PostgreSQL, MySQL, SQL Server, Oracle, DuckDB, ClickHouse, SQLite and Teradata, with a migration risk report, parity checks, dbt models, AWS Glue jobs, PySpark scripts and Databricks notebooks. Browser, CLI and GitHub Action.","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"publisher":{"@type":"Organization","name":"Telpe AI","url":"https://telpe.ai/"}}
+{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Shiftproof","applicationCategory":"DeveloperApplication","operatingSystem":"Web browser, Linux, macOS, Windows","url":"https://telpe.ai/shiftproof/","description":"Converts SQL between Athena, Presto, Trino, Spark, Databricks, Hive, BigQuery, Snowflake, Redshift, PostgreSQL, MySQL, SQL Server, Oracle, DuckDB, ClickHouse, SQLite and Teradata, each route labelled verified, beta or experimental, with a migration risk report, parity checks, dbt models, AWS Glue jobs, PySpark scripts and Databricks notebooks. Browser, CLI and GitHub Action.","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"publisher":{"@type":"Organization","name":"Telpe AI","url":"https://telpe.ai/"}}
 </script>
 <meta property="og:image" content="https://telpe.ai/shiftproof/assets/og.png">
 <meta property="og:image:width" content="1200">
@@ -26,14 +26,14 @@
 <body>
 <header class="top">
   <div class="wrap">
-    <a class="brand" href="./"><span class="mark" aria-hidden="true"><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b></span>Shiftproof <small>by Telpe AI</small></a>
+    <a class="brand" href="./"><span class="mark" aria-hidden="true"><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b></span>Shiftproof <small>by Telpe AI · beta</small></a>
     <nav>
       <a class="hide-sm" href="#change" data-i18n="c.navChange">What changes</a>
       <a class="hide-sm" href="project.html" data-i18n="pj.nav">Whole project</a>
       <a class="hide-sm" href="bi.html" data-i18n="nav.bi">BI reports</a>
-      <a class="hide-sm" href="demo.html" data-i18n="nav.proof">The proof</a>
+      <a class="hide-sm" href="demo.html" data-i18n="nav.proof">Test results</a>
       <a class="hide-sm" href="#legacy" data-i18n="nav.legacy">Legacy</a>
-      <a class="hide-sm" href="#pricing" data-i18n="nav.pricing">Pricing</a>
+      <a class="hide-sm" href="#pricing" data-i18n="nav.pricing">Free beta</a>
       <span class="lang" role="group" aria-label="Language"><button data-lang="en" aria-pressed="true">EN</button><button data-lang="pt" aria-pressed="false">PT</button></span>
       <a class="btn primary small" href="app.html" data-i18n="nav.app">Open the converter</a>
     </nav>
@@ -43,42 +43,42 @@
 <main>
   <section class="wrap first">
     <div class="first-top">
-      <h1 data-i18n="c.h1">Change the engine. Seamlessly.</h1>
+      <h1 data-i18n="c.h1">Move your SQL to a new engine. Know what changes.</h1>
       <div class="pitch">
-        <p data-i18n="c.lead"></p>
-        <div class="ctas"><a class="btn primary" href="app.html" data-i18n="l.cta">Convert your SQL, free</a><a class="btn ghost" href="#change" data-i18n="c.cta2">See a real query</a></div>
+        <p data-i18n="c.lead">Shiftproof is a beta converter built for one move above all: Athena, Presto and Trino to Spark, AWS Glue and Databricks. It fixes or flags the known differences that change a result, checks that the target would accept the new SQL, and writes the queries that compare both sides. Other engines work too, and every route says if it is verified, beta or experimental.</p>
+        <div class="ctas"><a class="btn primary" href="app.html" data-i18n="l.cta">Convert your SQL</a><a class="btn ghost" href="#change" data-i18n="c.cta2">See a real query</a></div>
       </div>
     </div>
     <div class="sculpt" id="sculpt"><canvas id="cv" aria-label="Points that spell a database name, collapse into an equals sign and rebuild as another database name"></canvas></div>
     <div class="route-line">
-      <span id="route"><b>Athena</b> → <b>Spark</b></span>
-      <span class="res" id="res"></span>
-      <span class="acts"><button id="nextb" type="button" data-i18n="c.next">Next route</button><a id="open1" href="app.html?from=athena&amp;to=spark" data-i18n="l.open">Open this route</a></span>
+      <span id="route"><b>Trino</b> → <b>Spark</b></span>
+      <span class="res" id="res"><span class="level verified">Verified</span></span>
+      <span class="acts"><button id="nextb" type="button" data-i18n="c.next">Next route</button><a id="open1" href="app.html?from=trino&amp;to=spark" data-i18n="l.open">Open this route</a></span>
     </div>
   </section>
 
   <section class="band soft" id="change">
     <div class="wrap">
       <h2 data-i18n="c.chT">Same mass. New shape.</h2>
-      <p class="sub" data-i18n="c.chS"></p>
+      <p class="sub" data-i18n="c.chS">Real conversions, straight from the engine. The parts in red are what had to change for the answer to stay the same.</p>
       <div class="picks" id="picks"></div>
       <div class="diff">
         <div><small><span data-i18n="l.src">Your SQL</span><b id="src-name">Amazon Athena</b></small><pre id="src"></pre></div>
         <div><small><span data-i18n="c.by">By Shiftproof</span><b id="dst-name">Spark SQL</b></small><pre id="dst"></pre></div>
         <div><small><span data-i18n="l.notes">What changed, and why</span></small><ul class="notes" id="notes"></ul></div>
       </div>
-      <div class="figs"><div><b>17</b><span data-i18n="l.fig1">engines, in any direction</span></div><div><b>50+</b><span data-i18n="l.fig2">result differences it looks for</span></div><div><b>0</b><span data-i18n="l.fig3">bytes of your SQL sent anywhere</span></div></div>
+      <div class="figs"><div><b>17</b><span data-i18n="l.fig1">engines, every route labelled by how well it is tested</span></div><div><b>50+</b><span data-i18n="l.fig2">result differences it looks for</span></div><div><b>0</b><span data-i18n="l.fig3">bytes of your SQL sent anywhere</span></div></div>
     </div>
   </section>
 
   <section class="band" id="how">
     <div class="wrap">
       <h2 data-i18n="b.howT">Three steps. No install, no sign-up.</h2>
-      <p class="sub" data-i18n="how.sub"></p>
+      <p class="sub" data-i18n="how.sub">Three steps, a few seconds, no install.</p>
       <div class="steps3">
-        <div><h3 data-i18n="how.s1t"></h3><p data-i18n="how.s1p"></p></div>
-        <div><h3 data-i18n="how.s2t"></h3><p data-i18n="how.s2p"></p></div>
-        <div><h3 data-i18n="how.s3t"></h3><p data-i18n="how.s3p"></p></div>
+        <div><h3 data-i18n="how.s1t">Pick the engines and paste</h3><p data-i18n="how.s1p">Choose where the SQL comes from and where it goes. Paste statements, open .sql files, or drop a PySpark / AWS Glue job and Shiftproof pulls out its spark.sql queries.</p></div>
+        <div><h3 data-i18n="how.s2t">Read the report</h3><p data-i18n="how.s2p">Each statement shows what was fixed, what to check, and what cannot be converted, with the reason in plain words.</p></div>
+        <div><h3 data-i18n="how.s3t">Ship it with a fingerprint</h3><p data-i18n="how.s3p">Download a SQL script, dbt models, a Glue job, a PySpark script, a Databricks notebook or an Athena deploy script, plus the parity checks.</p></div>
       </div>
     </div>
   </section>
@@ -86,17 +86,17 @@
   <section class="band" id="catches">
     <div class="wrap">
       <h2 data-i18n="catch.title">The differences a plain transpiler lets through</h2>
-      <p class="sub" data-i18n="catch.sub"></p>
+      <p class="sub" data-i18n="catch.sub">These queries run on both engines. They just don't return the same thing. Shiftproof fixes what it can and flags the rest, statement by statement. Examples from Athena to Spark:</p>
       <div class="table-scroll">
         <table class="ruled">
           <thead><tr><th data-i18n="catch.th1">In Athena</th><th data-i18n="catch.th2">Naively in Spark</th><th data-i18n="catch.th3">What Shiftproof does</th></tr></thead>
           <tbody>
-            <tr><td data-i18n-html="catch.r1a"></td><td data-i18n-html="catch.r1b"></td><td data-i18n-html="catch.r1c"></td></tr>
-            <tr><td data-i18n-html="catch.r2a"></td><td data-i18n-html="catch.r2b"></td><td data-i18n-html="catch.r2c"></td></tr>
-            <tr><td data-i18n-html="catch.r3a"></td><td data-i18n-html="catch.r3b"></td><td data-i18n-html="catch.r3c"></td></tr>
-            <tr><td data-i18n-html="catch.r4a"></td><td data-i18n-html="catch.r4b"></td><td data-i18n-html="catch.r4c"></td></tr>
-            <tr><td data-i18n-html="catch.r7a"></td><td data-i18n-html="catch.r7b"></td><td data-i18n-html="catch.r7c"></td></tr>
-            <tr><td data-i18n-html="catch.r8a"></td><td data-i18n-html="catch.r8b"></td><td data-i18n-html="catch.r8c"></td></tr>
+            <tr><td data-i18n-html="catch.r1a"><code>7 / 2</code> returns <code>3</code></td><td data-i18n-html="catch.r1b">returns <code>3.5</code></td><td data-i18n-html="catch.r1c">Rewrites literal integer division as <code>DIV</code>; flags every column division</td></tr>
+            <tr><td data-i18n-html="catch.r2a"><code>ORDER BY x</code> puts NULLs last</td><td data-i18n-html="catch.r2b">puts NULLs first</td><td data-i18n-html="catch.r2c">Adds <code>NULLS LAST</code> where needed</td></tr>
+            <tr><td data-i18n-html="catch.r3a"><code>array_agg(x ORDER BY y)</code> is ordered</td><td data-i18n-html="catch.r3b"><code>collect_list</code> has no order</td><td data-i18n-html="catch.r3c">Rewrites it to sort a list of structs</td></tr>
+            <tr><td data-i18n-html="catch.r4a"><code>arr[1]</code> is the first element</td><td data-i18n-html="catch.r4b">is the second</td><td data-i18n-html="catch.r4c">Shifts array indexes to 0-based</td></tr>
+            <tr><td data-i18n-html="catch.r7a">A bad <code>CAST</code> fails the query</td><td data-i18n-html="catch.r7b">becomes NULL silently</td><td data-i18n-html="catch.r7c">Warns and tells you what to compare after the first run</td></tr>
+            <tr><td data-i18n-html="catch.r8a"><code>map_agg</code>, <code>url_extract_host</code>, <code>zip</code>…</td><td data-i18n-html="catch.r8b">do not exist</td><td data-i18n-html="catch.r8c">Rewrites them to Spark built-ins, or names the UDF you need</td></tr>
           </tbody>
         </table>
       </div>
@@ -107,17 +107,17 @@
     <div class="wrap two">
       <div>
         <h2 data-i18n="par.title">Don't hope it matches. Check.</h2>
-        <p class="sub" data-i18n="par.sub"></p>
+        <p class="sub" data-i18n="par.sub">Pick the Parity checks output and Shiftproof writes one fingerprint query per object, for both engines: the row count, plus non-NULL and distinct counts for every column. Run each pair after the migration. If a number differs, you know which column to look at before your users do.</p>
         <ul class="ticklist">
-          <li data-i18n="par.p1"></li>
-          <li class="x" data-i18n="par.p2"></li>
-          <li data-i18n="par.p3"></li>
+          <li data-i18n="par.p1">Same fingerprint on both sides: the numbers agree. It is strong evidence, not every row.</li>
+          <li class="x" data-i18n="par.p2">One column differs: that is where the silent bug lives.</li>
+          <li data-i18n="par.p3">Works for views, tables and plain queries.</li>
         </ul>
         <p class="run-t" data-i18n="par.runT">Or let Shiftproof run both sides for you, from your machine:</p>
 <pre class="run-cmd"><span class="k">python</span> cli.py verify --from athena --to databricks views/ \
   --source-url "athena://eu-west-1/?s3_staging_dir=s3://bucket/tmp/" \
   --target-url '<span class="d">databricks://${DATABRICKS_TOKEN}@host/sql/1.0/warehouses/ID</span>'</pre>
-        <p class="run-s" data-i18n="par.runS">It compares every count, plus the sum, minimum and maximum of each numeric column, prints what matched and what did not, and keeps the list of verified objects. Your credentials and data stay on your machine.</p>
+        <p class="run-s" data-i18n="par.runS">It compares every count, the sum of each numeric column, the first and last value of numbers, text and dates, and a sample of rows by key. It prints what matched and what did not, and keeps the list of verified objects. Your credentials and data stay on your machine.</p>
       </div>
       <div class="sheet">
         <table>
@@ -130,21 +130,22 @@
             <tr><td>host · non-null</td><td>1,170</td><td>1,170</td></tr>
           </tbody>
         </table>
-        <p class="cap" data-i18n="l.sheetCap"></p>
+        <p class="cap" data-i18n="l.sheetCap">Fingerprint of one view on both engines. Every number matches except one column, so that is where you look first.</p>
       </div>
     </div>
   </section>
 
   <section class="band ink" id="legacy">
     <div class="wrap">
-      <h2 data-i18n="leg.title">Legacy too</h2>
-      <p class="sub" data-i18n="leg.sub"></p>
+      <h2 data-i18n="leg.title">Beyond modern SQL</h2>
+      <p class="sub" data-i18n="leg.sub">Banks and insurers don't only run modern SQL. Shiftproof also reads COBOL, SAP ABAP and BI reports. These readers are experimental: treat what they write as a draft, and the report tells you what a person has to finish.</p>
       <div class="legacy">
-        <div><h3 data-i18n="leg.cobol">COBOL + Db2</h3><p data-i18n="leg.cobolp"></p></div>
-        <div><h3 data-i18n="leg.sap">SAP ABAP</h3><p data-i18n="leg.sapp"></p></div>
-        <div><h3 data-i18n="leg.td">Teradata and BTEQ</h3><p data-i18n="leg.tdp"></p></div>
-        <div><h3 data-i18n="leg.proc">Stored procedures</h3><p data-i18n="leg.procp"></p></div>
-        <div><h3 data-i18n="leg.assess">Migration assessment</h3><p data-i18n="leg.assessp"></p></div>
+        <div><h3><span data-i18n="leg.cobol">COBOL + Db2</span> <span class="level experimental" data-i18n="lvl.experimental">Experimental</span></h3><p data-i18n="leg.cobolp">Reads the EXEC SQL blocks of a COBOL program, converts the Db2 SQL (CURRENT DATE, VALUE, DECIMAL, labeled durations, WITH UR, FETCH FIRST), keeps host variables and cursors, and writes the program back with the new SQL inside columns 12 to 72. It flags SQLCODE tests and names the precompiler you need.</p></div>
+        <div><h3><span data-i18n="leg.sap">SAP ABAP</span> <span class="level experimental" data-i18n="lvl.experimental">Experimental</span></h3><p data-i18n="leg.sapp">Reads ABAP SQL in programs and classes, CDS views and analytical queries, AMDP SQLScript and BW transformation routines. Handles the client, selection ranges, FOR ALL ENTRIES and IS INITIAL, and turns BW lookup loops into SQL. It also writes ABAP SQL and CDS views from any engine.</p></div>
+        <div><h3 data-i18n="leg.td">Teradata and BTEQ</h3><p data-i18n="leg.tdp">Strips .LOGON, .IF ERRORCODE and the other dot commands, converts SEL, QUALIFY, ZEROIFNULL and date arithmetic, and flags what only Teradata runs, like COLLECT STATISTICS.</p></div>
+        <div><h3 data-i18n="leg.proc">Stored procedures</h3><p data-i18n="leg.procp">PL/SQL, T-SQL and PL/pgSQL procedures, functions, triggers and packages are kept whole, never cut at their semicolons, and marked for rewrite. The AI review rewrites them for the target.</p></div>
+        <div><h3><span data-i18n="leg.bi">Power BI and Tableau</span> <span class="level experimental" data-i18n="lvl.experimental">Experimental</span></h3><p data-i18n="leg.bip">Converts the data model of a report and rebuilds its charts and dashboards in the other tool. Open the result and compare it with the original before anyone uses it.</p></div>
+        <div><h3 data-i18n="leg.assess">Migration assessment</h3><p data-i18n="leg.assessp">Point it at the whole codebase, with no statement limit: inventory, readiness score, the hardest statements first, functions used, tables you must create first, and an effort estimate in hours. Markdown and CSV.</p></div>
       </div>
       <div class="legacy-code">
 <pre><span class="d">      * SHIFTPROOF: COBOL + embedded SQL (Db2) -> Oracle</span>
@@ -162,18 +163,21 @@
   <section class="band" id="integrate">
     <div class="wrap">
       <h2 data-i18n="int.title">Fits where you already work</h2>
-      <p class="sub" data-i18n="int.sub"></p>
+      <p class="sub" data-i18n="int.sub">The same engine runs everywhere. Same input, same output, every time.</p>
       <div class="cols3">
-        <div><h3 data-i18n="int.web">Browser</h3><p data-i18n="int.webp"></p>
+        <div><h3 data-i18n="int.web">Browser</h3><p data-i18n="int.webp">Paste or open files, read the report, download a zip. Nothing is uploaded.</p>
 <pre><span class="d"># any route, as a link</span>
 app.html?from=snowflake&amp;to=databricks</pre></div>
-        <div><h3 data-i18n="int.cli">Command line</h3><p data-i18n="int.clip"></p>
+        <div><h3 data-i18n="int.cli">Command line</h3><p data-i18n="int.clip">Convert whole folders, write dbt models or a Glue job, and get a Markdown report. Exit code 1 when something needs a look.</p>
 <pre><span class="k">pip install</span> sqlglot==30.40.0
-<span class="k">curl</span> -sO "https://telpe.ai/shiftproof/engine/{shiftproof,cli,verify,license,copydata,prcomment,bi,bicli,biformula,biread,biwrite,sap}.py"
+<span class="k">curl</span> -sO "https://telpe.ai/shiftproof/engine/{shiftproof,check,prepare,cli,verify,license,copydata,prcomment,bi,bicli,biformula,biread,biwrite,sap,dataframe}.py"
+<span class="k">curl</span> -sO https://telpe.ai/shiftproof/engine/functions.json
+<span class="k">curl</span> -sO https://telpe.ai/shiftproof/engine/SHA256SUMS
+<span class="k">sha256sum</span> -c SHA256SUMS
 <span class="k">python</span> cli.py convert --from bigquery \
   --to snowflake --output dbt models/</pre></div>
-        <div><h3 data-i18n="int.ci">GitHub Actions</h3><p data-i18n="int.cip"></p>
-<pre>- <span class="k">uses</span>: cesaralves2019/telpe-site/shiftproof/action@main
+        <div><h3 data-i18n="int.ci">GitHub Actions</h3><p data-i18n="int.cip">Check every pull request that touches SQL; the build fails on errors or warnings, your choice. One comment per pull request shows what changed, what to look at and what already matched on both databases.</p>
+<pre>- <span class="k">uses</span>: cesaralves2019/telpe-site/shiftproof/action@v1
   <span class="k">with</span>:
     from: athena
     to: spark
@@ -185,8 +189,13 @@ app.html?from=snowflake&amp;to=databricks</pre></div>
 
   <section class="band soft" id="engines">
     <div class="wrap">
-      <h2 data-i18n="eng.title">17 engines, any direction</h2>
-      <p class="sub" data-i18n="b.engSub">Pick any source and any target.</p>
+      <h2 data-i18n="eng.title">17 engines, three levels of trust</h2>
+      <p class="sub" data-i18n="b.engSub">Not every pair is equally tested. Each route carries its level here, in the converter and on its own page. These are the 272 pairs of the 17 SQL engines.</p>
+      <div class="levels">
+        <div><span class="level verified" data-i18n="lvl.verified">Verified</span><div data-level="verified"><b>5</b><p data-i18n="lvl.verifiedS">Rules, a test fixture, and both engines running for real in our CI.</p><p class="list"><a href="app.html?from=trino&amp;to=spark">Trino → Spark</a><a href="app.html?from=oracle&amp;to=postgres">Oracle → PostgreSQL</a><a href="app.html?from=tsql&amp;to=postgres">SQL Server → PostgreSQL</a><a href="app.html?from=mysql&amp;to=postgres">MySQL → PostgreSQL</a><a href="app.html?from=postgres&amp;to=duckdb">PostgreSQL → DuckDB</a></p></div></div>
+        <div><span class="level beta" data-i18n="lvl.beta">Beta</span><div data-level="beta"><b>96</b><p data-i18n="lvl.betaS">The rules for this family of engines are tested, but this exact route has no fixture, or one of its engines does not run in our CI.</p><p data-i18n="eng.beta">Includes Athena, Presto and Trino to Glue and Databricks, Snowflake to Databricks and BigQuery to Snowflake.</p></div></div>
+        <div><span class="level experimental" data-i18n="lvl.experimental">Experimental</span><div data-level="experimental"><b>171</b><p data-i18n="lvl.experimentalS">No end-to-end test yet. Nothing here is called clean: treat the output as a draft.</p><p data-i18n="eng.exp">All the other pairs. COBOL, SAP ABAP and BI reports are experimental too.</p></div></div>
+      </div>
       <div class="chips-row"><span>Amazon Athena</span><span>Presto</span><span>Trino</span><span>Spark SQL</span><span>AWS Glue</span><span>Databricks</span><span>Hive</span><span>BigQuery</span><span>Snowflake</span><span>Amazon Redshift</span><span>PostgreSQL</span><span>MySQL</span><span>SQL Server</span><span>Oracle</span><span>DuckDB</span><span>ClickHouse</span><span>SQLite</span><span>Teradata</span><span>SAP ABAP</span><span>IBM Db2 *</span><span>COBOL + EXEC SQL *</span><span>PySpark *</span></div>
       <p class="sub" style="margin:14px 0 0;font-size:14px" data-i18n="l.srcOnly">* source only</p>
     </div>
@@ -195,95 +204,60 @@ app.html?from=snowflake&amp;to=databricks</pre></div>
   <section class="band" id="why">
     <div class="wrap">
       <h2 data-i18n="why.title">Why not just ask a chatbot?</h2>
-      <p class="sub" data-i18n="why.sub"></p>
+      <p class="sub" data-i18n="why.sub">Use both. An LLM is great at explaining a strange query. For a migration you also need:</p>
       <div class="table-scroll">
         <table class="ruled cmp">
           <thead><tr><th></th><th data-i18n="why.th1">Chat assistant</th><th data-i18n="why.th2">Vendor converters</th><th class="us" data-i18n="why.th3">Shiftproof</th></tr></thead>
           <tbody>
-            <tr><td data-i18n="why.r1"></td><td class="no" data-i18n="why.no"></td><td class="yes" data-i18n="why.yes"></td><td class="yes us" data-i18n="why.yes"></td></tr>
-            <tr><td data-i18n="why.r2"></td><td class="yes" data-i18n="why.yes"></td><td class="some" data-i18n="why.into"></td><td class="yes us" data-i18n="why.yes"></td></tr>
-            <tr><td data-i18n="why.r3"></td><td class="some" data-i18n="why.some"></td><td class="some" data-i18n="why.some"></td><td class="yes us" data-i18n="why.yes"></td></tr>
-            <tr><td data-i18n="why.r4"></td><td class="no" data-i18n="why.no"></td><td class="yes" data-i18n="why.yes"></td><td class="yes us" data-i18n="why.yes"></td></tr>
-            <tr><td data-i18n="why.r5"></td><td class="no" data-i18n="why.no"></td><td class="some" data-i18n="why.some"></td><td class="yes us" data-i18n="why.yes"></td></tr>
-            <tr><td data-i18n="why.r6"></td><td class="no" data-i18n="why.no"></td><td class="some" data-i18n="why.some"></td><td class="yes us" data-i18n="why.yes"></td></tr>
+            <tr><td data-i18n="why.r1">Same output on every run</td><td class="no" data-i18n="why.no">No</td><td class="yes" data-i18n="why.yes">Yes</td><td class="yes us" data-i18n="why.yes">Yes</td></tr>
+            <tr><td data-i18n="why.r2">Between engines of different vendors</td><td class="yes" data-i18n="why.yes">Yes</td><td class="some" data-i18n="why.into">Only into their own platform</td><td class="yes us" data-i18n="why.yes">Yes</td></tr>
+            <tr><td data-i18n="why.r3">Flags semantic differences, not just syntax</td><td class="some" data-i18n="why.some">Partly</td><td class="some" data-i18n="why.some">Partly</td><td class="yes us" data-i18n="why.yes">Yes</td></tr>
+            <tr><td data-i18n="why.r4">Checks that compare the results on both engines</td><td class="no" data-i18n="why.no">No</td><td class="yes" data-i18n="why.yes">Yes</td><td class="yes us" data-i18n="why.yes">Yes</td></tr>
+            <tr><td data-i18n="why.r5">Runs in CI, fails the build</td><td class="no" data-i18n="why.no">No</td><td class="some" data-i18n="why.some">Partly</td><td class="yes us" data-i18n="why.yes">Yes</td></tr>
+            <tr><td data-i18n="why.r6">Your SQL stays on your machine</td><td class="no" data-i18n="why.no">No</td><td class="some" data-i18n="why.some">Partly</td><td class="yes us" data-i18n="why.yes">Yes</td></tr>
           </tbody>
         </table>
       </div>
-      <p class="sub" style="margin-top:18px" data-i18n="why.note"></p>
+      <p class="sub" style="margin-top:18px" data-i18n="why.note">Shiftproof also has an optional AI review: it sends the original, the conversion and the report to Claude with your own key, for the parts no rule can decide.</p>
     </div>
   </section>
 
   <section class="band soft" id="pricing">
     <div class="wrap">
-      <h2 data-i18n="price.title">Pricing</h2>
-      <p class="sub" data-i18n="price.sub"></p>
-      <div class="plans three">
-        <div class="plan">
-          <h3 data-i18n="price.free">Free</h3>
-          <div class="price">$0</div>
-          <p class="note" data-i18n="price.freeNote"></p>
-          <ul><li data-i18n="price.f1"></li><li data-i18n="price.f2"></li><li data-i18n="price.f3"></li><li data-i18n="price.f4"></li></ul>
-          <a class="btn primary" href="app.html" data-i18n="price.freeCta">Open the converter</a>
-        </div>
-        <div class="plan dark">
-          <h3><span data-i18n="price.pass">Migration pass</span><span class="badge" data-soon data-i18n="price.proBadge">Launching soon</span></h3>
-          <div class="price"><span data-i18n="price.passPrice">$99</span></div>
-          <div class="price-sub"><s data-i18n="price.passWas">$199</s> <span data-i18n="price.once">one payment</span></div>
-          <p class="note" data-i18n="price.passNote"></p>
-          <ul><li data-i18n="price.s1"></li><li data-i18n="price.p5"></li><li data-i18n="price.p6"></li><li data-i18n="price.s2"></li><li data-i18n="price.p1"></li><li data-i18n="price.p3"></li></ul>
-          <a class="btn signal" data-buy="pass" href="https://github.com/cesaralves2019/telpe-site/issues/1" target="_blank" rel="noopener" data-i18n="price.proCta">Get notified at launch</a>
-          <p class="note" data-soon style="margin:10px 0 0" data-i18n="price.proHow"></p>
-        </div>
-        <div class="plan">
-          <h3><span data-i18n="price.pro">Pro</span><span class="badge" data-soon data-i18n="price.proBadge">Launching soon</span></h3>
-          <div class="price"><span data-i18n="price.proPrice">$79</span><small data-i18n="price.per">/month</small></div>
-          <p class="note" data-i18n="price.proNote"></p>
-          <ul><li data-i18n="price.r1"></li><li data-i18n="price.s2"></li><li data-i18n="price.p7"></li><li data-i18n="price.p2"></li><li data-i18n="price.p4"></li></ul>
-          <a class="btn primary" data-buy="pro_month" href="https://github.com/cesaralves2019/telpe-site/issues/1" target="_blank" rel="noopener" data-i18n="price.proCta">Get notified at launch</a>
-          <p class="note" style="margin:10px 0 0" hidden><a data-buy="pro_year" href="#" data-i18n="price.buyYear">Or pay yearly: $790</a></p>
-        </div>
-      </div>
+      <h2 data-i18n="beta.title">Free beta</h2>
+      <p class="sub" data-i18n="beta.sub">Shiftproof is in beta and everything is open: no price, no key, no limit on statements. In return, tell us when a conversion is wrong.</p>
+      <a class="btn primary" href="app.html" data-i18n="price.freeCta">Open the converter</a>
     </div>
   </section>
 
   <section class="band faq" id="faq">
     <div class="wrap">
       <h2 data-i18n="faq.title" style="margin-bottom:22px">Questions</h2>
-      <details><summary data-i18n="faq.q1"></summary><p data-i18n="faq.a1"></p></details>
-      <details><summary data-i18n="faq.q2"></summary><p data-i18n="faq.a2"></p></details>
-      <details><summary data-i18n="faq.q3"></summary><p data-i18n="faq.a3"></p></details>
-      <details><summary data-i18n="faq.q4"></summary><p data-i18n="faq.a4"></p></details>
-      <details><summary data-i18n="faq.q5"></summary><p data-i18n="faq.a5"></p></details>
+      <details><summary data-i18n="faq.q1">Which engines does it support?</summary><p data-i18n="faq.a1">Sources and targets: Amazon Athena, Presto, Trino, Spark SQL, Databricks, Hive, BigQuery, Snowflake, Amazon Redshift, PostgreSQL, MySQL, SQL Server, Oracle, DuckDB, ClickHouse, SQLite and Teradata. As a source it also reads IBM Db2, COBOL programs with embedded SQL (EXEC SQL), Teradata BTEQ scripts, and PySpark / AWS Glue job scripts. SAP ABAP works both ways: ABAP SQL, CDS views, AMDP and BW routines in, ABAP SQL and CDS views out. PySpark works both ways too: Spark SQL from PySpark / Glue jobs in, PySpark DataFrame API code out.</p></details>
+      <details><summary data-i18n="faq.q2">What does it produce?</summary><p data-i18n="faq.a2">The converted SQL for each statement, plus one of: a SQL script in dependency order, dbt models, an AWS Glue job (Glue 4.0+), a PySpark script for spark-submit or EMR (with spark.sql, or written with the DataFrame API when the target is PySpark), a Databricks notebook, a script that creates the views in Athena, the parity checks, a migration assessment (inventory, readiness score and effort estimate), or, from COBOL, the same program with its SQL converted.</p></details>
+      <details><summary data-i18n="faq.q3">Is my SQL sent anywhere?</summary><p data-i18n="faq.a3">No. In the browser the converter downloads once and runs locally; the CLI and the Action run on your own machine or runner. Only the optional AI review sends SQL, directly to Anthropic, with your key and only when you click it.</p></details>
+      <details><summary data-i18n="faq.q4">How reliable is it?</summary><p data-i18n="faq.a4">It is a beta, and it depends on the route. Verified routes have rules, a test fixture and both engines running for real in our CI: Trino to Spark, Oracle, SQL Server and MySQL to PostgreSQL, and PostgreSQL to DuckDB. Beta routes, such as Athena to Databricks or Snowflake to Databricks, use tested rules, but at least one of the two engines or the fixture is missing. The rest is experimental and never comes out as clean. Parsing and the base translation use sqlglot, an open-source SQL parser. Run the parity checks before you switch, on every route.</p></details>
+      <details><summary data-i18n="faq.q5">Is Shiftproof affiliated with any vendor?</summary><p data-i18n="faq.a5">No. Amazon Athena, AWS Glue and Amazon Redshift are trademarks of Amazon.com, Inc. or its affiliates; Apache Spark is a trademark of the Apache Software Foundation; other names belong to their owners.</p></details>
     </div>
   </section>
 
   <section class="band ink">
     <div class="wrap closing">
       <h2 data-i18n="b.closeT2">Your next migration, without surprises.</h2>
-      <a class="btn" href="app.html" data-i18n="l.cta">Convert your SQL, free</a>
+      <a class="btn" href="app.html" data-i18n="l.cta">Convert your SQL</a>
     </div>
   </section>
 </main>
 
 <footer class="foot">
-  <div class="wrap"><span data-i18n="foot.made">Shiftproof is made by Telpe AI.</span> <span data-i18n="foot.tm"></span> · <a href="routes/" data-i18n="foot.routes">Migration routes</a> · <a href="quiz.html" data-i18n="foot.quiz">SQL quiz</a> · <a href="privacy.html" data-i18n="foot.privacy">Privacy</a> · <a href="https://github.com/cesaralves2019/telpe-site/tree/main/shiftproof" target="_blank" rel="noopener">GitHub</a></div>
+  <div class="wrap"><span data-i18n="foot.made">Shiftproof is made by Telpe AI.</span> <span data-i18n="foot.tm">Not affiliated with any of the database vendors named here.</span> · <a href="routes/" data-i18n="foot.routes">Migration routes</a> · <a href="quiz.html" data-i18n="foot.quiz">SQL quiz</a> · <a href="privacy.html" data-i18n="foot.privacy">Privacy</a> · <a href="https://github.com/cesaralves2019/telpe-site/tree/main/shiftproof" target="_blank" rel="noopener">GitHub</a></div>
 </footer>
 
-<script src="assets/landing.js?b=20261221a"></script>
+<script src="assets/landing.js?b=20261223a"></script>
 <script type="module">
-// When the Stripe Payment Links are set in assets/account.js, the pricing buttons go to checkout.
-import { CHECKOUT } from "./assets/account.js?b=20261221a";
-const links = [...document.querySelectorAll("[data-buy]")].filter((a) => CHECKOUT[a.dataset.buy]);
-if (links.length) {
-  document.querySelectorAll("#pricing [data-soon]").forEach((el) => el.remove());
-  const keys = { pass: "price.buyPass", pro_month: "price.buyPro", pro_year: "price.buyYear" };
-  for (const a of links) {
-    a.href = CHECKOUT[a.dataset.buy]; a.removeAttribute("target");
-    a.dataset.i18n = keys[a.dataset.buy];
-    if (a.parentElement.hidden) a.parentElement.hidden = false;
-  }
-  window.SP.apply(document.querySelector("#pricing"));
-}
+// Free beta: prices only appear when the Stripe Payment Links are set in assets/account.js, or without the playground.
+import { CHECKOUT_URL } from "./assets/account.js?b=20261223a";
+if (CHECKOUT_URL || !window.SP.PLAYGROUND) import("./assets/plans.js?b=20261223a").then((m) => m.show(document.querySelector("#pricing .wrap")));
 </script>
 </body>
 </html>

@@ -1,6 +1,20 @@
 # Shiftproof
 
-Translate SQL between 17 engines and prove it returns the same answer. Live at https://telpe.ai/shiftproof/.
+Beta. Converts SQL from Athena, Presto and Trino to Spark, AWS Glue and Databricks, and between 17 engines in all,
+and writes the queries that compare both sides. Live at https://telpe.ai/shiftproof/.
+
+Every route has a level (`level()` in `engine/shiftproof.py`), shown in the converter, on the landing and on the
+route pages:
+
+| Level | What it means | Routes between the 17 engines |
+|---|---|---|
+| verified | rules, a fixture, and both engines running for real in CI | 5: Trino to Spark; Oracle, SQL Server and MySQL to PostgreSQL; PostgreSQL to DuckDB |
+| beta | tested rules for the family of engines, but no fixture for this exact route or an engine that CI cannot run | 96 |
+| experimental | no end-to-end test; never called clean | 171 |
+
+COBOL, SAP ABAP and the BI converter (Power BI and Tableau) are experimental. After changing levels, texts or rules:
+`python3 shiftproof/tools/make_routes.py` (route pages, sitemap, `assets/levels.js`) and
+`node shiftproof/tools/fill_html.mjs` (English texts into the HTML).
 
 Engines (source and target): Athena, Presto, Trino, Spark SQL, Databricks, Hive, BigQuery, Snowflake, Redshift,
 PostgreSQL, MySQL, SQL Server, Oracle, DuckDB, ClickHouse, SQLite. PySpark / AWS Glue `.py` scripts as a source.
@@ -40,16 +54,25 @@ the converted project as a `.zip` and prints a PDF report (the browser's own Sav
 `convert_project(files_json, options_json)`; zip reader/writer: `assets/zip.js`.
 
 The PDF opens with a page for whoever decides: the verdict in one sentence, risk (low, medium, high), the
-effort in working days, the risk areas in business terms (numbers, text, dates and types, functions,
+effort in working days (a range, called an estimate), the risk areas in business terms (numbers, text, dates and types, functions,
 procedures) with how many objects each touches, and the plan with hours per phase. The details for the
 engineers follow. The same summary heads `shiftproof_assessment.md` (`executive()` in the engine).
 
-## The proof (demo)
+## Test results (demo)
 
 `/shiftproof/demo.html`: the Northbay sample warehouse (`demo/northbay`, PostgreSQL) converted to
 Databricks by plain sqlglot and by Shiftproof, both run on real PostgreSQL and Spark with the same data
 (`demo/prove.py`, job `demo` in `.github/workflows/shiftproof-live.yml`, result in `demo/proof.json`).
 `project.html?demo=northbay` opens the same project with the Pro deliverables unlocked.
+
+## Pass rate on SQL that is not ours (corpus)
+
+`corpus/run.py`, job `corpus` in the same workflow, result in `corpus/results.json`, shown on the same page. The
+queries are TPC-H and TPC-DS, in the editions published by Apache Spark and sqlglot, and two public dbt projects
+(`corpus/sources.json` has each address, sha256 and licence). They are downloaded at each run and never copied into this
+repository: the TPC text belongs to the TPC. Each query runs on the old engine as published, is converted, and runs
+on the new one with the same data; every failure is listed, with or without a warning from Shiftproof.
+Snowflake, BigQuery, Databricks, Redshift and Teradata are not there: they do not run in CI.
 
 ## Licenses
 
@@ -89,7 +112,10 @@ Reads in batches, creates each table from the values it sees, writes, then compa
 
 ```bash
 pip install sqlglot==30.40.0
-curl -sO "https://telpe.ai/shiftproof/engine/{shiftproof,cli,verify,license,copydata,prcomment,bi,bicli,biformula,biread,biwrite,sap}.py"
+curl -sO "https://telpe.ai/shiftproof/engine/{shiftproof,check,prepare,cli,verify,license,copydata,prcomment,bi,bicli,biformula,biread,biwrite,sap,dataframe}.py"
+curl -sO https://telpe.ai/shiftproof/engine/functions.json
+curl -sO https://telpe.ai/shiftproof/engine/SHA256SUMS
+sha256sum -c SHA256SUMS          # every line must say OK (macOS: shasum -a 256 -c SHA256SUMS)
 
 python cli.py engines
 python cli.py check   --from athena --to spark views/ --fail-on warning   # exit 1 when something needs a look
@@ -102,6 +128,9 @@ python cli.py convert --from postgres --to abap --output cds views/ --out sap/
 python cli.py convert --from tsql --to pyspark views/ --out jobs/
 ```
 
+The list comes from the same site, so it catches a broken or partial download. To compare with what is in the repository:
+`curl -s https://raw.githubusercontent.com/cesaralves2019/telpe-site/main/shiftproof/engine/SHA256SUMS | sha256sum -c`.
+
 ## Parity run on both databases (`verify`)
 
 ```bash
@@ -112,9 +141,12 @@ python cli.py verify --from athena --to databricks views/ \
   --target-url 'databricks://${DATABRICKS_TOKEN}@host/sql/1.0/warehouses/ID'
 ```
 
-Runs the parity fingerprints on both engines (row count, non-NULL and distinct counts per column) plus SUM,
-MIN and MAX of numeric columns, prints a Markdown table (also to the GitHub step summary), exits 1 when
-anything differs or could not run, and keeps `shiftproof_verified.json`: objects verified, when, and a hash
+Runs the parity fingerprints on both engines (row count, non-NULL and distinct counts per column) plus the SUM
+of numeric columns and the MIN and MAX of numbers, text and dates (byte order, so collations do not matter). Then
+it compares a sample of rows by key: the first and last 20 values of the first column that is unique on both sides
+(`--sample-rows N`, 0 for none; text is hidden in the report unless `--show-values`). A fingerprint covers up to 20
+columns per object: the report says so and lists the ones left out. It is strong evidence, not every row.
+Prints a Markdown table (also to the GitHub step summary), exits 1 when anything differs or could not run, and keeps `shiftproof_verified.json`: objects verified, when, and a hash
 of their numbers. Accepts SQL files (the checks are built) or a `shiftproof_checks.sql`. Connection URLs:
 sqlite, duckdb, postgres, redshift, mysql, mssql, oracle, snowflake, databricks, athena, trino, presto,
 bigquery, clickhouse, spark (see `engine/verify.py`); `${NAME}` is read from the environment. Read only;
@@ -126,7 +158,7 @@ Exit codes: 0 ok, 1 findings at or above `--fail-on`, 2 usage or input error.
 
 ```yaml
 - uses: actions/checkout@v4
-- uses: cesaralves2019/telpe-site/shiftproof/action@main
+- uses: cesaralves2019/telpe-site/shiftproof/action@v1
   with:
     from: athena
     to: spark
@@ -135,6 +167,12 @@ Exit codes: 0 ok, 1 findings at or above `--fail-on`, 2 usage or input error.
 ```
 
 The report is written to the job summary.
+
+`v1` follows the compatible versions; each release also has its own tag (`v0.0.1-beta`). To be sure that the code never
+changes under you, use the full commit SHA of a release (`...action@<40 hex digits>`). Never use `@main`: it is whatever
+was pushed last. The Action pins what it runs itself (`actions/setup-python` by SHA, sqlglot by version and sha256 in
+`action/requirements.txt`); in `drivers`, write the versions you tested (`databricks-sql-connector==4.0.0`). Connection
+URLs are never printed: errors from the drivers have the host, the password and the URL removed.
 
 ### Pull request comments for teams (Pro)
 
@@ -148,14 +186,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: cesaralves2019/telpe-site/shiftproof/action@main
+      - uses: cesaralves2019/telpe-site/shiftproof/action@v1
         with:
           from: snowflake
           to: databricks
           paths: models/
           comment: true
           license: ${{ secrets.SHIFTPROOF_LICENSE }}
-          # optional: prove the changed objects on both databases in every pull request
+          # optional: compare the changed objects on both databases in every pull request
           drivers: snowflake-connector-python databricks-sql-connector
           source-url: ${{ secrets.SHIFTPROOF_SOURCE_URL }}
           target-url: ${{ secrets.SHIFTPROOF_TARGET_URL }}
@@ -164,7 +202,7 @@ jobs:
 One comment per pull request, updated on every push: each changed object with its conversion status and
 its parity status, read from `shiftproof_verified.json` (verified, verified but changed since, not yet
 verified) or from the verify run in this pull request. Commit `shiftproof_verified.json` after a verify
-run so the team keeps the list of what is already proven.
+run so the team keeps the list of what already matched.
 
 ## Python
 
@@ -184,6 +222,11 @@ must match.
 
 ## Layout
 
+- `engine/check.py`: the last look at every converted statement. It is read back strictly in the target's dialect, searched
+  for constructs and functions the target does not have (`engine/functions.json`, written by `tools/make_functions.py`)
+  and, where an engine is at hand, prepared there against empty tables (`engine/prepare.py`: DuckDB and SQLite when
+  installed, others with `SHIFTPROOF_CHECK="postgres=postgres://... spark=spark://local"`, a scratch database). What does
+  not pass is an error. Routes without end-to-end tests (`covered()` in `shiftproof.py`) give "not verified", never "clean".
 - `engine/shiftproof.py`: the engine (rules, report, outputs). `engine/cli.py`: the command line.
 - `engine/sqlglot-30.40.0-py3-none-any.whl`: vendored for the browser (Pyodide).
 - `assets/`: the web page (no build step). `action/`: the GitHub Action.
@@ -200,7 +243,7 @@ must match.
   converted, what needs a check and what a person must rebuild, each with the reason.
 - A formula with no faithful translation is never half translated: it is written as `BLANK()` / `NULL` with the
   original kept beside it, and listed as "rebuild".
-- "Prove the numbers": export the same chart as CSV from both tools; the page pairs rows and columns and shows
+- "Compare the numbers": export the same chart as CSV from both tools; the page pairs rows and columns and shows
   every number that differs.
 
 Engine: `engine/biformula.py` (Tableau calculations <-> DAX), `biread.py`, `biwrite.py`, `bi.py`; standard

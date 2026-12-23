@@ -8,21 +8,15 @@
   const pt = () => SP.lang === "pt";
 
   // ------------------------------------------------------------ rotas da escultura
-  // f = corrigidos, c = para conferir, n = notas
+  // l = nível da rota (tests/test_levels.py confere com o motor)
   const ROUTES = [
-    { a: "Athena", b: "Spark", from: "athena", to: "spark", f: 4, c: 1, n: 0 },
-    { a: "Snowflake", b: "Databricks", from: "snowflake", to: "databricks", f: 2, c: 0, n: 1 },
-    { a: "Teradata", b: "BigQuery", from: "teradata", to: "bigquery", f: 1, c: 1, n: 0 },
-    { a: "Oracle", b: "Postgres", from: "oracle", to: "postgres", f: 3, c: 0, n: 0 },
-    { a: "COBOL", b: "Oracle", from: "cobol", to: "oracle", f: 5, c: 1, n: 0 }
+    { a: "Trino", b: "Spark", from: "trino", to: "spark", l: "verified" },
+    { a: "Athena", b: "Databricks", from: "athena", to: "databricks", l: "beta" },
+    { a: "Snowflake", b: "Databricks", from: "snowflake", to: "databricks", l: "beta" },
+    { a: "Oracle", b: "Postgres", from: "oracle", to: "postgres", l: "verified" },
+    { a: "SQL Server", b: "Postgres", from: "tsql", to: "postgres", l: "verified" }
   ];
-  function resText(R) {
-    const p = pt(), parts = [];
-    if (R.f) parts.push(`${R.f} ${p ? (R.f > 1 ? "corrigidos" : "corrigido") : "fixed"}`);
-    if (R.c) parts.push(`<span class="red">${R.c} ${p ? "para conferir" : "to check"}</span>`);
-    if (R.n) parts.push(`${R.n} ${p ? (R.n > 1 ? "notas" : "nota") : (R.n > 1 ? "notes" : "note")}`);
-    return parts.join(" · ");
-  }
+  const levelTag = (l) => `<span class="level ${l}" title="${esc(SP.t("lvl." + l + "S"))}">${esc(SP.t("lvl." + l))}</span>`;
 
   const box = $("sculpt"), cv = $("cv"), ctx = cv.getContext("2d");
   let W = 0, H = 0, dpr = 1, P = [], r = 0, stage = 0, timer = 0, px = -1e4, py = -1e4, running = false;
@@ -57,7 +51,7 @@
   function caption() {
     const R = ROUTES[r];
     $("route").innerHTML = `<b>${R.a}</b> → <b>${R.b}</b>`;
-    $("res").innerHTML = resText(R);
+    $("res").innerHTML = levelTag(R.l);
     $("open1").href = `app.html?from=${R.from}&to=${R.to}`;
   }
   function show(s, jump) {
@@ -94,35 +88,37 @@
   }
 
   // ------------------------------------------------------------ antes e depois
-  const FULL = { athena: "Amazon Athena", spark: "Spark SQL", snowflake: "Snowflake", databricks: "Databricks", teradata: "Teradata", bigquery: "BigQuery" };
+  const FULL = { athena: "Amazon Athena", spark: "Spark SQL", snowflake: "Snowflake", databricks: "Databricks", tsql: "SQL Server", postgres: "PostgreSQL" };
   const EX = [
-    { from: "athena", to: "spark",
-      src: "SELECT order_date,\n  sum(qty) / count(*) AS avg_qty,\n  array_agg(sku ORDER BY ts) AS skus,\n  url_extract_host(ref) AS host,\n  tags[1] AS first_tag\nFROM sales.orders\nGROUP BY order_date",
-      dst: "SELECT\n  order_date,\n  SUM(qty) / COUNT(*) AS avg_qty,\n  TRANSFORM(ARRAY_SORT(COLLECT_LIST(\n    STRUCT(ts AS k, sku AS v))), s -> s.v) AS skus,\n  PARSE_URL(ref, 'HOST') AS host,\n  tags[0] AS first_tag\nFROM sales.orders\nGROUP BY\n  order_date",
+    { from: "athena", to: "spark", l: "beta",
+      src: "SELECT order_date,\n  sum(qty) / count(*) AS avg_qty,\n  array_agg(sku ORDER BY ts) AS skus,\n  count(DISTINCT url_extract_host(ref)) AS sites,\n  max(tags[1]) AS top_tag\nFROM sales.orders\nGROUP BY order_date",
+      dst: "SELECT\n  order_date,\n  SUM(qty) / COUNT(*) AS avg_qty,\n  TRANSFORM(ARRAY_SORT(COLLECT_LIST(\n    STRUCT(ts AS k, sku AS v))), s -> s.v) AS skus,\n  COUNT(DISTINCT PARSE_URL(ref, 'HOST')) AS sites,\n  MAX(tags[0]) AS top_tag\nFROM sales.orders\nGROUP BY\n  order_date",
       hl: [2, 3, 4, 5, 6],
       n: [["warning", "Integer division: Athena gives 7/2 = 3, Spark gives 3.5. Decide which one you want.", "Divisão inteira: o Athena dá 7/2 = 3, o Spark dá 3,5. Decida qual você quer."],
           ["fixed", "Ordered array_agg rewritten so Spark keeps the order.", "array_agg ordenado reescrito para o Spark manter a ordem."],
           ["fixed", "Arrays start at 1 in Athena and at 0 in Spark: index shifted.", "Arrays começam em 1 no Athena e em 0 no Spark: índice ajustado."],
           ["fixed", "url_extract_host has no Spark twin: now PARSE_URL.", "url_extract_host não existe no Spark: agora é PARSE_URL."]] },
-    { from: "snowflake", to: "databricks",
+    { from: "snowflake", to: "databricks", l: "beta",
       src: "SELECT customer_id,\n  IFF(status = 'paid', amount, 0) AS paid,\n  amount::NUMBER(10,2) AS amount,\n  DATEADD(day, 30, created_at) AS renews\nFROM raw.orders\nQUALIFY ROW_NUMBER() OVER (\n  PARTITION BY customer_id\n  ORDER BY created_at DESC) = 1",
       dst: "SELECT\n  customer_id,\n  IF(status = 'paid', amount, 0) AS paid,\n  CAST(amount AS DECIMAL(10, 2)) AS amount,\n  DATEADD(DAY, 30, created_at) AS renews\nFROM raw.orders\nQUALIFY\n  ROW_NUMBER() OVER (PARTITION BY customer_id\n  ORDER BY created_at DESC NULLS FIRST) = 1",
       hl: [2, 3, 8],
       n: [["info", "A bad CAST fails in Snowflake but turns into NULL in Databricks. Compare NULL counts after the first run.", "Um CAST inválido falha no Snowflake, mas vira NULL no Databricks. Compare as contagens de NULL depois da primeira execução."],
           ["fixed", "NULLs sort differently: NULLS FIRST added to keep Snowflake's order.", "NULL ordena diferente: NULLS FIRST acrescentado para manter a ordem do Snowflake."],
           ["fixed", "IFF and :: casts rewritten for Databricks.", "IFF e o cast com :: reescritos para o Databricks."]] },
-    { from: "teradata", to: "bigquery",
-      src: "SEL acct_id,\n  ZEROIFNULL(fee) AS fee,\n  tx_date\nFROM risk.transactions\nWHERE tx_date > CURRENT_DATE - 30",
-      dst: "SELECT\n  acct_id,\n  COALESCE(fee, 0) AS fee,\n  tx_date\nFROM risk.transactions\nWHERE\n  tx_date > CURRENT_DATE - 30",
-      hl: [0, 2, 7],
-      n: [["fixed", "SEL and ZEROIFNULL are Teradata only: now SELECT and COALESCE.", "SEL e ZEROIFNULL só existem no Teradata: agora SELECT e COALESCE."],
-          ["warning", "Date minus a number: Teradata subtracts days. Check that BigQuery does the same.", "Data menos um número: o Teradata subtrai dias. Confira se o BigQuery faz o mesmo."]] }
-  ];
+    { from: "tsql", to: "postgres", l: "verified",
+      src: "SELECT c.first_name + ' ' + c.last_name AS customer,\n  ISNULL(SUM(o.amount), 0) AS total,\n  DATEDIFF(day, MAX(o.created_at), GETDATE()) AS days_quiet\nFROM dbo.customers c\nLEFT JOIN dbo.orders o ON o.customer_id = c.id\nGROUP BY c.first_name, c.last_name\nORDER BY total DESC",
+      dst: "SELECT\n  c.first_name || ' ' || c.last_name AS customer,\n  COALESCE(SUM(o.amount), 0) AS total,\n  CAST(CURRENT_TIMESTAMP AS DATE)\n    - CAST(MAX(o.created_at) AS DATE) AS days_quiet\nFROM dbo.customers AS c\nLEFT JOIN dbo.orders AS o\n  ON o.customer_id = c.id\nGROUP BY\n  c.first_name,\n  c.last_name\nORDER BY\n  total DESC NULLS LAST",
+      hl: [1, 2, 3, 4, 12],
+      n: [["warning", "SQL Server ignores case when it compares text ('Active' = 'active') and PostgreSQL does not: groups on text can split.", "O SQL Server ignora maiúsculas ao comparar texto ('Active' = 'active') e o PostgreSQL não: grupos por texto podem se dividir."],
+          ["fixed", "+ joins text in SQL Server and fails on text in PostgreSQL: the whole chain is now ||.", "+ junta texto no SQL Server e falha com texto no PostgreSQL: a cadeia inteira virou ||."],
+          ["fixed", "DATEDIFF counts midnights crossed: now a difference between two dates.", "DATEDIFF conta as viradas de dia: agora é uma diferença entre duas datas."],
+          ["fixed", "NULLs sort differently: NULLS LAST added to keep SQL Server's order.", "NULL ordena diferente: NULLS LAST acrescentado para manter a ordem do SQL Server."]] }
+  ];;
   let ex = 0;
   function showEx(i) {
     ex = i; const e = EX[i];
     $("src-name").textContent = FULL[e.from];
-    $("dst-name").textContent = FULL[e.to];
+    $("dst-name").innerHTML = esc(FULL[e.to]) + " " + levelTag(e.l);
     $("src").textContent = e.src;
     $("dst").innerHTML = e.dst.split("\n").map((l, j) => e.hl.includes(j) ? `<em>${esc(l)}</em>` : esc(l)).join("\n");
     $("notes").innerHTML = e.n.map((x) => `<li><span class="lv ${x[0]}">${esc(SP.t("lv." + x[0]))}</span><span>${esc(pt() ? x[2] : x[1])}</span></li>`).join("");

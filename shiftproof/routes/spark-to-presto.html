@@ -4,26 +4,32 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Spark SQL to Presto migration: what changes in your SQL · Shiftproof</title>
-<meta name="description" content="6 differences the Shiftproof engine fixes or flags when SQL moves from Spark SQL to Presto, each with the query before and after.">
+<meta name="description" content="8 differences the Shiftproof engine fixes or flags when SQL moves from Spark SQL to Presto, each with the query before and after.">
 <link rel="canonical" href="https://telpe.ai/shiftproof/routes/spark-to-presto.html">
 <link rel="alternate" hreflang="en" href="https://telpe.ai/shiftproof/routes/spark-to-presto.html">
 <link rel="alternate" hreflang="pt-BR" href="https://telpe.ai/shiftproof/routes/pt/spark-to-presto.html">
 <meta name="theme-color" content="#ffffff">
-<link rel="stylesheet" href="../assets/sp.css?b=20261221a">
-<link rel="stylesheet" href="../routes/routes.css?b=20261221a">
+<link rel="stylesheet" href="../assets/sp.css?b=20261223a">
+<link rel="stylesheet" href="../routes/routes.css?b=20261223a">
 </head>
 <body>
 <header class="top"><div class="wrap">
-<a class="brand" href="../"><span class="mark" aria-hidden="true"><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b></span>Shiftproof <small>by Telpe AI</small></a>
+<a class="brand" href="../"><span class="mark" aria-hidden="true"><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b></span>Shiftproof <small>by Telpe AI · beta</small></a>
 <nav><a class="hide-sm" href="./">All migration routes</a><a class="hide-sm" href="pt/spark-to-presto.html" hreflang="pt-BR">PT</a>
 <a class="btn primary small" href="../app.html?from=spark&amp;to=presto">Open the converter</a></nav>
 </div></header>
 <main class="wrap rp">
 <p class="kicker">Migration route</p>
 <h1>Spark SQL <span class="arrow">→</span> Presto</h1>
-<p class="lead">When SQL moves from Spark SQL to Presto, these are the 6 things the Shiftproof 1.0 engine fixes or flags. Each one comes from converting a common query on this route; the SQL below is the engine&#x27;s real output.</p>
+<p class="rlevel"><span class="level beta">Beta</span> Beta route: the rules for this family of engines are tested, but this exact route has no fixture, or one of its engines does not run in our CI. The parity check is the step that tells you the conversion is right.</p>
+<p class="lead">When SQL moves from Spark SQL to Presto, these are the 8 things the Shiftproof engine fixes or flags. Each one comes from converting a common query on this route; the SQL below is the engine&#x27;s real output.</p>
 <p class="ctas"><a class="btn primary" href="../app.html?from=spark&amp;to=presto">Open this route in the converter</a> <a class="btn ghost" href="../quiz.html">Take the 10-question quiz</a></p>
 <ol class="rfs">
+<li class="rf"><p class="rf-msg"><span class="tag chk">check</span> AVG(qty): if the column is DECIMAL, Spark SQL and Presto keep a different number of decimals in the average (Trino and Athena keep the column&#x27;s own, Spark 4 more, PostgreSQL and DuckDB all of them). CAST the column to DOUBLE on both sides, or ROUND, if the digits must match.</p><div class="rf-code"><div><small>Spark SQL</small><pre>SELECT AVG(qty) AS avg_qty FROM sales.orders</pre></div><div><small>Presto, by Shiftproof</small><pre>SELECT
+  AVG(qty) AS avg_qty
+FROM sales.orders</pre></div></div></li>
+<li class="rf"><p class="rf-msg"><span class="tag chk">check</span> Division 7 / 2: if the values are DECIMAL, Spark SQL and Presto keep a different number of decimals in the result. CAST one side to DOUBLE on both engines, or ROUND, if the digits must match.</p><div class="rf-code"><div><small>Spark SQL</small><pre>SELECT 7 / 2 AS ratio</pre></div><div><small>Presto, by Shiftproof</small><pre>SELECT
+  CAST(7 AS DOUBLE) / NULLIF(2, 0) AS ratio</pre></div></div></li>
 <li class="rf"><p class="rf-msg"><span class="tag chk">check</span> get_json_object became JSON_EXTRACT_SCALAR: for objects and arrays Spark SQL returns the JSON text but Presto returns NULL. Use JSON_EXTRACT there.</p><div class="rf-code"><div><small>Spark SQL</small><pre>SELECT get_json_object(payload, &#x27;$.channel&#x27;) AS c FROM web.visits</pre></div><div><small>Presto, by Shiftproof</small><pre>SELECT
   JSON_EXTRACT_SCALAR(payload, &#x27;$.channel&#x27;) AS c
 FROM web.visits</pre></div></div></li>
@@ -49,10 +55,9 @@ ORDER BY
 <p>Shiftproof writes one fingerprint query per object for both engines: row count, non-NULL and distinct counts per column, plus the sum, minimum and maximum of numeric columns. Run them yourself, or let the command line run both sides from your machine:</p>
 <pre>python cli.py verify --from spark --to presto views/ \
   --source-url "..." --target-url "..."</pre>
-<p>Every change to the engine is tested in CI against live PostgreSQL, MySQL, Trino, Spark, DuckDB and SQLite. Presto has not yet been run live in our tests, so the parity check is the step that tells you the conversion is right.</p>
 <p>The converter runs in your browser and the command line runs on your machine: your SQL and data never reach us.</p>
 </section>
-<nav class="more"><h2>Other routes from Spark SQL</h2><div><a href="spark-to-athena.html">Amazon Athena</a><a href="spark-to-trino.html">Trino</a><a href="spark-to-snowflake.html">Snowflake</a><a href="spark-to-redshift.html">Amazon Redshift</a><a href="spark-to-postgres.html">PostgreSQL</a><a href="spark-to-mysql.html">MySQL</a><a href="spark-to-tsql.html">SQL Server</a><a href="spark-to-oracle.html">Oracle</a><a href="spark-to-duckdb.html">DuckDB</a><a href="spark-to-clickhouse.html">ClickHouse</a><a href="spark-to-sqlite.html">SQLite</a><a href="spark-to-teradata.html">Teradata</a></div></nav>
+<nav class="more"><h2>Other routes from Spark SQL</h2><div><a href="spark-to-athena.html">Amazon Athena</a><a href="spark-to-trino.html">Trino</a><a href="spark-to-bigquery.html">BigQuery</a><a href="spark-to-snowflake.html">Snowflake</a><a href="spark-to-redshift.html">Amazon Redshift</a><a href="spark-to-postgres.html">PostgreSQL</a><a href="spark-to-mysql.html">MySQL</a><a href="spark-to-tsql.html">SQL Server</a><a href="spark-to-oracle.html">Oracle</a><a href="spark-to-duckdb.html">DuckDB</a><a href="spark-to-clickhouse.html">ClickHouse</a><a href="spark-to-sqlite.html">SQLite</a><a href="spark-to-teradata.html">Teradata</a></div></nav>
 </main>
 <footer class="foot"><div class="wrap">Shiftproof is made by Telpe AI. Not affiliated with any of the database vendors named here.</div></footer>
 </body>

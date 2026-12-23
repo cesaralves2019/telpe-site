@@ -1,4 +1,5 @@
 // Engines and outputs, shared by the converter and the project page.
+import { LEVELS } from "./levels.js?b=20261223a";
 export const DIALECTS = {
   athena: "Amazon Athena", presto: "Presto", trino: "Trino", spark: "Spark SQL", databricks: "Databricks",
   hive: "Hive", bigquery: "BigQuery", snowflake: "Snowflake", redshift: "Amazon Redshift", postgres: "PostgreSQL",
@@ -9,6 +10,12 @@ export const SOURCES = { pyspark: "PySpark / AWS Glue job (.py)", ...DIALECTS, d
   abap: "SAP ABAP (ABAP SQL, CDS, AMDP, BW)" };
 // targets: every SQL engine, plus PySpark (DataFrame API code) and SAP (ABAP SQL and CDS views)
 export const TARGETS = { ...DIALECTS, pyspark: "PySpark (DataFrame API)", abap: "SAP ABAP (ABAP SQL, CDS)" };
+// verified, beta or experimental: levels.js is written from the engine by tools/make_routes.py
+export const levelOf = (from, to) => LEVELS[from + ">" + to] || "experimental";
+export function showLevel(el, from, to) {
+  const l = levelOf(from, to);
+  el.hidden = from === to; el.className = "level " + l; el.textContent = window.SP.t("lvl." + l); el.title = window.SP.t("lvl." + l + "S");
+}
 export const SPARKISH = new Set(["spark", "databricks", "hive"]);
 export function outputsFor(target, source) {
   if (target === "abap") return ["cds", "abap", "assessment"];

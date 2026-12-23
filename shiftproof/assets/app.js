@@ -1,9 +1,9 @@
 // Shiftproof converter page.
-import * as ws from "./workspace-ui.js?b=20261221a";
-import { writeZip } from "./zip.js?b=20261221a";
-import { TARGETS as DIALECTS, SOURCES, outputsFor } from "./routes.js?b=20261221a";
+import * as ws from "./workspace-ui.js?b=20261223a";
+import { writeZip } from "./zip.js?b=20261223a";
+import { TARGETS as DIALECTS, SOURCES, outputsFor, showLevel } from "./routes.js?b=20261223a";
 const FREE_LIMIT = 3;
-const BUILD = "20261221a";
+const BUILD = "20261223a";
 const $ = (s) => document.querySelector(s);
 // "Wrong conversion?": a GitHub issue filled with the route, the statement, the output and the findings
 function wrongUrl(it) {
@@ -338,6 +338,7 @@ function fillOutputs() {
   sel.innerHTML = outs.map((o) => `<option value="${o}">${esc(t("out." + o))}</option>`).join("");
   sel.value = outs.includes(prev) ? prev : outs[0];
   syncJobOpts();
+  showLevel($("#level"), $("#from").value, $("#to").value);
 }
 function syncJobOpts() {
   const job = ["glue", "pyspark", "dataframe", "dataframe_glue"].includes($("#output").value);
@@ -395,14 +396,15 @@ function render() {
   html += `<div class="chips">${["error", "warning", "fixed", "info"].filter((k) => c[k]).map((k) => `<span class="chip ${k}">${esc(t("app.cnt." + k, { n: c[k] }))}</span>`).join("")}${lastMd ? `<button class="btn ghost small" id="copy-md">${esc(t("app.copyMd"))}</button>` : ""}</div>`;
 
   if (tab === "report") {
-    if (last.batch_findings.length) html += `<div class="view-card">${last.batch_findings.map(lvl).join("")}</div>`;
+    const notes = (last.route_note ? [last.route_note] : []).concat(last.batch_findings);
+    if (notes.length) html += `<div class="view-card">${notes.map(lvl).join("")}</div>`;
     if (last.order.length > 1) html += `<p class="status">${esc(t("app.order", { list: last.order.join(" → ") }))}</p>`;
     const order = { error: 0, warning: 1, fixed: 2, info: 3 };
     for (const it of last.items) {
       const deps = last.deps[it.name] || [];
       html += `<div class="view-card"><header><b>${esc(it.name)}</b><span class="meta">${esc(t("app.line", { n: it.line }))}${deps.length ? " · " + esc(t("app.dependsOn", { list: deps.join(", ") })) : ""}</span></header>`;
       const fs = [...it.findings].sort((a, b) => order[a.level] - order[b.level]);
-      html += fs.length ? fs.map(lvl).join("") : `<div class="finding none">${esc(t("app.noFindings"))}</div>`;
+      html += fs.length ? fs.map(lvl).join("") : `<div class="finding none">${esc(t(it.status === "unverified" ? "app.unverified" : "app.noFindings"))}</div>`;
       html += `<a class="linkish wrong" href="${esc(wrongUrl(it))}" target="_blank" rel="noopener" title="${esc(t("app.wrongTip"))}">${esc(t("app.wrong"))}</a>`;
       html += `</div>`;
     }

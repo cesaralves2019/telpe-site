@@ -79,7 +79,7 @@ def copy_table(src, dst, table, src_dialect, dst_dialect, replace=False, progres
         cols = [d[0] for d in cur.description]
         first = cur.fetchmany(BATCH)
     except Exception as e:
-        return dict(res, error=f"source: {str(e).splitlines()[0][:300]}")
+        return dict(res, error=f"source: {V.why(e)}")
     if isinstance(dst, V._SparkConn):
         return _to_spark(src, dst, cur, cols, first, table, t_src, t_dst, src_dialect, dst_dialect, res, replace)
     try:
@@ -109,18 +109,18 @@ def copy_table(src, dst, table, src_dialect, dst_dialect, replace=False, progres
         except Exception:
             pass   # autocommit drivers
     except Exception as e:
-        return dict(res, error=f"target: {str(e).splitlines()[0][:300]}")
+        return dict(res, error=f"target: {V.why(e)}")
     finally:
         try:
             cur.close()
         except Exception:
             pass
-    # the proof that every row arrived
+    # did every row arrive?
     try:
         a = V._one(src, f"SELECT COUNT(*) AS n FROM {t_src}")["n"]
         b = V._one(dst, f"SELECT COUNT(*) AS n FROM {t_dst.sql(dst_dialect)}")["n"]
     except Exception as e:
-        return dict(res, error=f"count: {str(e).splitlines()[0][:300]}")
+        return dict(res, error=f"count: {V.why(e)}")
     return dict(res, rows_source=int(a), rows_target=int(b), ok=int(a) == int(b))
 
 
@@ -148,7 +148,7 @@ def _to_spark(src, dst, cur, cols, first, table, t_src, t_dst, src_dialect, dst_
         a = V._one(src, f"SELECT COUNT(*) AS n FROM {t_src}")["n"]
         b = V._one(dst, f"SELECT COUNT(*) AS n FROM {t_dst.sql('spark')}")["n"]
     except Exception as e:
-        return dict(res, error=f"target: {str(e).splitlines()[0][:300]}")
+        return dict(res, error=f"target: {V.why(e)}")
     return dict(res, rows_source=int(a), rows_target=int(b), ok=int(a) == int(b))
 
 

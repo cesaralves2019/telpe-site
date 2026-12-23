@@ -120,3 +120,15 @@ def test_the_converted_project_builds_with_dbt(tmp_path):
     for _ in range(2):    # the second run takes the incremental branch
         p = subprocess.run([dbt, "build", "--profiles-dir", str(tmp_path)], cwd=out, capture_output=True, text=True, env=env)
         assert p.returncode == 0, p.stdout[-2000:]
+
+
+def one_model(sql):
+    r = json.loads(S.convert_dbt(json.dumps([{"path": "models/m.sql", "text": sql}]), json.dumps({"source": "duckdb", "target": "postgres"})))
+    return next(f["content"] for f in r["files"] if f["path"].endswith("m.sql"))
+
+
+def test_a_macro_after_the_table_is_not_taken_for_an_alias():
+    # found by the corpus: FROM {{ ref() }} {{ macro() }}, where the macro writes the WHERE
+    out = one_model("select ds from {{ ref('orders') }}\n{{ only_new('ds') }}\n")
+    assert "{{ ref('orders') }} {{ only_new('ds') }}" in out and "AS {{" not in out
+    assert "AS {{ var('alias') }}" in one_model("select ds from {{ ref('orders') }} as {{ var('alias') }}\n")

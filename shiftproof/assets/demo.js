@@ -1,9 +1,10 @@
 // The demo page: reads demo/proof.json (written by demo/prove.py on real PostgreSQL and Spark) and
 // shows, view by view, what a plain conversion and Shiftproof each gave.
+import { DIALECTS } from "./routes.js?b=20261223a";
 const $ = (s) => document.querySelector(s);
 const t = (k, v) => window.SP.t(k, v);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-let proof = null;
+let proof = null, corpus = null;
 
 
 function cell(r, v, mine) {
@@ -50,6 +51,28 @@ function render() {
     (proof.run ? ` <a href="${esc(proof.run)}" target="_blank" rel="noopener">${esc(t("d.runLink"))}</a>` : "");
 }
 
+// SQL that is not ours (corpus/run.py): the pass rate of each route, with every failure behind it
+const whyText = (w) => window.SP.lang !== "pt" ? w : w
+  .replace(/^column (\d+): (.*) on the old engine, (.*) on the new one$/, "coluna $1: $2 no banco antigo, $3 no novo")
+  .replace(/^(\d+) rows on the old engine, (\d+) on the new one$/, "$1 linhas no banco antigo, $2 no novo");
+function renderCorpus() {
+  if (!corpus) return;
+  const name = (k) => DIALECTS[k] || k;
+  let h = `<table><thead><tr><th>${esc(t("d.cRoute"))}</th><th>${esc(t("d.cSame"))}</th><th>${esc(t("d.cRefused"))}</th><th>${esc(t("d.cWarned"))}</th><th>${esc(t("d.cSilent"))}</th></tr></thead><tbody>`;
+  for (const r of corpus.routes) {
+    const fails = r.failures.map((f) => `<li><code>${esc(f.id)}</code> <b class="c-${esc(f.outcome)}">${esc(t("d.c." + f.outcome))}</b> ${esc(whyText(f.why || ""))}${f.codes.length ? ` <small>${esc(f.codes.join(", "))}</small>` : ""}</li>`).join("");
+    h += `<tr><td>${esc(name(r.from))} → ${esc(name(r.to))} <span class="level ${esc(r.level)}">${esc(t("lvl." + r.level))}</span>
+        ${fails ? `<details><summary>${esc(t("d.cFails", { n: r.failures.length }))}</summary><ul class="c-fails">${fails}</ul></details>` : ""}</td>
+      <td><b>${r.queries ? Math.floor(100 * r.same / r.queries) : 0}%</b> <small>${r.same}/${r.queries}</small></td><td>${r.refused}</td><td>${r.warned}</td><td>${r.silent}</td></tr>`;
+  }
+  $("#c-table").innerHTML = h + "</tbody></table>";
+  const when = new Date(corpus.generated).toLocaleString(window.SP.lang === "pt" ? "pt-BR" : "en-GB", { dateStyle: "long", timeStyle: "short" });
+  $("#c-meta").innerHTML = esc(t("d.cMeta", { w: when, n: corpus.corpus, e: corpus.engine })) + (corpus.run ? ` <a href="${esc(corpus.run)}" target="_blank" rel="noopener">${esc(t("d.runLink"))}</a>` : "");
+}
+
+fetch("corpus/results.json?b=" + Date.now()).then((r) => r.json()).then((j) => { corpus = j; renderCorpus(); })
+  .catch(() => { $("#c-table").textContent = t("d.noProof"); });
+window.SP.onLang(renderCorpus);
 fetch("demo/proof.json?b=" + Date.now()).then((r) => r.json()).then((j) => { proof = j; render(); })
   .catch(() => { $("#d-table").textContent = t("d.noProof"); });
 window.SP.onLang(render);

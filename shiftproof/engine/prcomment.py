@@ -1,5 +1,5 @@
 """The pull request comment (Pro): what the change converts to, what still needs a look, and which objects
-are already proven on both databases. One comment per pull request, updated on every push (MARK finds it)."""
+already matched on both databases. One comment per pull request, updated on every push (MARK finds it)."""
 from __future__ import annotations
 
 import os
@@ -13,19 +13,19 @@ MARK = "<!-- shiftproof:pr -->"
 
 W = {
     "en": {"head": "Shiftproof", "files": "{f} changed file(s), {n} object(s)", "obj": "Object", "conv": "Conversion",
-           "par": "Parity", "ok": "converts as is", "fixed": "{n} fixed automatically", "check": "{n} to check",
+           "par": "Parity", "ok": "converts as is", "unverified": "converts, not verified on this route", "fixed": "{n} fixed automatically", "check": "{n} to check",
            "error": "{n} error(s)", "proc": "procedure: by hand", "ver": "verified {d}", "stale": "changed since it was verified on {d}",
            "now_ok": "matched in this run", "now_bad": "DIFFERENT in this run", "now_fail": "could not run", "none": "not verified yet",
            "total": "Project-wide: {v} object(s) verified on both databases so far.", "details": "What to look at",
-           "next": "Run `cli.py verify` with your two connections (or set `source-url` and `target-url` in the action) to prove the rest.",
+           "next": "Run `cli.py verify` with your two connections (or set `source-url` and `target-url` in the action) to compare the rest.",
            "pro": "Pull request comments are part of Shiftproof Pro: add your key as the `license` input of the action.",
            "foot": "Made by [Shiftproof](https://telpe.ai/shiftproof/) on the CI runner. Your SQL and data were not sent anywhere."},
     "pt": {"head": "Shiftproof", "files": "{f} arquivo(s) alterado(s), {n} objeto(s)", "obj": "Objeto", "conv": "Conversão",
-           "par": "Paridade", "ok": "converte como está", "fixed": "{n} corrigido(s) sozinho", "check": "{n} para conferir",
+           "par": "Paridade", "ok": "converte como está", "unverified": "converte, não verificado nesta rota", "fixed": "{n} corrigido(s) sozinho", "check": "{n} para conferir",
            "error": "{n} erro(s)", "proc": "procedure: à mão", "ver": "conferido em {d}", "stale": "mudou depois de conferido em {d}",
            "now_ok": "bateu nesta execução", "now_bad": "DIFERENTE nesta execução", "now_fail": "não rodou", "none": "ainda não conferido",
            "total": "No projeto: {v} objeto(s) já conferido(s) nos dois bancos.", "details": "O que olhar",
-           "next": "Rode o `cli.py verify` com as duas conexões (ou preencha `source-url` e `target-url` na action) para provar o resto.",
+           "next": "Rode o `cli.py verify` com as duas conexões (ou preencha `source-url` e `target-url` na action) para comparar o resto.",
            "pro": "Comentários em pull request fazem parte do Shiftproof Pro: coloque sua chave no campo `license` da action.",
            "foot": "Feito pelo [Shiftproof](https://telpe.ai/shiftproof/) no runner de CI. Seu SQL e seus dados não foram enviados a lugar nenhum."},
 }
@@ -39,6 +39,8 @@ def _conv(it, w):
         return "❌ " + w["error"].format(n=max(1, lv.count("error")))
     if "warning" in lv:
         return "🟠 " + w["check"].format(n=lv.count("warning"))
+    if it.get("unverified"):
+        return "⚪ " + w["unverified"]
     if "fixed" in lv:
         return "🟢 " + w["fixed"].format(n=lv.count("fixed"))
     return "✅ " + w["ok"]

@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Snowflake to Teradata migration: what changes in your SQL · Shiftproof</title>
+<meta name="description" content="5 differences the Shiftproof engine fixes or flags when SQL moves from Snowflake to Teradata, each with the query before and after.">
+<meta name="robots" content="noindex">
+<link rel="canonical" href="https://telpe.ai/shiftproof/routes/snowflake-to-teradata.html">
+<link rel="alternate" hreflang="en" href="https://telpe.ai/shiftproof/routes/snowflake-to-teradata.html">
+<link rel="alternate" hreflang="pt-BR" href="https://telpe.ai/shiftproof/routes/pt/snowflake-to-teradata.html">
+<meta name="theme-color" content="#ffffff">
+<link rel="stylesheet" href="../assets/sp.css?b=20261223a">
+<link rel="stylesheet" href="../routes/routes.css?b=20261223a">
+</head>
+<body>
+<header class="top"><div class="wrap">
+<a class="brand" href="../"><span class="mark" aria-hidden="true"><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b></span>Shiftproof <small>by Telpe AI · beta</small></a>
+<nav><a class="hide-sm" href="./">All migration routes</a><a class="hide-sm" href="pt/snowflake-to-teradata.html" hreflang="pt-BR">PT</a>
+<a class="btn primary small" href="../app.html?from=snowflake&amp;to=teradata">Open the converter</a></nav>
+</div></header>
+<main class="wrap rp">
+<p class="kicker">Migration route</p>
+<h1>Snowflake <span class="arrow">→</span> Teradata</h1>
+<p class="rlevel"><span class="level experimental">Experimental</span> Experimental route: it has no end-to-end test yet, so nothing here is called clean. Treat the output as a draft and run the parity check.</p>
+<p class="lead">When SQL moves from Snowflake to Teradata, these are the 5 things the Shiftproof engine fixes or flags. Each one comes from converting a common query on this route; the SQL below is the engine&#x27;s real output.</p>
+<p class="ctas"><a class="btn primary" href="../app.html?from=snowflake&amp;to=teradata">Open this route in the converter</a> <a class="btn ghost" href="../quiz.html">Take the 10-question quiz</a></p>
+<ol class="rfs">
+<li class="rf"><p class="rf-msg"><span class="tag err">manual</span> Teradata would refuse this converted statement; it does not read back as Teradata SQL: Invalid expression / Unexpected token. Line 2, Col: 59.</p><div class="rf-code"><div><small>Snowflake</small><pre>SELECT ARRAY_AGG(sku) WITHIN GROUP (ORDER BY ordered_at) AS skus FROM sales.orders GROUP BY customer_id</pre></div><div><small>Teradata, by Shiftproof</small><pre>SELECT
+  ARRAY_AGG(sku) FILTER(WHERE sku IS NOT NULL) WITHIN GROUP (ORDER BY
+    ordered_at NULLS LAST) AS skus
+FROM sales.orders
+GROUP BY
+  customer_id</pre></div></div></li>
+<li class="rf"><p class="rf-msg"><span class="tag chk">check</span> AVG(qty): if the column is DECIMAL, Snowflake and Teradata keep a different number of decimals in the average (Trino and Athena keep the column&#x27;s own, Spark 4 more, PostgreSQL and DuckDB all of them). CAST the column to DOUBLE on both sides, or ROUND, if the digits must match.</p><div class="rf-code"><div><small>Snowflake</small><pre>SELECT AVG(qty) AS avg_qty FROM sales.orders</pre></div><div><small>Teradata, by Shiftproof</small><pre>SELECT
+  AVG(qty) AS avg_qty
+FROM sales.orders</pre></div></div></li>
+<li class="rf"><p class="rf-msg"><span class="tag chk">check</span> Division 7 / 2: if the values are DECIMAL, Snowflake and Teradata keep a different number of decimals in the result. CAST one side to DOUBLE on both engines, or ROUND, if the digits must match.</p><div class="rf-code"><div><small>Snowflake</small><pre>SELECT 7 / 2 AS ratio</pre></div><div><small>Teradata, by Shiftproof</small><pre>SELECT
+  CAST(7 AS DOUBLE PRECISION) / 2 AS ratio</pre></div></div></li>
+<li class="rf"><p class="rf-msg"><span class="tag fix">fixed</span> Division: Snowflake returns decimals and Teradata truncates integers. One side was cast so the result stays the same.</p><div class="rf-code"><div><small>Snowflake</small><pre>SELECT 7 / 2 AS ratio</pre></div><div><small>Teradata, by Shiftproof</small><pre>SELECT
+  CAST(7 AS DOUBLE PRECISION) / 2 AS ratio</pre></div></div></li>
+<li class="rf"><p class="rf-msg"><span class="tag fix">fixed</span> ORDER BY: Snowflake and Teradata sort NULLs differently by default. Added NULLS FIRST / NULLS LAST to keep Snowflake&#x27;s order.</p><div class="rf-code"><div><small>Snowflake</small><pre>SELECT customer_id FROM sales.orders ORDER BY shipped_at</pre></div><div><small>Teradata, by Shiftproof</small><pre>SELECT
+  customer_id
+FROM sales.orders
+ORDER BY
+  shipped_at NULLS LAST</pre></div></div></li>
+</ol>
+<section class="prove">
+<h2>Then check that the numbers did not move</h2>
+<p>Shiftproof writes one fingerprint query per object for both engines: row count, non-NULL and distinct counts per column, plus the sum, minimum and maximum of numeric columns. Run them yourself, or let the command line run both sides from your machine:</p>
+<pre>python cli.py verify --from snowflake --to teradata views/ \
+  --source-url "..." --target-url "..."</pre>
+<p>The converter runs in your browser and the command line runs on your machine: your SQL and data never reach us.</p>
+</section>
+<nav class="more"><h2>Other routes from Snowflake</h2><div><a href="snowflake-to-athena.html">Amazon Athena</a><a href="snowflake-to-presto.html">Presto</a><a href="snowflake-to-trino.html">Trino</a><a href="snowflake-to-spark.html">Spark SQL</a><a href="snowflake-to-databricks.html">Databricks</a><a href="snowflake-to-hive.html">Hive</a><a href="snowflake-to-bigquery.html">BigQuery</a><a href="snowflake-to-redshift.html">Amazon Redshift</a><a href="snowflake-to-postgres.html">PostgreSQL</a><a href="snowflake-to-mysql.html">MySQL</a><a href="snowflake-to-tsql.html">SQL Server</a><a href="snowflake-to-oracle.html">Oracle</a><a href="snowflake-to-duckdb.html">DuckDB</a><a href="snowflake-to-clickhouse.html">ClickHouse</a><a href="snowflake-to-sqlite.html">SQLite</a></div></nav>
+</main>
+<footer class="foot"><div class="wrap">Shiftproof is made by Telpe AI. Not affiliated with any of the database vendors named here.</div></footer>
+</body>
+</html>

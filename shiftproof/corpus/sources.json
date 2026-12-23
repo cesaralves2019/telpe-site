@@ -1,0 +1,23 @@
+[
+ {
+  "id": "spark",
+  "what": "TPC-H (22) and TPC-DS (103) queries as the Apache Spark project runs them in its own tests",
+  "license": "Apache-2.0; the queries derive from the TPC-H and TPC-DS benchmarks, whose text belongs to the TPC, so it is downloaded and never copied into this repository",
+  "url": "https://repo1.maven.org/maven2/org/apache/spark/spark-sql_2.13/4.0.1/spark-sql_2.13-4.0.1-tests.jar",
+  "sha256": "132cf2b0ebbe4ef6367e373288b5891fcacd148b1798455fb0ceec07649e61e1"
+ },
+ {
+  "id": "sqlglot",
+  "what": "another edition of the TPC-H and TPC-DS queries, used on engines that refuse the Spark edition",
+  "license": "MIT; same note about the TPC",
+  "url": "https://files.pythonhosted.org/packages/e8/3e/18eab3186c09bb3959a9b0ce630f6b3333de266f25bbec7500b7ce60c2cf/sqlglot-30.40.0.tar.gz",
+  "sha256": "89be7ff89628da0e61a9ed14fa44df987ec79fab21111acf5b8890721dddc538"
+ },
+ {
+  "id": "sqlmesh",
+  "what": "two public dbt projects with their seed data: jaffle_shop (by dbt Labs, 5 models) and sushi (by the SQLMesh authors, 7 models)",
+  "license": "Apache-2.0",
+  "url": "https://files.pythonhosted.org/packages/2e/19/6efc564acd41c2a3657ad05e451a80f8148d244eafdd8399894c8b3c6d68/sqlmesh-0.237.0.tar.gz",
+  "sha256": "36a5de7a432b9408fe8903802b6d13259f8dddddd946eabcd969c8f57a42702d"
+ }
+]

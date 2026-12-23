@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DuckDB to Amazon Redshift migration: what changes in your SQL · Shiftproof</title>
+<meta name="description" content="6 differences the Shiftproof engine fixes or flags when SQL moves from DuckDB to Amazon Redshift, each with the query before and after.">
+<meta name="robots" content="noindex">
+<link rel="canonical" href="https://telpe.ai/shiftproof/routes/duckdb-to-redshift.html">
+<link rel="alternate" hreflang="en" href="https://telpe.ai/shiftproof/routes/duckdb-to-redshift.html">
+<link rel="alternate" hreflang="pt-BR" href="https://telpe.ai/shiftproof/routes/pt/duckdb-to-redshift.html">
+<meta name="theme-color" content="#ffffff">
+<link rel="stylesheet" href="../assets/sp.css?b=20261223a">
+<link rel="stylesheet" href="../routes/routes.css?b=20261223a">
+</head>
+<body>
+<header class="top"><div class="wrap">
+<a class="brand" href="../"><span class="mark" aria-hidden="true"><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b></span>Shiftproof <small>by Telpe AI · beta</small></a>
+<nav><a class="hide-sm" href="./">All migration routes</a><a class="hide-sm" href="pt/duckdb-to-redshift.html" hreflang="pt-BR">PT</a>
+<a class="btn primary small" href="../app.html?from=duckdb&amp;to=redshift">Open the converter</a></nav>
+</div></header>
+<main class="wrap rp">
+<p class="kicker">Migration route</p>
+<h1>DuckDB <span class="arrow">→</span> Amazon Redshift</h1>
+<p class="rlevel"><span class="level experimental">Experimental</span> Experimental route: it has no end-to-end test yet, so nothing here is called clean. Treat the output as a draft and run the parity check.</p>
+<p class="lead">When SQL moves from DuckDB to Amazon Redshift, these are the 6 things the Shiftproof engine fixes or flags. Each one comes from converting a common query on this route; the SQL below is the engine&#x27;s real output.</p>
+<p class="ctas"><a class="btn primary" href="../app.html?from=duckdb&amp;to=redshift">Open this route in the converter</a> <a class="btn ghost" href="../quiz.html">Take the 10-question quiz</a></p>
+<ol class="rfs">
+<li class="rf"><p class="rf-msg"><span class="tag err">manual</span> The result still uses ORDER BY inside ARRAY_AGG(...), which Amazon Redshift does not have. Rewrite this part by hand.</p><div class="rf-code"><div><small>DuckDB</small><pre>SELECT list(sku ORDER BY ordered_at) AS skus FROM sales.orders GROUP BY customer_id</pre></div><div><small>Amazon Redshift, by Shiftproof</small><pre>SELECT
+  ARRAY_AGG(sku ORDER BY ordered_at) AS skus
+FROM sales.orders
+GROUP BY
+  customer_id</pre></div></div></li>
+<li class="rf"><p class="rf-msg"><span class="tag chk">check</span> AVG(qty): if the column is DECIMAL, DuckDB and Amazon Redshift keep a different number of decimals in the average (Trino and Athena keep the column&#x27;s own, Spark 4 more, PostgreSQL and DuckDB all of them). CAST the column to DOUBLE on both sides, or ROUND, if the digits must match.</p><div class="rf-code"><div><small>DuckDB</small><pre>SELECT AVG(qty) AS avg_qty FROM sales.orders</pre></div><div><small>Amazon Redshift, by Shiftproof</small><pre>SELECT
+  AVG(qty) AS avg_qty
+FROM sales.orders</pre></div></div></li>
+<li class="rf"><p class="rf-msg"><span class="tag chk">check</span> Division 7 / 2: if the values are DECIMAL, DuckDB and Amazon Redshift keep a different number of decimals in the result. CAST one side to DOUBLE on both engines, or ROUND, if the digits must match.</p><div class="rf-code"><div><small>DuckDB</small><pre>SELECT 7 / 2 AS ratio</pre></div><div><small>Amazon Redshift, by Shiftproof</small><pre>SELECT
+  CAST(7 AS DOUBLE PRECISION) / 2 AS ratio</pre></div></div></li>
+<li class="rf"><p class="rf-msg"><span class="tag chk">check</span> Division qty / items: when the divisor is 0, DuckDB gives infinity or NaN; Amazon Redshift gives another value or stops with an error. Use NULLIF(divisor, 0) if it can be 0.</p><div class="rf-code"><div><small>DuckDB</small><pre>SELECT order_id, qty / items AS per_item FROM sales.orders</pre></div><div><small>Amazon Redshift, by Shiftproof</small><pre>SELECT
+  order_id,
+  CAST(qty AS DOUBLE PRECISION) / items AS per_item
+FROM sales.orders</pre></div></div></li>
+<li class="rf"><p class="rf-msg"><span class="tag fix">fixed</span> Array subscript: arrays start at 1 in DuckDB and at 0 in Amazon Redshift. Indexes were shifted.</p><div class="rf-code"><div><small>DuckDB</small><pre>SELECT tags[1] AS first_tag FROM web.visits</pre></div><div><small>Amazon Redshift, by Shiftproof</small><pre>SELECT
+  tags[0] AS first_tag
+FROM web.visits</pre></div></div></li>
+<li class="rf"><p class="rf-msg"><span class="tag fix">fixed</span> Division: DuckDB returns decimals and Amazon Redshift truncates integers. One side was cast so the result stays the same.</p><div class="rf-code"><div><small>DuckDB</small><pre>SELECT 7 / 2 AS ratio</pre></div><div><small>Amazon Redshift, by Shiftproof</small><pre>SELECT
+  CAST(7 AS DOUBLE PRECISION) / 2 AS ratio</pre></div></div></li>
+</ol>
+<section class="prove">
+<h2>Then check that the numbers did not move</h2>
+<p>Shiftproof writes one fingerprint query per object for both engines: row count, non-NULL and distinct counts per column, plus the sum, minimum and maximum of numeric columns. Run them yourself, or let the command line run both sides from your machine:</p>
+<pre>python cli.py verify --from duckdb --to redshift views/ \
+  --source-url "..." --target-url "..."</pre>
+<p>The converter runs in your browser and the command line runs on your machine: your SQL and data never reach us.</p>
+</section>
+<nav class="more"><h2>Other routes from DuckDB</h2><div><a href="duckdb-to-athena.html">Amazon Athena</a><a href="duckdb-to-presto.html">Presto</a><a href="duckdb-to-trino.html">Trino</a><a href="duckdb-to-spark.html">Spark SQL</a><a href="duckdb-to-databricks.html">Databricks</a><a href="duckdb-to-hive.html">Hive</a><a href="duckdb-to-bigquery.html">BigQuery</a><a href="duckdb-to-snowflake.html">Snowflake</a><a href="duckdb-to-mysql.html">MySQL</a><a href="duckdb-to-tsql.html">SQL Server</a><a href="duckdb-to-oracle.html">Oracle</a><a href="duckdb-to-sqlite.html">SQLite</a><a href="duckdb-to-teradata.html">Teradata</a></div></nav>
+</main>
+<footer class="foot"><div class="wrap">Shiftproof is made by Telpe AI. Not affiliated with any of the database vendors named here.</div></footer>
+</body>
+</html>

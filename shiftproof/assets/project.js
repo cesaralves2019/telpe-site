@@ -1,8 +1,8 @@
 // Shiftproof project page: a whole folder or .zip converted at once, in this tab.
-import * as ws from "./workspace-ui.js?b=20261221a";
-import { writeZip, readZip, decodeText } from "./zip.js?b=20261221a";
-import { TARGETS as DIALECTS, SOURCES, outputsFor } from "./routes.js?b=20261221a";
-const BUILD = "20261221a";
+import * as ws from "./workspace-ui.js?b=20261223a";
+import { writeZip, readZip, decodeText } from "./zip.js?b=20261223a";
+import { TARGETS as DIALECTS, SOURCES, outputsFor, showLevel } from "./routes.js?b=20261223a";
+const BUILD = "20261223a";
 const $ = (s) => document.querySelector(s);
 const t = (k, v) => window.SP.t(k, v);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -62,6 +62,7 @@ function fillOutputs() {
   const outs = project && project.dbt ? ["dbt_project"] : outputsFor($("#to").value, $("#from").value).filter((o) => o !== "assessment" && o !== "parity");
   sel.innerHTML = outs.map((o) => `<option value="${o}">${esc(t("out." + o))}</option>`).join("");
   sel.value = outs.includes(prev) ? prev : outs[0];
+  showLevel($("#level"), $("#from").value, $("#to").value);
 }
 // The source follows the files: .py is PySpark, COBOL is COBOL, BTEQ is Teradata. Plain .sql keeps the choice.
 function guessSource(files) {
@@ -179,7 +180,7 @@ async function run() {
 }
 
 // ------------------------------------------------------------------ render
-const ST = { error: "manual", procedure: "manual", warning: "check", fixed: "fixed", clean: "ready" };
+const ST = { error: "manual", procedure: "manual", warning: "check", unverified: "unverified", fixed: "fixed", clean: "ready" };
 function renderFiles() {
   const box = $("#filelist");
   $("#clear").hidden = !project;
@@ -189,17 +190,24 @@ function renderFiles() {
   const shown = project.files.slice(0, 400);
   box.innerHTML = `<p class="pj-name"><b>${esc(project.name)}</b> · ${esc((project.files.length === 1 ? t("pj.nFile") : t("pj.nFiles", { n: project.files.length })))}${project.dbt ? ` <span class="tag dbt">dbt</span>` : ""}</p><ul>${shown.map((f) => `<li>${esc(f.path)}</li>`).join("")}${project.files.length > shown.length ? `<li class="more">+ ${project.files.length - shown.length}</li>` : ""}</ul>`;
 }
+// hours and days are estimates: always a range
+const span = (x, k = "hours") => `${fmt(x[k + "_low"])}–${fmt(x[k + "_high"])}`;
+const pct = (x) => (x == null ? "–" : x + "%");
+function bar(s) {
+  const n = { a: s.auto, r: s.review, u: s.unverified, m: s.manual };
+  return `<div class="pj-bar" role="img" aria-label="${esc(t("pj.barLabel", n))}">
+    <i class="a" style="flex:${s.auto}"></i><i class="r" style="flex:${s.review}"></i><i class="u" style="flex:${s.unverified}"></i><i class="m" style="flex:${s.manual}"></i>
+  </div>
+  <p class="pj-legend"><span class="a">${esc(t("pj.lAuto", { n: s.auto }))}</span><span class="r">${esc(t("pj.lReview", { n: s.review }))}</span>${s.unverified ? `<span class="u">${esc(t("pj.lUnverified", { n: s.unverified }))}</span>` : ""}<span class="m">${esc(t("pj.lManual", { n: s.manual }))}</span></p>`;
+}
 function figures(s) {
   return `<div class="pj-figs">
-    <div><b>${s.readiness}%</b><span>${esc(t("pj.fReady"))}</span></div>
+    <div><b>${pct(s.readiness)}</b><span>${esc(t("pj.fReady"))}</span></div>
     <div><b>${s.files}</b><span>${esc(t("pj.fFiles"))}</span></div>
     <div><b>${s.statements}</b><span>${esc(t("pj.fStmts"))}</span></div>
-    <div><b>${s.hours}</b><span>${esc(t("pj.fHours"))}</span></div>
+    <div><b>${span(s)}</b><span>${esc(t("pj.fHours"))}</span></div>
   </div>
-  <div class="pj-bar" role="img" aria-label="${esc(t("pj.barLabel", { a: s.auto, r: s.review, m: s.manual }))}">
-    <i class="a" style="flex:${s.auto}"></i><i class="r" style="flex:${s.review}"></i><i class="m" style="flex:${s.manual}"></i>
-  </div>
-  <p class="pj-legend"><span class="a">${esc(t("pj.lAuto", { n: s.auto }))}</span><span class="r">${esc(t("pj.lReview", { n: s.review }))}</span><span class="m">${esc(t("pj.lManual", { n: s.manual }))}</span></p>`;
+  ${bar(s)}`;
 }
 function render() {
   const out = $("#out");
@@ -222,12 +230,13 @@ function render() {
     <label class="pj-stage"><span>${esc(t("pj.stage"))}</span><input id="stage" spellcheck="false" autocomplete="off" placeholder="s3://your-bucket/shiftproof/" value="${esc(localStorage.getItem("sp.stage") || "")}"></label>
     <button class="btn ghost" id="dl-kit">${esc(t("pj.dlKit"))}${lock}</button>
   </div>`;
+  if (last.route_note) h += `<div class="view-card"><div class="finding"><span class="lvl info">${esc(t("app.lvl.info"))}</span><div>${rich(last.route_note[lang])}</div></div></div>`;
   if (last.batch_findings.length) h += `<div class="view-card">${last.batch_findings.map((f) => `<div class="finding"><span class="lvl ${f.level}">${esc(t("app.lvl." + f.level))}</span><div>${rich(f[lang])}</div></div>`).join("")}</div>`;
   h += `<table class="pj-table"><thead><tr><th>${esc(t("pj.tFile"))}</th><th>${esc(t("pj.tStatus"))}</th><th class="n cs">${esc(t("pj.tStmts"))}</th><th class="n">${esc(t("pj.tReady"))}</th><th class="n">${esc(t("pj.tHours"))}</th></tr></thead><tbody>`;
   for (const f of last.per_file) {
-    const st = ST[f.status] || "ready";
+    const st = ST[f.status] || "check";
     h += `<tr><td class="p">${f.findings.length ? `<details><summary>${esc(f.path)}</summary>${f.findings.map((x) => `<div class="finding"><span class="lvl ${x.level}">${esc(t("app.lvl." + x.level))}</span><div>${x.name ? `<b>${esc(x.name)}</b>` : ""}${x.line ? " · " + esc(t("app.line", { n: x.line })) : ""}${x.name || x.line ? "<br>" : ""}${rich(x[lang])}</div></div>`).join("")}</details>` : esc(f.path)}</td>
-      <td><span class="st ${st}">${esc(t("pj.st." + st))}</span></td><td class="n cs">${f.statements}</td><td class="n">${f.readiness}%</td><td class="n">${f.hours}</td></tr>`;
+      <td><span class="st ${st}">${esc(t("pj.st." + st))}</span></td><td class="n cs">${f.statements}</td><td class="n">${pct(f.readiness)}</td><td class="n">${span(f)}</td></tr>`;
   }
   h += `</tbody></table><p class="small pj-how">${esc(t("pj.how"))}</p>`;
   out.innerHTML = h;
@@ -270,7 +279,7 @@ function verdict(ex) {
     <p class="v-why"><span class="risk">${esc(t("pr.risk"))}: ${esc(ex.risk_label)}</span> ${esc(ex.why)}</p></div>`;
 }
 function fileRows(list) {
-  return list.map((f) => { const st = ST[f.status] || "ready"; return `<tr><td class="p">${esc(f.path)}</td><td><span class="st ${st}">${esc(t("pj.st." + st))}</span></td><td class="n cs">${f.statements}</td><td class="n">${f.readiness}%</td><td class="n">${fmt(f.hours)}</td></tr>`; }).join("");
+  return list.map((f) => { const st = ST[f.status] || "check"; return `<tr><td class="p">${esc(f.path)}</td><td><span class="st ${st}">${esc(t("pj.st." + st))}</span></td><td class="n cs">${f.statements}</td><td class="n">${pct(f.readiness)}</td><td class="n">${span(f)}</td></tr>`; }).join("");
 }
 function printReport() {
   if (needPro()) return;
@@ -287,19 +296,18 @@ function printReport() {
   <p class="pr-sub"><b>${esc(project.name)}</b> · ${esc(last.route.from)} → ${esc(last.route.to)} · ${esc(t("out." + last.output))}</p>
   ${verdict(ex)}
   <div class="pj-figs pr-figs">
-    <div><b>${s.readiness}%</b><span>${esc(t("pj.fReady"))}</span></div>
-    <div><b>${fmt(ex ? ex.days : s.hours)}</b><span>${esc(t(ex ? "pr.fDays" : "pj.fHours"))}</span></div>
+    <div><b>${pct(s.readiness)}</b><span>${esc(t("pj.fReady"))}</span></div>
+    <div><b>${ex ? span(ex, "days") : span(s)}</b><span>${esc(t(ex ? "pr.fDays" : "pj.fHours"))}</span></div>
     <div><b>${s.files}</b><span>${esc(t("pj.fFiles"))}</span></div>
     <div><b>${s.statements}</b><span>${esc(t("pj.fStmts"))}</span></div>
   </div>
-  <div class="pj-bar" role="img"><i class="a" style="flex:${s.auto}"></i><i class="r" style="flex:${s.review}"></i><i class="m" style="flex:${s.manual}"></i></div>
-  <p class="pj-legend"><span class="a">${esc(t("pj.lAuto", { n: s.auto }))}</span><span class="r">${esc(t("pj.lReview", { n: s.review }))}</span><span class="m">${esc(t("pj.lManual", { n: s.manual }))}</span></p>`;
+  ${bar(s)}`;
   if (ex && ex.themes.length) {
     h += `<h2>${esc(t("pr.where"))}</h2><table class="pr-themes"><thead><tr><th>${esc(t("pr.area"))}</th><th class="n">${esc(t("pr.toCheck"))}</th><th class="n">${esc(t("pr.autoFixed"))}</th><th>${esc(t("pr.means"))}</th></tr></thead><tbody>
     ${ex.themes.map((x) => `<tr><td><b>${esc(x.label)}</b></td><td class="n">${x.check}</td><td class="n">${x.fixed}</td><td>${esc(x.impact)}</td></tr>`).join("")}</tbody></table>`;
   }
   if (ex) {
-    h += `<h2>${esc(t("pr.plan"))}</h2><ol class="pr-plan">${ex.phases.map((p) => `<li><b>${esc(p.name)}</b>${p.hours != null ? ` <span class="h">${esc(fmt(p.hours))} h</span>` : ""}<br><span>${esc(p.detail)}</span></li>`).join("")}</ol>`;
+    h += `<h2>${esc(t("pr.plan"))}</h2><ol class="pr-plan">${ex.phases.map((p) => `<li><b>${esc(p.name)}</b>${p.hours != null ? ` <span class="h">${esc(span(p))} h</span>` : ""}<br><span>${esc(p.detail)}</span></li>`).join("")}</ol>`;
   }
   const hard = last.per_file.filter((f) => f.status !== "clean" && f.status !== "fixed").slice().sort((a, b) => b.hours - a.hours).slice(0, 5);
   if (hard.length) h += `<h2>${esc(t("pr.hardest"))}</h2><table class="pj-table">${thead}<tbody>${fileRows(hard)}</tbody></table>`;
