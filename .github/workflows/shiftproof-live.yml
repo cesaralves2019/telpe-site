@@ -3,7 +3,7 @@ name: Shiftproof live engines
 # Fails if any view gives a different answer and Shiftproof did not warn about it.
 on:
   push:
-    paths: ["shiftproof/engine/**", "shiftproof/demo/**", "!shiftproof/demo/proof.json", "shiftproof/tests/test_live_engines.py", "shiftproof/tests/test_check.py", ".github/workflows/shiftproof-live.yml"]
+    paths: ["shiftproof/engine/**", "shiftproof/demo/**", "!shiftproof/demo/proof.json", "shiftproof/tests/test_live_engines.py", "shiftproof/tests/test_check.py", "shiftproof/tests/test_review_live.py", ".github/workflows/shiftproof-live.yml"]
   workflow_dispatch:
 permissions:
   contents: read
@@ -30,6 +30,18 @@ jobs:
       trino:
         image: trinodb/trino:latest
         ports: ["8080:8080"]
+      mssql:
+        image: mcr.microsoft.com/mssql/server:2022-latest
+        env:
+          ACCEPT_EULA: "Y"
+          MSSQL_SA_PASSWORD: Sp_12345x
+        ports: ["1433:1433"]
+      oracle:
+        image: gvenzl/oracle-free:slim
+        env:
+          ORACLE_PASSWORD: sp
+        ports: ["1521:1521"]
+        options: --health-cmd healthcheck.sh --health-interval 10s --health-timeout 5s --health-retries 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -39,7 +51,7 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
-      - run: python -m pip install --quiet sqlglot==30.40.0 pytest duckdb "psycopg[binary]" pymysql trino pyspark==4.0.1
+      - run: python -m pip install --quiet sqlglot==30.40.0 pytest duckdb "psycopg[binary]" pymysql trino pyspark==4.0.1 pymssql oracledb
       - name: Wait for Trino
         run: |
           for i in $(seq 1 60); do
@@ -55,6 +67,16 @@ jobs:
             trino=trino://127.0.0.1:8080/memory/default
             spark=spark://local
         run: python -m pytest shiftproof/tests/test_live_engines.py shiftproof/tests/test_dataframe.py -q -s
+      - name: The review's defects, same rows on the old and the new engine
+        env:
+          LIVE_ENGINES: >-
+            postgres=postgres://sp:sp@127.0.0.1:5432/sp
+            mysql=mysql://root:sp@127.0.0.1:3306/sp
+            trino=trino://127.0.0.1:8080/memory/default
+            spark=spark://local
+            tsql=mssql://sa:Sp_12345x@127.0.0.1:1433/master
+            oracle=oracle://system:sp@127.0.0.1:1521/FREEPDB1
+        run: python -m pytest shiftproof/tests/test_review_live.py -q
       - name: Converted statements prepared on each engine, against empty tables
         env:
           SHIFTPROOF_CHECK: >-

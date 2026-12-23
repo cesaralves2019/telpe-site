@@ -167,7 +167,7 @@ to_char to_csv to_date to_json to_number to_timestamp to_timestamp_ltz to_timest
 to_utc_timestamp to_varchar transform transform_keys transform_values translate trim trunc try_add
 try_aes_decrypt try_avg try_divide try_element_at try_multiply try_subtract try_sum try_to_binary
 try_to_number try_to_timestamp typeof ucase unbase64 unhex unix_date unix_micros unix_millis unix_seconds
-unix_timestamp upper url_decode url_encode user uuid var_pop var_samp variance version weekday weekofyear
+unix_timestamp upper url_decode url_encode user uuid variant_explode variant_explode_outer var_pop var_samp variance version weekday weekofyear
 when width_bucket window window_time xpath xpath_boolean xpath_double xpath_float xpath_int xpath_long
 xpath_number xpath_short xpath_string xxhash64 year zip_with
 """.split()
@@ -264,6 +264,58 @@ T = {
                       "{expr}: o SQL Server conta as viradas de {unit} atravessadas (31/jan até 1/fev dá 1 mês); {dst} conta {unit}s inteiros decorridos (0). Confira os valores perto das viradas."),
     "tsql_len": ("fixed", "{expr}: SQL Server's LEN ignores trailing spaces, {dst}'s LENGTH counts them. Rewritten as LENGTH(RTRIM(...)).",
                  "{expr}: o LEN do SQL Server ignora espaços no fim, o LENGTH de {dst} conta. Reescrito como LENGTH(RTRIM(...))."),
+    "tsql_plus_unsure": ("warning", "{expr}: + is a sum in SQL Server when the other side is a number, and joins the two when it is text. Written as ||: put + back if the column is a number.",
+                         "{expr}: no SQL Server, + é soma quando o outro lado é número e junta os dois quando é texto. Escrito como ||: volte para + se a coluna for número."),
+    "tsql_convert": ("fixed", "{expr}: CONVERT style {style} written as the date pattern {pattern}.",
+                     "{expr}: o estilo {style} do CONVERT virou o padrão de data {pattern}."),
+    "tsql_style": ("error", "{expr}: CONVERT style {style} has no known date pattern. Write the format for {dst} by hand.",
+                   "{expr}: o estilo {style} do CONVERT não tem padrão de data conhecido. Escreva o formato de {dst} à mão."),
+    "tsql_date_text": ("warning", "{expr}: without a style, SQL Server writes a date as 'Dec 22 2026  1:00PM'; {dst} writes 2026-12-22 13:00:00.",
+                       "{expr}: sem estilo, o SQL Server escreve a data como 'Dec 22 2026  1:00PM'; {dst} escreve 2026-12-22 13:00:00."),
+    "connect_by": ("fixed", "CONNECT BY rewritten as a recursive CTE ({name}). If the data has a cycle, Oracle stops with an error and {dst} keeps going until its own limit.",
+                   "CONNECT BY reescrito como CTE recursiva ({name}). Se os dados tiverem um ciclo, o Oracle para com erro e o {dst} continua até o limite dele."),
+    "connect_by_order": ("warning", "Without ORDER BY, Oracle returns each parent followed by its children; a recursive CTE has no order of its own. Add an ORDER BY if the order matters.",
+                         "Sem ORDER BY, o Oracle devolve cada pai seguido dos filhos; uma CTE recursiva não tem ordem própria. Acrescente ORDER BY se a ordem importar."),
+    "oracle_date_minus": ("fixed", "{expr}: Oracle returns the number of days between two dates, with decimals; {dst} would return another type. Rewritten to give the same number.",
+                          "{expr}: o Oracle devolve o número de dias entre duas datas, com decimais; {dst} devolveria outro tipo. Reescrito para dar o mesmo número."),
+    "oracle_date_minus_unsure": ("warning", "{expr}: read as a date minus a date, which in Oracle is a number of days, and rewritten to give that number. If one side is a number, use a date minus an interval instead.",
+                                 "{expr}: lido como data menos data, que no Oracle é um número de dias, e reescrito para dar esse número. Se um dos lados for número, use data menos intervalo."),
+    "oracle_date_plus": ("fixed", "{expr}: date ± number moves by days in Oracle (1/24 is an hour). Rewritten as an interval, which {dst} accepts.",
+                         "{expr}: data ± número anda em dias no Oracle (1/24 é uma hora). Reescrito como intervalo, que o {dst} aceita."),
+    "oracle_date_math": ("error", "{expr}: date arithmetic in days has no tested conversion to {dst}. Rewrite that expression.",
+                         "{expr}: conta de datas em dias não tem conversão testada para {dst}. Reescreva essa expressão."),
+    "format_lost": ("error", "{expr}: the format {pattern} has no complete translation to {dst}, and the text would come out different. Rewrite that expression.",
+                    "{expr}: o formato {pattern} não tem tradução completa para {dst}, e o texto sairia diferente. Reescreva essa expressão."),
+    "flatten": ("warning", "FLATTEN rewritten as {name}: it needs a VARIANT column (Databricks Runtime 15.3+). For an object, pos counts the keys, while INDEX is NULL in Snowflake.",
+                "FLATTEN reescrito como {name}: precisa de coluna VARIANT (Databricks Runtime 15.3+). Num objeto, pos conta as chaves, enquanto INDEX é NULL no Snowflake."),
+    "regex_case": ("fixed", "{expr}: written with (?i), which ignores upper and lower case in {dst}.",
+                   "{expr}: escrito com (?i), que ignora maiúsculas e minúsculas em {dst}."),
+    "regex_anchor": ("fixed", "{expr}: Snowflake compares the pattern with the whole text, the other engines look for it anywhere. Rewritten to keep {src}'s result.",
+                     "{expr}: o Snowflake compara o padrão com o texto inteiro, os outros motores procuram em qualquer parte. Reescrito para manter o resultado de {src}."),
+    "array_contains_all": ("fixed", "{expr}: {dst} has no array containment operator. Rewritten: no element is left after removing the other array's elements.",
+                           "{expr}: {dst} não tem operador de array contido em outro. Reescrito: não sobra elemento depois de tirar os do outro array."),
+    "array_agg_limit": ("fixed", "{expr}: {dst} takes the order in WITHIN GROUP and has no LIMIT there. The list is cut with ARRAY_SLICE.",
+                        "{expr}: {dst} recebe a ordem em WITHIN GROUP e não tem LIMIT ali. A lista é cortada com ARRAY_SLICE."),
+    "array_agg_nulls": ("warning", "{expr}: {src} keeps NULLs in the list, {dst} leaves them out. Lists can come out shorter.",
+                        "{expr}: {src} mantém NULL na lista, {dst} deixa de fora. As listas podem sair menores."),
+    "helper_column": ("error", "SELECT * with {what}: {dst} needs a helper column for it, which would show up in the result. List the columns instead of *.",
+                      "SELECT * com {what}: o {dst} precisa de uma coluna auxiliar, que apareceria no resultado. Liste as colunas em vez de *."),
+    "safe_cast": ("warning", "{expr}: still returns NULL when the value does not convert. {dst}'s TRY_CAST only reads text, so the value is turned into text first; '1.5' as an integer is rounded there and NULL in {src}.",
+                  "{expr}: continua devolvendo NULL quando o valor não converte. O TRY_CAST do {dst} só lê texto, então o valor vira texto antes; '1.5' como inteiro é arredondado lá e é NULL em {src}."),
+    "mysql_text_number": ("fixed", "{expr}: {src} reads the text as a number, {dst} does not. The quotes were removed.",
+                          "{expr}: o {src} lê o texto como número, o {dst} não. As aspas foram tiradas."),
+    "now": ("warning", "NOW() written as {name}. It gives the date and time in the session's time zone; {dst} may use another one (BigQuery uses UTC).",
+            "NOW() escrito como {name}. Ele dá a data e a hora no fuso da sessão; o {dst} pode usar outro (o BigQuery usa UTC)."),
+    "group_by_any": ("warning", "{cols}: selected but not in GROUP BY. {src} returns the value of one row of the group; {dst} refuses it, so it became ANY_VALUE or MAX. "
+                     "The result is the same when the value does not change inside the group.",
+                     "{cols}: está no SELECT mas não no GROUP BY. O {src} devolve o valor de uma linha do grupo; o {dst} recusa, então virou ANY_VALUE ou MAX. "
+                     "O resultado é o mesmo quando o valor não muda dentro do grupo."),
+    "td_format": ("warning", "{expr}: FORMAT only changes how Teradata shows the value; here it became text with the pattern {pattern}. Remove the conversion if you need the date itself.",
+                  "{expr}: FORMAT só muda como o Teradata mostra o valor; aqui virou texto com o padrão {pattern}. Tire a conversão se você precisa da data."),
+    "td_sample": ("fixed", "SAMPLE applies to the whole result in Teradata and to one table in {dst}: the query was put in a subquery.",
+                  "SAMPLE vale para o resultado inteiro no Teradata e para uma tabela no {dst}: a consulta foi para uma subconsulta."),
+    "td_today": ("fixed", "{name} on its own is a Teradata function: written as {new}.",
+                 "{name} sozinho é uma função do Teradata: escrito como {new}."),
     "tsql_plus_concat": ("fixed", "{expr}: + joins text in SQL Server; in {dst} it is arithmetic and fails on text. Rewritten as ||.",
                          "{expr}: + junta texto no SQL Server; em {dst} é conta e falha com texto. Reescrito como ||."),
     "oracle_empty": ("warning", "'' is NULL in Oracle: a comparison with '' is never true and '' stored becomes NULL. In {dst} it is an empty string, so {expr} can match rows Oracle never matched.",
@@ -308,7 +360,7 @@ T = {
                             "{expr}: '' é texto vazio em {src} mas NULL no Oracle. Lá, comparar com '' nunca é verdadeiro, e '' gravado vira NULL."),
     "rownum_limit": ("fixed", "ROWNUM filter rewritten as LIMIT: {dst} has no ROWNUM.",
                      "Filtro de ROWNUM reescrito como LIMIT: {dst} não tem ROWNUM."),
-    "rownum": ("warning", "{expr}: ROWNUM does not exist in {dst}, and with ORDER BY Oracle numbers the rows before sorting. Rewrite it with ROW_NUMBER() OVER (...) or LIMIT.",
+    "rownum": ("error", "{expr}: ROWNUM does not exist in {dst}, and with ORDER BY Oracle numbers the rows before sorting. Rewrite it with ROW_NUMBER() OVER (...) or LIMIT.",
                "{expr}: ROWNUM não existe em {dst}, e com ORDER BY o Oracle numera as linhas antes de ordenar. Reescreva com ROW_NUMBER() OVER (...) ou LIMIT."),
     "lateral_view": ("warning", "LATERAL VIEW is Hive and Spark syntax; {dst} does not accept it. Rewrite it with {dst}'s own way to unnest arrays.",
                      "LATERAL VIEW é sintaxe de Hive e Spark; {dst} não aceita. Reescreva com a forma de {dst} de abrir arrays."),
@@ -424,6 +476,8 @@ class Ctx:
 
 def _short(node, dialect, limit=60):
     try:
+        if dialect == "tsql" and node.find(exp.TimeStrToTime):  # sqlglot adds CAST(x AS DATETIME2) around dates; the user did not
+            node = node.copy().transform(lambda n: n.this if isinstance(n, exp.TimeStrToTime) else n)
         s = node.sql(dialect)
     except Exception:  # pragma: no cover
         s = str(node)
@@ -841,6 +895,217 @@ NEG_SUBSTR = {"oracle", "mysql", "spark", "databricks", "hive", "bigquery", "sno
 # DATE + n adds n days there
 DATE_PLUS_DAYS = {"postgres", "redshift", "oracle", "snowflake", "spark", "databricks", "hive", "duckdb", "teradata"}
 SPARK_FAMILY = {"spark", "databricks", "hive"}
+PRESTO_FAMILY = {"trino", "presto", "athena"}
+# engines where a hierarchy can be written as WITH RECURSIVE (checked: Trino stops at 10 levels, Spark 4.0 has none)
+RECURSIVE_CTE = {"postgres", "mysql", "sqlite", "duckdb", "bigquery"}
+# T-SQL CONVERT styles that sqlglot has wrong
+STYLES = {**sqlglot.Dialect.get_or_raise("tsql").CONVERT_FORMAT_MAPPING,
+          "10": "%m-%d-%y", "11": "%y/%m/%d", "12": "%y%m%d", "13": "%d %b %Y %H:%M:%S:%f"}
+# a column whose name says it is a date
+DATE_NAME = re.compile(r"(^|_)(date|dt|time|timestamp|ts)(_|$)|(?<!candi)(?<!man)date$|_at$", re.I)
+# days between two dates, with decimals, as Oracle's a - b
+DAYS_BETWEEN = {
+    "postgres": "EXTRACT(EPOCH FROM CAST(_a AS TIMESTAMP) - CAST(_b AS TIMESTAMP)) / 86400",
+    "redshift": "DATEDIFF(SECOND, _b, _a) / 86400.0",
+    "snowflake": "DATEDIFF(SECOND, _b, _a) / 86400.0",
+    "spark": "(UNIX_TIMESTAMP(_a) - UNIX_TIMESTAMP(_b)) / 86400",
+    "presto": "CAST(DATE_DIFF('SECOND', CAST(_b AS TIMESTAMP), CAST(_a AS TIMESTAMP)) AS DOUBLE) / 86400",
+    "mysql": "TIMESTAMPDIFF(SECOND, _b, _a) / 86400e0",
+    "duckdb": "EPOCH(CAST(_a AS TIMESTAMP) - CAST(_b AS TIMESTAMP)) / 86400",
+    "bigquery": "DATETIME_DIFF(DATETIME(_a), DATETIME(_b), SECOND) / 86400",
+    "tsql": "DATEDIFF_BIG(SECOND, _b, _a) / 86400.0",
+    "sqlite": "JULIANDAY(_a) - JULIANDAY(_b)",
+}
+
+
+def _put(node, new):
+    """Turn a SELECT into another one in place: the statement may hold it as its root."""
+    for k in list(node.args):
+        node.set(k, None)
+    for k, v in new.args.items():
+        node.set(k, v)
+
+
+def _outside(sel, alias):
+    """SELECT ... becomes SELECT ... FROM (it) AS alias, with ORDER BY, LIMIT and OFFSET on the outside. Returns the subquery."""
+    inner = sel.copy()
+    order, tail = inner.args.get("order"), {k: inner.args[k] for k in ("limit", "offset", "with_") if inner.args.get(k)}
+    for k in ("order", *tail):
+        inner.set(k, None)
+    names, hidden = [p.alias_or_name.lower() for p in inner.expressions], []
+    if order is not None and not any(p.is_star for p in inner.expressions):
+        for i, key in enumerate(order.expressions):
+            e = _selected(key.this, inner)
+            same = next((n for n, p in zip(names, inner.expressions) if n and p.unalias() == e), None)
+            if same is None:
+                same = f"_o{i + 1}"
+                hidden.append(exp.alias_(e.copy(), same))
+            key.set("this", exp.column(same))
+    for i, p in enumerate(inner.expressions):
+        if not p.alias_or_name:
+            p.replace(exp.alias_(p.copy(), f"_c{i + 1}"))
+    new = exp.Select(expressions=[exp.column(p.args.get("alias") or p.this) if not p.is_star else exp.Star() for p in inner.expressions]
+                     if hidden else [exp.Star()])
+    inner.set("expressions", inner.expressions + hidden)
+    sub = exp.Subquery(this=inner, alias=exp.TableAlias(this=exp.to_identifier(alias)))
+    new.set("from_", exp.From(this=sub))
+    if order is not None:
+        new.set("order", order)
+    for k, v in tail.items():
+        new.set(k, v)
+    _put(sel, new)
+    return sel.args["from_"].this
+
+
+def _selected(key, sel):
+    """An ORDER BY key written as a position or as an alias -> the expression it stands for."""
+    if isinstance(key, exp.Literal) and not key.is_string and int(key.this) <= len(sel.expressions):
+        return sel.expressions[int(key.this) - 1].unalias()
+    if isinstance(key, exp.Column) and not key.table:
+        return next((p.this for p in sel.expressions if isinstance(p, exp.Alias) and p.alias.lower() == key.name.lower()), key)
+    return key
+
+
+def _hierarchy(sel, c, findings):
+    """Oracle's START WITH / CONNECT BY PRIOR over one table -> a recursive CTE. Anything else stays, and check.py stops it."""
+    con, frm, order = sel.args["connect"], sel.args.get("from_"), sel.args.get("order")
+    t = frm.this if frm is not None else None
+    if (not isinstance(t, exp.Table) or sel.args.get("joins") or t.args.get("joins") or isinstance(sel.parent, exp.SetOperation) or con.args.get("nocycle")
+            or (order is not None and order.args.get("siblings")) or len(list(sel.find_all(exp.Select))) > 1
+            or any(p.is_star for p in sel.expressions) or sel.find(exp.ConnectByRoot)
+            or any(x.name.upper().startswith(("CONNECT_BY_", "SYS_CONNECT_BY")) or x.name.upper() in ("ROWNUM", "ROWID")
+                   for x in sel.find_all(exp.Column, exp.Anonymous))):
+        return
+    start, rule, alias = con.args.get("start"), con.args["connect"], t.alias_or_name
+    dual = t.name.lower() == "dual"
+
+    def level(x):
+        return isinstance(x, exp.Column) and not x.table and x.name.upper() == "LEVEL"
+    names = {p.alias.lower() for p in sel.expressions if isinstance(p, exp.Alias)}
+    cols = list({x.name.lower(): x.this for x in sel.find_all(exp.Column)
+                 if not level(x) and not (not x.table and x.name.lower() in names and x.find_ancestor(exp.Order))}.values())
+    priors = list(rule.find_all(exp.Prior))
+    if dual != (not priors) or (dual and (cols or start is not None)) or any(not isinstance(p.this, exp.Column) or level(p.this) for p in priors) \
+            or (start is not None and any(level(x) for x in start.find_all(exp.Column))):
+        return
+    name = "levels" if dual else re.sub(r"\W", "_", t.name) + "_tree"
+    up = name if dual else "parent_row"
+
+    def step(n):
+        if isinstance(n, exp.Prior):
+            return exp.column(n.this.this.copy(), table=up)
+        if level(n):
+            return exp.Paren(this=exp.Add(this=exp.column("level", table=up), expression=exp.Literal.number(1)))
+        return exp.column(n.this.copy(), table=alias) if isinstance(n, exp.Column) else n
+    rule = rule.copy().transform(step)
+    first = exp.select(*[exp.column(x.copy(), table=alias) for x in cols], exp.alias_(exp.Literal.number(1), "level"))
+    more = exp.select(*[exp.column(x.copy(), table=alias) for x in cols], exp.Add(this=exp.column("level", table=up), expression=exp.Literal.number(1)))
+    if dual:
+        more = more.from_(name).where(rule)
+    else:
+        first, more = first.from_(t.copy()), more.from_(t.copy()).join(exp.to_table(name).as_(up), on=rule)
+        if start is not None:
+            first = first.where(start.copy())
+    cte = exp.CTE(this=exp.Union(this=first, expression=more, distinct=False), alias=exp.TableAlias(this=exp.to_identifier(name)))
+    sel.set("with_", exp.With(expressions=[cte], recursive=True))
+    sel.set("connect", None)
+    tree = exp.to_table(name)
+    frm.set("this", tree if dual else tree.as_(alias))
+    for x in list(sel.find_all(exp.Column)):
+        if level(x):
+            x.this.set("this", "level")
+    findings.append(c.f("connect_by", name=name))
+    if order is None:
+        findings.append(c.f("connect_by_order"))
+
+
+def _is_date(x):
+    """A value Oracle treats as a date, whatever the columns are."""
+    if isinstance(x, (exp.Add, exp.Sub)):
+        return isinstance(x.expression, exp.Interval)
+    if isinstance(x, exp.Paren):
+        return _is_date(x.this)
+    if isinstance(x, exp.Coalesce):
+        return any(_is_date(y) for y in [x.this, *x.expressions])
+    return isinstance(x, (exp.CurrentDate, exp.CurrentTimestamp, exp.DateTrunc, exp.TimestampTrunc, exp.StrToDate, exp.StrToTime, exp.DateAdd, exp.AddMonths)) or (
+        isinstance(x, exp.Cast) and x.to.is_type(*exp.DataType.TEMPORAL_TYPES))
+
+
+def _date_name(x):
+    """Does this read like a date column, on its own or inside MAX(), NVL() and the like?"""
+    if isinstance(x, (exp.Paren, exp.Max, exp.Min, exp.Coalesce)):
+        return _date_name(x.this)
+    return isinstance(x, exp.Column) and bool(DATE_NAME.search(x.name))
+
+
+def _number(x):
+    """The value of a number, or of a sum made only of numbers such as 1/24."""
+    if isinstance(x, exp.Paren):
+        return _number(x.this)
+    if isinstance(x, exp.Literal) and not x.is_string:
+        return float(x.this)
+    if isinstance(x, (exp.Div, exp.Mul)):
+        a, b = _number(x.this), _number(x.expression)
+        if a is not None and b:
+            return a / b if isinstance(x, exp.Div) else a * b
+    return None
+
+
+def _oracle_dates(tree, c, findings):
+    """Oracle: date - date is a number of days, date - 7 is a week before. Deepest first, so a - 7 - b works."""
+    for op in reversed(list(tree.find_all(exp.Add, exp.Sub))):
+        a, b = op.this, op.expression
+        known, other = _is_date(a) or _date_name(a), _is_date(b) or _date_name(b)
+        n = _number(b)
+        if known and n is not None:
+            days, unit = (n, "DAY") if n == int(n) else (round(n * 86400), "SECOND")
+            if unit == "SECOND" and not isinstance(a, exp.CurrentTimestamp):
+                a = exp.Cast(this=a.copy(), to=exp.DataType.build("TIMESTAMP"))
+            shift = exp.Interval(this=exp.Literal.string(str(int(days))), unit=exp.Var(this=unit))
+            if c.dst in ("tsql", "sqlite", "clickhouse", "teradata"):
+                if c.dst != "tsql":
+                    findings.append(c.f("oracle_date_math", expr=_short(op, c.src)))
+                    continue
+                sign = 1 if isinstance(op, exp.Add) else -1
+                new = exp.DateAdd(this=a.copy(), expression=exp.Literal.number(sign * int(days)), unit=exp.Var(this=unit))
+            else:
+                new = type(op)(this=a.copy(), expression=shift)
+            findings.append(c.f("oracle_date_plus", expr=_short(op, c.src)))
+            op.replace(new)
+        elif isinstance(op, exp.Sub) and (known or other) and not isinstance(b, exp.Interval):
+            text = DAYS_BETWEEN.get(c.dst) or DAYS_BETWEEN.get(fam(c.dst))
+            if text is None:
+                findings.append(c.f("oracle_date_math", expr=_short(op, c.src)))
+                continue
+            sure = known and other and (_is_date(a) or _is_date(b))
+            findings.append(c.f("oracle_date_minus" if sure else "oracle_date_minus_unsure", expr=_short(op, c.src)))
+            new = sqlglot.parse_one(text, read=c.dst)
+            for col in list(new.find_all(exp.Column)):
+                col.replace((a if col.name == "_a" else b).copy())
+            op.replace(exp.Paren(this=new) if isinstance(op.parent, (exp.Binary, exp.Unary)) and not isinstance(op.parent, exp.Paren) else new)
+
+
+def _text(x):
+    """Is this text for sure?"""
+    if isinstance(x, exp.Paren):
+        return _text(x.this)
+    if isinstance(x, exp.Add):
+        return _text(x.this) or _text(x.expression)
+    return (isinstance(x, exp.Literal) and x.is_string) or (isinstance(x, exp.Cast) and x.to.is_type(*exp.DataType.TEXT_TYPES)) or isinstance(
+        x, (exp.DPipe, exp.Concat, exp.ConcatWs, exp.Upper, exp.Lower, exp.Trim, exp.Substring, exp.Left, exp.Right, exp.Replace, exp.TimeToStr, exp.ToChar)) or (
+        isinstance(x, exp.Coalesce) and any(_text(y) for y in [x.this, *x.expressions]))
+
+
+def _date_format(node, value, pattern, c, findings):
+    """A date-to-text call with the source's own pattern -> one sqlglot can translate, or an error when part of it would be lost."""
+    py = c.S.format_time(exp.Literal.string(pattern))
+    py = py.this if isinstance(py, exp.Expression) else str(py).strip("'")
+    if re.search(r"[A-Za-z]", re.sub(r"%-?[A-Za-z](?!_)", "", py)):
+        findings.append(c.f("format_lost", expr=_short(node, c.src), pattern=pattern))
+        return None
+    new = exp.TimeToStr(this=value.copy(), format=exp.Literal.string(py))
+    new.meta["pattern"] = pattern  # as the user wrote it, for the message
+    return new
 
 
 def _rewrite(tree, c, findings, flags):
@@ -987,12 +1252,41 @@ def _rewrite(tree, c, findings, flags):
                 sub.set("start", exp.Literal.number(1))
                 sub.set("zero_start", None)
     if c.src == "tsql" and c.dst != "tsql":
+        for n in list(tree.find_all(exp.National)):
+            n.replace(exp.Literal.string(n.name))
+        for cv in list(tree.find_all(exp.Convert)):
+            to, value, style = cv.this, cv.expression, cv.args.get("style")
+            text = to.is_type(*exp.DataType.TEXT_TYPES)
+            if text and not to.expressions and to.this != exp.DataType.Type.TEXT:
+                to = exp.DataType.build(to.this, expressions=[exp.DataTypeParam(this=exp.Literal.number(30))])
+            value, date = value.copy(), to.is_type(*exp.DataType.TEMPORAL_TYPES)
+            if style is not None and (text or date):
+                fmt = STYLES.get(style.name)
+                if fmt is None:
+                    findings.append(c.f("tsql_style", expr=_short(cv, c.src), style=style.name))
+                else:
+                    lit = exp.Literal.string(fmt)
+                    value = exp.TimeToStr(this=value, format=lit) if text else (
+                        exp.StrToDate if to.is_type(exp.DataType.Type.DATE) else exp.StrToTime)(this=value, format=lit)
+                    pattern = (re.findall(r"'([^']*)'", value.sql(c.dst)) or ["?"])[-1]
+                    findings.append(c.f("tsql_convert", expr=_short(cv, c.src), style=style.name, pattern=pattern))
+            elif text and (_is_date(value) or _date_name(value)):
+                findings.append(c.f("tsql_date_text", expr=_short(cv, c.src)))
+            cv.replace(value if date and value is not cv.expression and isinstance(value, (exp.StrToDate, exp.StrToTime)) else
+                       (exp.TryCast if cv.args.get("safe") else exp.Cast)(this=value, to=to.copy()))
         for dd in list(tree.find_all(exp.DateDiff)):
             unit = (dd.args.get("unit").name if dd.args.get("unit") is not None else "DAY").upper()
             if unit in ("DAY", "DAYS", "DD", "D", "DAYOFYEAR", "DY", "Y"):
                 findings.append(c.f("tsql_datediff_day", expr=_short(dd, c.src)))
                 for k in ("this", "expression"):
-                    dd.set(k, exp.Cast(this=dd.args[k].copy(), to=exp.DataType.build("DATE")))
+                    side = dd.args[k].this if isinstance(dd.args[k], exp.TimeStrToTime) else dd.args[k]
+                    dd.set(k, exp.Cast(this=side.copy(), to=exp.DataType.build("DATE")))
+                if c.dst in ("postgres", "oracle"):  # date - date is already a number of days there (Oracle's DATE keeps the time)
+                    a, b = dd.this.copy(), dd.expression.copy()
+                    if c.dst == "oracle":
+                        a, b = exp.Anonymous(this="TRUNC", expressions=[a]), exp.Anonymous(this="TRUNC", expressions=[b])
+                    days = exp.Sub(this=a, expression=b)
+                    dd.replace(exp.Paren(this=days) if isinstance(dd.parent, (exp.Binary, exp.Unary)) else days)
             elif c.dst not in ("snowflake", "redshift"):
                 findings.append(c.f("tsql_datediff", expr=_short(dd, c.src), unit=unit.lower()))
         for ln in list(tree.find_all(exp.Length)):
@@ -1001,11 +1295,37 @@ def _rewrite(tree, c, findings, flags):
             findings.append(c.f("tsql_len", expr=_short(ln, c.src)))
             inner = ln.this.this if isinstance(ln.this, exp.Cast) else ln.this
             ln.set("this", exp.Trim(this=inner.copy(), position="TRAILING"))
-        for add in list(tree.find_all(exp.Add)):
-            if any(isinstance(x, exp.Literal) and x.is_string for x in (add.this, add.expression)):
-                findings.append(c.f("tsql_plus_concat", expr=_short(add, c.src)))
-                add.replace(exp.DPipe(this=add.this.copy(), expression=add.expression.copy()))
+        for add in list(tree.find_all(exp.Add)):  # a + ' ' + b is one chain: when a part is text, all of it is
+            parts, n = [], add
+            while isinstance(n, exp.Add):
+                parts.insert(0, n.expression)
+                n = n.this
+            parts.insert(0, n)
+            if isinstance(add.parent, exp.Add) and add.parent.this is add or not any(_text(x) for x in parts) or any(_number(x) is not None for x in parts):
+                continue
+            sure = any(_text(x) and not (isinstance(x, exp.Literal) and re.fullmatch(r"\s*[-+]?[\d.]+\s*", x.this)) for x in parts)
+            findings.append(c.f("tsql_plus_concat" if sure else "tsql_plus_unsure", expr=_short(add, c.src)))
+            if c.dst == "mysql":
+                new = exp.Concat(expressions=[x.copy() for x in parts], safe=False, coalesce=False)
+            else:
+                new = parts[0].copy()
+                for x in parts[1:]:
+                    new = exp.DPipe(this=new, expression=x.copy())
+            add.replace(new)
     if c.src == "oracle" and c.dst != "oracle":
+        if c.dst in RECURSIVE_CTE:
+            for sel in list(tree.find_all(exp.Select)):
+                if sel.args.get("connect"):
+                    before = sel.args.get("with_")
+                    sel.set("with_", None)
+                    _hierarchy(sel, c, findings)
+                    if before is not None:
+                        after = sel.args.get("with_")
+                        sel.set("with_", exp.With(expressions=before.expressions + (after.expressions if after else []), recursive=bool(after) or before.recursive))
+        for d in list(tree.find_all(exp.StrToDate)):  # an Oracle DATE has a time of day, the others' DATE does not
+            if re.search(r"%-?[HIMS]", d.text("format")):
+                d.replace(exp.StrToTime(this=d.this.copy(), format=d.args["format"].copy()))
+        _oracle_dates(tree, c, findings)
         seen = set()
         for lit in list(tree.find_all(exp.Literal)):
             if lit.is_string and lit.this == "":
@@ -1058,13 +1378,23 @@ def _rewrite(tree, c, findings, flags):
             sel = col.find_ancestor(exp.Select)
             cmp = col.parent
             where = sel.args.get("where")
-            simple = (isinstance(cmp, (exp.LTE, exp.LT)) and cmp.this is col and isinstance(cmp.expression, exp.Literal)
-                      and where is not None and where.this is cmp and not sel.args.get("order") and not sel.args.get("limit"))
+            rest = [x for x in where.this.flatten() if x is not cmp] if where is not None and isinstance(where.this, exp.And) else []
+            # ROWNUM counts rows before grouping, windows and ORDER BY: only then is it a LIMIT
+            simple = (isinstance(cmp, (exp.LTE, exp.LT, exp.EQ)) and cmp.this is col and isinstance(cmp.expression, exp.Literal)
+                      and where is not None and (where.this is cmp or cmp.parent is where.this and isinstance(where.this, exp.And) or any(cmp is x for x in where.this.flatten()) and rest)
+                      and not (isinstance(cmp, exp.EQ) and cmp.expression.this != "1")
+                      and not any(sel.args.get(k) for k in ("order", "limit", "group", "distinct", "having", "joins", "connect"))
+                      and not any(p.find(exp.AggFunc, exp.Window) for p in sel.expressions))
+            frm = sel.args.get("from_")
+            sub = frm.this.this if frm is not None and isinstance(frm.this, exp.Subquery) else None
+            if simple and isinstance(sub, exp.Select) and sub.args.get("order") and (rest or sub.args.get("limit")):
+                simple = False  # the filter runs on the sorted rows: the order would not reach the LIMIT
             if simple:
                 n = int(cmp.expression.this) - (1 if isinstance(cmp, exp.LT) else 0)
                 findings.append(c.f("rownum_limit"))
-                sel.set("where", None)
-                sel.set("limit", exp.Limit(expression=exp.Literal.number(n)))
+                sel.set("where", exp.Where(this=exp.and_(*[x.copy() for x in rest])) if rest else None)
+                # next to its ORDER BY: some engines (Trino) ignore the order of a subquery without a LIMIT
+                (sub if isinstance(sub, exp.Select) and sub.args.get("order") else sel).set("limit", exp.Limit(expression=exp.Literal.number(n)))
             else:
                 findings.append(c.f("rownum", expr=_short(col if cmp is None or isinstance(cmp, exp.Select) else cmp, c.src)))
                 break
@@ -1094,11 +1424,11 @@ def _rewrite(tree, c, findings, flags):
             findings.append(c.f("tsql_avg_int", expr=_short(av, c.src), other=c.dname if c.src == "tsql" else c.sname))
             break
     if c.src in DATE_PLUS_DAYS and c.dst not in DATE_PLUS_DAYS:
-        def _is_date(x):
+        def plain_date(x):
             return isinstance(x, exp.CurrentDate) or (isinstance(x, exp.Cast) and x.to.is_type(exp.DataType.Type.DATE))
         for op in list(tree.find_all(exp.Add, exp.Sub)):
             a, b = op.this, op.expression
-            if _is_date(a) and isinstance(b, exp.Literal) and not b.is_string:
+            if plain_date(a) and isinstance(b, exp.Literal) and not b.is_string:
                 n = b.copy() if isinstance(op, exp.Add) else exp.Literal.number(-int(b.this))
                 findings.append(c.f("date_plus_int", expr=_short(op, c.src)))
                 op.replace(exp.DateAdd(this=a.copy(), expression=n, unit=exp.Var(this="DAY")))
@@ -1113,6 +1443,191 @@ def _rewrite(tree, c, findings, flags):
         ins = tree if isinstance(tree, exp.Insert) else tree.find(exp.Insert)
         if ins is not None and (ins.find(exp.Partition) is not None):
             findings.append(c.f("insert_partition"))
+
+    # 2i. third review (Dec 2026, external, output run on PostgreSQL 16 and Spark 4.0.1): invalid or different SQL that
+    # left as clean. tests/test_review_defects.py has one test per defect.
+    if c.src == "teradata" and c.dst != "teradata":
+        for col in list(tree.find_all(exp.Column)):
+            now = {"DATE": exp.CurrentDate, "TIME": exp.CurrentTime, "USER": exp.CurrentUser}.get(col.name.upper())
+            if now and not col.table and not col.this.args.get("quoted"):
+                findings.append(c.f("td_today", name=col.name.upper(), new=now().sql(c.dst)))
+                col.replace(now())
+        for ph in list(tree.find_all(exp.FormatPhrase, exp.Cast)):
+            fmt = ph.args.get("format")
+            if fmt is None or isinstance(ph, exp.Cast) and not ph.to.is_type(exp.DataType.Type.UNKNOWN):
+                continue
+            new = None
+            if re.fullmatch(r"([YMDHS]|MI|[-/.: ])+", fmt.this, re.I):
+                new = _date_format(ph, ph.this, re.sub(r"HH(?!24)", "HH24", fmt.this.upper()), c, findings)
+            else:
+                findings.append(c.f("format_lost", expr=_short(ph, c.src), pattern=fmt.this))
+            if new is None:
+                continue
+            # CAST(CAST(d AS FORMAT ...) AS CHAR(n)) and d (FORMAT ...) (CHAR(n)) are how Teradata makes text on purpose
+            if not isinstance(ph.parent, (exp.Cast, exp.TeradataConversion)):
+                findings.append(c.f("td_format", expr=_short(ph, c.src), pattern=fmt.this))
+            ph.replace(new)
+        for tc in list(tree.find_all(exp.TeradataConversion)):
+            if isinstance(tc.this, exp.TimeToStr) and tc.args.get("to") is not None:
+                tc.replace(exp.Cast(this=tc.this.copy(), to=tc.args["to"].copy()))
+        for sel in list(tree.find_all(exp.Select)):
+            tables = [sel.args["from_"].this] + [j.this for j in sel.args.get("joins") or []] if sel.args.get("from_") else []
+            smp = sel.args.get("sample") or next((t.args["sample"] for t in tables if isinstance(t, exp.Table) and t.args.get("sample")), None)
+            plain = len(tables) == 1 and not sel.args.get("sample") and not sel.args.get("distinct") and not any(p.find(exp.AggFunc, exp.Window) for p in sel.expressions)
+            if smp is None or plain or c.dst != "snowflake":
+                continue
+            for holder in [sel, *tables]:
+                holder.set("sample", None)
+            findings.append(c.f("td_sample"))
+            _outside(sel, "_s").set("sample", smp.copy())
+
+    # text made from a date or a number with the source's pattern: sqlglot keeps it as it was, or drops it
+    if c.cross and c.src in ("snowflake", "oracle", "redshift", "teradata") and c.dst not in ("postgres", "redshift", "snowflake", "oracle", "teradata"):
+        for ch in list(tree.find_all(exp.ToChar)):
+            fmt = ch.args.get("format")
+            if fmt is None:
+                continue
+            if not isinstance(fmt, exp.Literal) or re.search(r"[09X]|^TM|^RN", re.sub(r"HH(24|12)|FF\d", "", fmt.this.upper())):
+                if not (c.dst == "databricks" and isinstance(fmt, exp.Literal)):
+                    findings.append(c.f("format_lost", expr=_short(ch, c.src), pattern=_short(fmt, c.src)))
+                continue
+            new = _date_format(ch, ch.this, fmt.this, c, findings)
+            if new is not None:
+                ch.replace(new)
+
+    if c.src == "snowflake" and c.dst == "databricks":
+        for fl in list(tree.find_all(exp.Lateral, exp.TableFromRows)):
+            ex, al = fl.this, fl.args.get("alias")
+            if not isinstance(ex, exp.Explode) or al is None or not al.name:
+                continue
+            args = {(x.name if isinstance(x, exp.Kwarg) else "input").lower(): (x.expression if isinstance(x, exp.Kwarg) else x) for x in [ex.this, *ex.expressions]}
+            sel, names = fl.find_ancestor(exp.Select), {"index": "pos", "key": "key", "value": "value"}
+            mine = [x for x in sel.find_all(exp.Column) if x.table.lower() == al.name.lower() or (not x.table and x.name.lower() in ("index", "seq", "path", "this"))]
+            if set(args) - {"input", "outer"} or any(x.name.lower() not in names or isinstance(x.this, exp.Star) for x in mine):
+                continue  # RECURSIVE, PATH, SEQ and THIS have no equivalent: check.py stops it
+            for x in mine:
+                x.set("this", exp.to_identifier(names[x.name.lower()]))
+            fn = "VARIANT_EXPLODE_OUTER" if isinstance(args.get("outer"), exp.Boolean) and args["outer"].this else "VARIANT_EXPLODE"
+            findings.append(c.f("flatten", name=fn))
+            fl.replace(exp.Lateral(this=exp.Anonymous(this=fn, expressions=[args["input"].copy()]), alias=exp.TableAlias(this=al.this.copy())))
+
+    if c.cross:
+        # ~* and the like. Snowflake compares the whole text, the others search inside it
+        for rx in list(tree.find_all(exp.RegexpILike, exp.RegexpLike)):
+            ci, pat, new = isinstance(rx, exp.RegexpILike), rx.expression, None
+
+            def around(before, after=""):
+                if isinstance(pat, exp.Literal):
+                    return exp.Literal.string(before + pat.this + after)
+                return exp.Concat(expressions=[exp.Literal.string(before), pat.copy()] + ([exp.Literal.string(after)] if after else []), safe=False, coalesce=False)
+            if rx.args.get("full_match"):
+                new = exp.RegexpLike(this=rx.this.copy(), expression=around("^(?:", ")$"), flag=rx.args.get("flag"))
+                findings.append(c.f("regex_anchor", expr=_short(rx, c.src)))
+            elif c.dst == "snowflake":
+                flags_ = [exp.Literal.number(1), exp.Literal.number(1), exp.Literal.number(0), exp.Literal.string("i")] if ci else []
+                new = exp.GT(this=exp.Anonymous(this="REGEXP_INSTR", expressions=[rx.this.copy(), pat.copy(), *flags_]), expression=exp.Literal.number(0))
+                findings.append(c.f("regex_anchor", expr=_short(rx, c.src)))
+            elif ci and c.dst in SPARK_FAMILY | PRESTO_FAMILY | {"bigquery", "mysql"}:
+                new = exp.RegexpLike(this=rx.this.copy(), expression=around("(?i)"))
+                findings.append(c.f("regex_case", expr=_short(rx, c.src)))
+            if new is not None:
+                rx.replace(new)
+
+    if c.src in ("postgres", "duckdb") and c.dst in {"spark", "databricks"} | PRESTO_FAMILY:
+        size = "ARRAY_SIZE" if fam(c.dst) == "spark" else "CARDINALITY"
+        for op in list(tree.find_all(exp.ArrayContainsAll, exp.ArrayContainedBy)):
+            whole, part = (op.this, op.expression) if isinstance(op, exp.ArrayContainsAll) else (op.expression, op.this)
+            if isinstance(whole, exp.Array) or isinstance(part, exp.Array):  # otherwise it may be JSON
+                findings.append(c.f("array_contains_all", expr=_short(op, c.src)))
+                left = exp.Anonymous(this="ARRAY_EXCEPT", expressions=[part.copy(), whole.copy()])
+                op.replace(exp.EQ(this=exp.Anonymous(this=size, expressions=[left]), expression=exp.Literal.number(0)))
+        for op in list(tree.find_all(exp.ArrayOverlaps)):
+            op.replace(exp.Anonymous(this="ARRAYS_OVERLAP", expressions=[op.this.copy(), op.expression.copy()]))
+
+    # DISTINCT ON and QUALIFY: sqlglot drops the final ORDER BY or leaves it, with the LIMIT, before the filter
+    for sel in list(tree.find_all(exp.Select)):
+        distinct, qualify = sel.args.get("distinct"), sel.args.get("qualify")
+        on = distinct.args.get("on") if distinct is not None and c.dst not in check.DISTINCT_ON else None
+        if on is None and (qualify is None or c.dst in check.QUALIFY):
+            continue
+        if any(p.is_star for p in sel.expressions) and c.dst not in check.QUALIFY:
+            findings.append(c.f("helper_column", what="QUALIFY" if qualify else "DISTINCT ON"))
+            continue
+        order = sel.args.get("order")
+        if on is not None:
+            by = [_selected(x, sel).copy() for x in (on.expressions if isinstance(on, exp.Tuple) else [on])]
+            keys = [exp.Ordered(**{**{k: v for k, v in o.args.items()}, "this": _selected(o.this, sel).copy()}) for o in order.expressions] if order is not None else [x.copy() for x in by]
+            first = exp.Window(this=exp.RowNumber(), partition_by=by, order=exp.Order(expressions=keys), over="OVER")
+            sel.set("distinct", None)
+            sel.set("qualify", exp.Qualify(this=exp.EQ(this=first, expression=exp.Literal.number(1))))
+        if c.dst not in check.QUALIFY and any(sel.args.get(k) for k in ("order", "limit", "offset")):
+            _outside(sel, "_q")
+
+    if c.dst == "snowflake" and c.cross:
+        for tc in list(tree.find_all(exp.TryCast)):
+            if tc.args.get("safe") and not tc.to.is_type(*exp.DataType.TEXT_TYPES) and not tc.args.get("requires_string"):
+                if tc.to.is_type(*exp.DataType.NUMERIC_TYPES, *exp.DataType.TEMPORAL_TYPES, exp.DataType.Type.BOOLEAN):
+                    findings.append(c.f("safe_cast", expr=_short(tc, c.src)))
+                    if not _text(tc.this):
+                        tc.set("this", exp.Cast(this=tc.this.copy(), to=exp.DataType.build("VARCHAR")))
+                    tc.set("requires_string", True)
+        for ag in list(tree.find_all(exp.ArrayAgg)):
+            top, value, cut, order = ag.parent if isinstance(ag.parent, exp.IgnoreNulls) else ag, ag.this, None, None
+            if isinstance(value, exp.Limit):
+                cut, value = value.expression, value.this
+            if isinstance(value, exp.Order):
+                order, value = value, value.this
+            if order is None and cut is None or isinstance(ag.parent, exp.WithinGroup):
+                continue
+            expr = _short(top, c.src)
+            new = exp.ArrayAgg(this=value.copy())
+            if order is not None:
+                new = exp.WithinGroup(this=new, expression=exp.Order(expressions=[o.copy() for o in order.expressions]))
+            if cut is not None:
+                new = exp.Anonymous(this="ARRAY_SLICE", expressions=[new, exp.Literal.number(0), cut.copy()])
+                findings.append(c.f("array_agg_limit", expr=expr))
+            top.replace(new)
+    if c.src in {"postgres", "duckdb"} | PRESTO_FAMILY and c.dst in SPARK_FAMILY | {"snowflake"}:
+        ag = next((x for x in tree.find_all(exp.ArrayAgg) if not isinstance(x.parent, exp.IgnoreNulls) and not x.find_ancestor(exp.Filter)
+                   and not (c.dst in SPARK_FAMILY and x.find(exp.Order))), None)  # with an order it becomes a list of structs, which keeps NULLs
+        if ag is not None:
+            findings.append(c.f("array_agg_nulls", expr=_short(ag, c.src)))
+
+    if c.src in ("mysql", "sqlite") and c.dst not in ("mysql", "sqlite"):
+        for op in list(tree.find_all(exp.Add, exp.Sub, exp.Mul, exp.Div, exp.Mod)):
+            texts = [x for x in (op.this, op.expression) if isinstance(x, exp.Literal) and x.is_string and re.fullmatch(r"\s*\d+(\.\d+)?\s*", x.this)]
+            if texts:
+                findings.append(c.f("mysql_text_number", expr=_short(op, c.src)))
+            for x in texts:
+                x.replace(exp.Literal.number(x.this.strip()))
+    if c.src == "mysql" and c.dst != "mysql":
+        for dd in list(tree.find_all(exp.DateDiff)):  # MySQL counts from date to date, whatever the time of day
+            for k in ("this", "expression"):
+                dd.set(k, exp.Cast(this=dd.args[k].unnest().copy(), to=exp.DataType.build("DATE")))
+        for fn in list(tree.find_all(exp.Anonymous)):
+            if fn.name.lower() == "now" and "now" not in (check.functions(c.dst) or ()):
+                new = exp.CurrentDatetime() if c.dst == "bigquery" else exp.CurrentTimestamp()
+                findings.append(c.f("now", name=new.sql(c.dst)))
+                fn.replace(new)
+        loose = check.ungrouped(tree) if c.dst not in check.LOOSE_GROUP_BY else []
+        for col in loose:
+            anyv = (exp.Max if c.dst == "postgres" else exp.AnyValue)(this=col.copy())  # PostgreSQL has ANY_VALUE only from 16 on
+            col.replace(exp.alias_(anyv, col.this.copy()) if isinstance(col.parent, exp.Select) else anyv)
+        if loose:
+            findings.append(c.f("group_by_any", cols=", ".join(dict.fromkeys(x.sql(c.src) for x in loose))))
+    if c.dst == "mysql" and c.src != "mysql":  # sqlglot writes DATEDIFF(a, b), which is days, for every unit
+        for dd in list(tree.find_all(exp.DateDiff)):
+            unit = dd.args["unit"].name.upper() if dd.args.get("unit") is not None else "DAY"
+            if unit in ("SECOND", "MINUTE", "HOUR", "WEEK", "MONTH", "QUARTER", "YEAR"):
+                dd.replace(exp.Anonymous(this="TIMESTAMPDIFF", expressions=[exp.Var(this=unit), dd.expression.copy(), dd.this.copy()]))
+    if c.dst == "postgres" and c.src not in ("postgres", "redshift"):  # the other engines read JSON from plain text
+        for js in list(tree.find_all(exp.JSONExtract, exp.JSONExtractScalar)):
+            if not (isinstance(js.this, (exp.JSONExtract, exp.ParseJSON)) or isinstance(js.this, exp.Cast) and js.this.to.is_type(exp.DataType.Type.JSON)):
+                js.set("this", exp.Cast(this=js.this.copy(), to=exp.DataType.build("JSON")))
+
+    if c.dst in ("mysql", "postgres", "redshift", "tsql") and c.cross:  # they ask for a name on every subquery in FROM (PostgreSQL up to 15)
+        for i, sub in enumerate(x for x in tree.find_all(exp.Subquery) if isinstance(x.parent, (exp.From, exp.Join)) and not x.alias):
+            sub.set("alias", exp.TableAlias(this=exp.to_identifier(f"_t{i + 1}")))
 
     # 3. ordered array aggregation on Spark-family targets (collect_list has no order)
     if fam(c.dst) == "spark":
@@ -1207,6 +1722,7 @@ def _rewrite(tree, c, findings, flags):
                 orig = [x for x in re.findall(r"'([^']*%[^']*)'", _SRC_TEXT.get("t", "")) if x[:6] == before[:6]]
                 if orig:
                     before = orig[0]
+                before = st.meta.get("pattern", before)
                 if before != after:
                     findings.append(c.f("datetime_pattern", before=before, after=after))
 
@@ -1564,6 +2080,8 @@ def convert_statement(text, index, c, name_hint=None, tree=None):
                 f = dict(c.f("missing_function", name=n.upper()), code="passthrough_function")
                 bad = [b for b in bad if b[1].get("name", "").lower() != n]
             findings.append(f)
+    if any(f["code"] == "rownum" for f in findings):  # already said, with what to do about it
+        bad = [b for b in bad if "ROWNUM" not in b[1].get("what", "")]
     findings += [c.f(code, **kw) for code, kw in bad]
     # already refused, or a user's own function that only exists in their database: nothing to learn by preparing it
     known_bad = any(f["level"] == "error" or f["code"] in ("unknown_function", "passthrough_function") for f in findings)
@@ -2398,27 +2916,31 @@ THEMES = [
      "Totals, averages and rounding can come out different after the move.",
      "Totais, médias e arredondamentos podem sair diferentes depois da troca.",
      {"int_div", "int_div_literal", "div_to_typed", "decimal_default", "decimal_unbounded", "mysql_div_scale", "sum_div",
-      "round_float", "db2_decimal", "tsql_float", "tsql_avg_int"}),
+      "round_float", "db2_decimal", "tsql_float", "tsql_avg_int", "mysql_text_number", "group_by_any", "group_by_missing"}),
     ("text", "Text matching, ordering and grouping", "Comparação, ordem e agrupamento de texto",
      "Filters, groupings and sort orders on text can return different rows.",
      "Filtros, agrupamentos e ordenações em texto podem devolver linhas diferentes.",
      {"like_case", "like_case_warn", "collation_eq", "regexp_group", "db2_char", "nulls_order", "array_agg_order",
       "array_agg_order_multi", "substr_zero", "tsql_len", "tsql_plus_concat", "oracle_empty", "oracle_concat_null", "substr_negative",
-      "substr_negative_expr", "instr_occurrence", "oracle_empty_target"}),
+      "substr_negative_expr", "instr_occurrence", "oracle_empty_target", "tsql_plus_unsure", "regex_case", "regex_anchor",
+      "array_contains_all", "array_agg_limit", "array_agg_nulls"}),
     ("types", "Dates, JSON and data types", "Datas, JSON e tipos de dado",
      "Dates, JSON and conversions behave differently: some queries can fail or return empty values.",
      "Datas, JSON e conversões se comportam diferente: algumas consultas podem falhar ou devolver vazio.",
      {"cast_json", "cast_strict_to_lenient", "cast_lenient_to_strict", "json_extract", "json_scalar", "map_subscript",
-      "array_index", "datetime_pattern", "timezone", "datediff_version", "db2_days", "db2_duration", "td_date_int", "db2_cast_fn", "dow", "tsql_datediff", "tsql_datediff_day", "date_plus_int"}),
+      "array_index", "datetime_pattern", "timezone", "datediff_version", "db2_days", "db2_duration", "td_date_int", "db2_cast_fn", "dow", "tsql_datediff", "tsql_datediff_day", "date_plus_int",
+      "tsql_convert", "tsql_style", "tsql_date_text", "oracle_date_minus", "oracle_date_minus_unsure", "oracle_date_plus", "oracle_date_math", "format_lost",
+      "safe_cast", "now", "td_format", "td_today"}),
     ("functions", "Functions without a direct equivalent", "Funções sem equivalente direto",
      "Some functions were rewritten or do not exist on the new engine; an engineer confirms each one.",
      "Algumas funções foram reescritas ou não existem no banco novo; um engenheiro confere cada uma.",
-     {"unknown_function", "passthrough_function", "rewritten_function", "approx", "explode_emulated", "ordinality", "tablesample"}),
+     {"unknown_function", "passthrough_function", "rewritten_function", "approx", "explode_emulated", "ordinality", "tablesample",
+      "missing_function", "missing_construct", "flatten"}),
     ("structure", "Objects and dependencies", "Objetos e dependências",
      "Names, duplicates and dependencies between objects that need a decision.",
      "Nomes, duplicados e dependências entre objetos que pedem uma decisão.",
      {"ctas", "dup_view", "catalog_prefix", "cycle", "not_portable", "db2_dummy", "db2_isolation", "oracle_dual", "oracle_outer_join", "rownum_limit", "rownum",
-      "lateral_view", "insert_partition"}),
+      "lateral_view", "insert_partition", "connect_by", "connect_by_order", "helper_column", "td_sample"}),
     ("procedural", "Procedures, scripts and programs", "Procedures, scripts e programas",
      "Procedural logic is rewritten by hand: it is where most of the effort goes.",
      "A lógica procedural é reescrita à mão: é onde vai a maior parte do esforço.",
@@ -2427,7 +2949,7 @@ THEMES = [
     ("unreadable", "Code the converter could not read", "Código que o conversor não conseguiu ler",
      "Outside the automatic part: rewritten or fixed by hand before anything else.",
      "Fica fora da parte automática: é reescrito ou corrigido à mão antes do resto.",
-     {"parse_error", "unsupported", "py_syntax", "cobol_none"}),
+     {"parse_error", "unsupported", "invalid_syntax", "engine_refused", "py_syntax", "cobol_none"}),
 ]
 HOURS_PER_DAY = 6
 
