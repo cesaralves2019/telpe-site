@@ -4,13 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Migração de PostgreSQL para Databricks: o que muda no seu SQL · Shiftproof</title>
-<meta name="description" content="5 diferenças que o motor do Shiftproof corrige ou aponta quando o SQL vai do PostgreSQL para o Databricks, cada uma com a query antes e depois.">
+<meta name="description" content="6 diferenças que o motor do Shiftproof corrige ou aponta quando o SQL vai do PostgreSQL para o Databricks, cada uma com a query antes e depois.">
 <link rel="canonical" href="https://telpe.ai/shiftproof/routes/pt/postgres-to-databricks.html">
 <link rel="alternate" hreflang="en" href="https://telpe.ai/shiftproof/routes/postgres-to-databricks.html">
 <link rel="alternate" hreflang="pt-BR" href="https://telpe.ai/shiftproof/routes/pt/postgres-to-databricks.html">
 <meta name="theme-color" content="#ffffff">
-<link rel="stylesheet" href="../../assets/sp.css?b=20261222d">
-<link rel="stylesheet" href="../../routes/routes.css?b=20261222d">
+<link rel="stylesheet" href="../../assets/sp.css?b=20261222e">
+<link rel="stylesheet" href="../../routes/routes.css?b=20261222e">
 </head>
 <body>
 <header class="top"><div class="wrap">
@@ -22,9 +22,12 @@
 <p class="kicker">Rota de migração</p>
 <h1>PostgreSQL <span class="arrow">→</span> Databricks</h1>
 <p class="rlevel"><span class="level beta">Beta</span> Rota beta: as regras desta família de bancos são testadas, mas esta rota exata não tem caso de teste, ou um dos bancos não roda no nosso CI. A checagem de paridade é o passo que diz se a conversão está certa.</p>
-<p class="lead">Quando o SQL vai do PostgreSQL para o Databricks, estas são as 5 coisas que o motor do Shiftproof corrige ou aponta. Cada uma vem da conversão de uma query comum nesta rota; o SQL abaixo é a saída real do motor.</p>
+<p class="lead">Quando o SQL vai do PostgreSQL para o Databricks, estas são as 6 coisas que o motor do Shiftproof corrige ou aponta. Cada uma vem da conversão de uma query comum nesta rota; o SQL abaixo é a saída real do motor.</p>
 <p class="ctas"><a class="btn primary" href="../../app.html?from=postgres&amp;to=databricks&amp;lang=pt">Abrir esta rota no conversor</a> <a class="btn ghost" href="../../quiz.html?lang=pt">Fazer o quiz de 10 perguntas</a></p>
 <ol class="rfs">
+<li class="rf"><p class="rf-msg"><span class="tag chk">conferir</span> AVG(qty): se a coluna for DECIMAL, PostgreSQL e Databricks guardam quantidades diferentes de casas na média (Trino e Athena guardam as da coluna, Spark 4 a mais, PostgreSQL e DuckDB todas). Faça CAST da coluna para DOUBLE nos dois lados, ou ROUND, se os dígitos precisam bater.</p><div class="rf-code"><div><small>PostgreSQL</small><pre>SELECT AVG(qty) AS avg_qty FROM sales.orders</pre></div><div><small>Databricks, pelo Shiftproof</small><pre>SELECT
+  AVG(qty) AS avg_qty
+FROM sales.orders</pre></div></div></li>
 <li class="rf"><p class="rf-msg"><span class="tag chk">conferir</span> CAST(price AS DECIMAL): DECIMAL sem precisão não tem limite em PostgreSQL, mas em Databricks vira DECIMAL(10, 0) (arredondaria para 0 casas). Escrito como DECIMAL(38, 10): ajuste se seus valores precisarem de mais.</p><div class="rf-code"><div><small>PostgreSQL</small><pre>SELECT CAST(price AS DECIMAL) AS price_dec FROM sales.orders</pre></div><div><small>Databricks, pelo Shiftproof</small><pre>SELECT
   CAST(price AS DECIMAL(38, 10)) AS price_dec
 FROM sales.orders</pre></div></div></li>
@@ -51,7 +54,7 @@ ORDER BY
   --source-url "..." --target-url "..."</pre>
 <p>O conversor roda no seu navegador e a linha de comando roda na sua máquina: seu SQL e seus dados nunca chegam até nós.</p>
 </section>
-<nav class="more"><h2>Outras rotas a partir do PostgreSQL</h2><div><a href="postgres-to-athena.html">Amazon Athena</a><a href="postgres-to-trino.html">Trino</a><a href="postgres-to-spark.html">Spark SQL</a><a href="postgres-to-hive.html">Hive</a><a href="postgres-to-bigquery.html">BigQuery</a><a href="postgres-to-snowflake.html">Snowflake</a><a href="postgres-to-redshift.html">Amazon Redshift</a><a href="postgres-to-mysql.html">MySQL</a><a href="postgres-to-tsql.html">SQL Server</a><a href="postgres-to-oracle.html">Oracle</a><a href="postgres-to-duckdb.html">DuckDB</a><a href="postgres-to-clickhouse.html">ClickHouse</a><a href="postgres-to-sqlite.html">SQLite</a><a href="postgres-to-teradata.html">Teradata</a></div></nav>
+<nav class="more"><h2>Outras rotas a partir do PostgreSQL</h2><div><a href="postgres-to-athena.html">Amazon Athena</a><a href="postgres-to-presto.html">Presto</a><a href="postgres-to-trino.html">Trino</a><a href="postgres-to-spark.html">Spark SQL</a><a href="postgres-to-hive.html">Hive</a><a href="postgres-to-bigquery.html">BigQuery</a><a href="postgres-to-snowflake.html">Snowflake</a><a href="postgres-to-redshift.html">Amazon Redshift</a><a href="postgres-to-mysql.html">MySQL</a><a href="postgres-to-tsql.html">SQL Server</a><a href="postgres-to-oracle.html">Oracle</a><a href="postgres-to-duckdb.html">DuckDB</a><a href="postgres-to-clickhouse.html">ClickHouse</a><a href="postgres-to-sqlite.html">SQLite</a><a href="postgres-to-teradata.html">Teradata</a></div></nav>
 </main>
 <footer class="foot"><div class="wrap">O Shiftproof é feito pela Telpe AI. Sem vínculo com nenhum fornecedor de banco citado aqui.</div></footer>
 </body>

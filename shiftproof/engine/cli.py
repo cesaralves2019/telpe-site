@@ -225,7 +225,7 @@ def _verify(args):
         print(f"shiftproof: could not connect: {str(e).splitlines()[0][:300]}", file=sys.stderr)
         return 2
     mark = {"matched": "ok  ", "mismatched": "DIFF", "failed": "FAIL"}
-    results = V.verify(pairs, src, dst, V.dialect_of(args.source), V.dialect_of(args.target), values=not args.no_values,
+    results = V.verify(pairs, src, dst, V.dialect_of(args.source), V.dialect_of(args.target), values=not args.no_values, rows=0 if args.no_values else args.sample_rows, show=args.show_values,
                        progress=lambda r: print(f"  {mark[r['status']]}  {r['name']}", file=sys.stderr))
     md = V.markdown(results, sname, tname, args.lang)
     if skipped:
@@ -250,7 +250,7 @@ def _verify(args):
 
 
 def main(argv=None):
-    ap = argparse.ArgumentParser(prog="shiftproof", description="Move SQL between data engines and prove it returns the same answer.")
+    ap = argparse.ArgumentParser(prog="shiftproof", description="Move SQL between data engines and compare the answers with fingerprints.")
     sub = ap.add_subparsers(dest="cmd", required=True)
     engines = sorted(shiftproof.DIALECTS) + [shiftproof.PYSPARK] + sorted(shiftproof.LEGACY) + sorted(shiftproof.SAP)
 
@@ -315,7 +315,9 @@ def main(argv=None):
     p.add_argument("--target-url", required=True, help="connection to the new engine")
     p.add_argument("--baseline", default="shiftproof_verified.json", help="file that keeps the list of objects already verified ('' to skip)")
     p.add_argument("--json", default=None, help="also write every number as JSON")
-    p.add_argument("--no-values", action="store_true", help="only the fingerprint counts, no SUM/MIN/MAX of numeric columns")
+    p.add_argument("--no-values", action="store_true", help="only the fingerprint counts: no sums, no first and last values, no sample rows")
+    p.add_argument("--sample-rows", type=int, default=20, metavar="N", help="compare the rows of the N first and N last keys of each object (default 20, 0 to skip)")
+    p.add_argument("--show-values", action="store_true", help="print the content of text columns that differ (off: it can be personal data)")
     p.add_argument("--license", default=None, help="Shiftproof Pro key (or set SHIFTPROOF_LICENSE); without one, the first 3 objects are compared")
 
     p = sub.add_parser("engines", help="list engines and outputs")

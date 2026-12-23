@@ -4,14 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>BigQuery to PostgreSQL migration: what changes in your SQL · Shiftproof</title>
-<meta name="description" content="6 differences the Shiftproof engine fixes or flags when SQL moves from BigQuery to PostgreSQL, each with the query before and after.">
+<meta name="description" content="8 differences the Shiftproof engine fixes or flags when SQL moves from BigQuery to PostgreSQL, each with the query before and after.">
 <meta name="robots" content="noindex">
 <link rel="canonical" href="https://telpe.ai/shiftproof/routes/bigquery-to-postgres.html">
 <link rel="alternate" hreflang="en" href="https://telpe.ai/shiftproof/routes/bigquery-to-postgres.html">
 <link rel="alternate" hreflang="pt-BR" href="https://telpe.ai/shiftproof/routes/pt/bigquery-to-postgres.html">
 <meta name="theme-color" content="#ffffff">
-<link rel="stylesheet" href="../assets/sp.css?b=20261222d">
-<link rel="stylesheet" href="../routes/routes.css?b=20261222d">
+<link rel="stylesheet" href="../assets/sp.css?b=20261222e">
+<link rel="stylesheet" href="../routes/routes.css?b=20261222e">
 </head>
 <body>
 <header class="top"><div class="wrap">
@@ -23,12 +23,17 @@
 <p class="kicker">Migration route</p>
 <h1>BigQuery <span class="arrow">→</span> PostgreSQL</h1>
 <p class="rlevel"><span class="level experimental">Experimental</span> Experimental route: it has no end-to-end test yet, so nothing here is called clean. Treat the output as a draft and run the parity check.</p>
-<p class="lead">When SQL moves from BigQuery to PostgreSQL, these are the 6 things the Shiftproof engine fixes or flags. Each one comes from converting a common query on this route; the SQL below is the engine&#x27;s real output.</p>
+<p class="lead">When SQL moves from BigQuery to PostgreSQL, these are the 8 things the Shiftproof engine fixes or flags. Each one comes from converting a common query on this route; the SQL below is the engine&#x27;s real output.</p>
 <p class="ctas"><a class="btn primary" href="../app.html?from=bigquery&amp;to=postgres">Open this route in the converter</a> <a class="btn ghost" href="../quiz.html">Take the 10-question quiz</a></p>
 <ol class="rfs">
 <li class="rf"><p class="rf-msg"><span class="tag err">manual</span> REGEXP_EXTRACT() does not exist in PostgreSQL, so the converted statement fails there. Rewrite that expression.</p><div class="rf-code"><div><small>BigQuery</small><pre>SELECT REGEXP_EXTRACT(path, r&#x27;([a-z]+)/&#x27;) AS m FROM web.visits</pre></div><div><small>PostgreSQL, by Shiftproof</small><pre>SELECT
   REGEXP_EXTRACT(path, &#x27;([a-z]+)/&#x27;, 1) AS m
 FROM web.visits</pre></div></div></li>
+<li class="rf"><p class="rf-msg"><span class="tag chk">check</span> AVG(qty): if the column is DECIMAL, BigQuery and PostgreSQL keep a different number of decimals in the average (Trino and Athena keep the column&#x27;s own, Spark 4 more, PostgreSQL and DuckDB all of them). CAST the column to DOUBLE on both sides, or ROUND, if the digits must match.</p><div class="rf-code"><div><small>BigQuery</small><pre>SELECT AVG(qty) AS avg_qty FROM sales.orders</pre></div><div><small>PostgreSQL, by Shiftproof</small><pre>SELECT
+  AVG(qty) AS avg_qty
+FROM sales.orders</pre></div></div></li>
+<li class="rf"><p class="rf-msg"><span class="tag chk">check</span> Division 7 / 2: if the values are DECIMAL, BigQuery and PostgreSQL keep a different number of decimals in the result. CAST one side to DOUBLE on both engines, or ROUND, if the digits must match.</p><div class="rf-code"><div><small>BigQuery</small><pre>SELECT 7 / 2 AS ratio</pre></div><div><small>PostgreSQL, by Shiftproof</small><pre>SELECT
+  CAST(7 AS DOUBLE PRECISION) / 2 AS ratio</pre></div></div></li>
 <li class="rf"><p class="rf-msg"><span class="tag chk">check</span> The converter could not fully translate this to PostgreSQL: TRY_CAST is unsupported. CAST may not return NULL on conversion failure.. Check that part by hand.</p><div class="rf-code"><div><small>BigQuery</small><pre>SELECT SAFE_CAST(amount AS INT64) AS a FROM sales.orders</pre></div><div><small>PostgreSQL, by Shiftproof</small><pre>SELECT
   CAST(amount AS BIGINT) AS a
 FROM sales.orders</pre></div></div></li>
@@ -53,7 +58,7 @@ ORDER BY
   --source-url "..." --target-url "..."</pre>
 <p>The converter runs in your browser and the command line runs on your machine: your SQL and data never reach us.</p>
 </section>
-<nav class="more"><h2>Other routes from BigQuery</h2><div><a href="bigquery-to-athena.html">Amazon Athena</a><a href="bigquery-to-presto.html">Presto</a><a href="bigquery-to-trino.html">Trino</a><a href="bigquery-to-hive.html">Hive</a><a href="bigquery-to-snowflake.html">Snowflake</a><a href="bigquery-to-redshift.html">Amazon Redshift</a><a href="bigquery-to-mysql.html">MySQL</a><a href="bigquery-to-tsql.html">SQL Server</a><a href="bigquery-to-oracle.html">Oracle</a><a href="bigquery-to-duckdb.html">DuckDB</a><a href="bigquery-to-clickhouse.html">ClickHouse</a><a href="bigquery-to-sqlite.html">SQLite</a><a href="bigquery-to-teradata.html">Teradata</a></div></nav>
+<nav class="more"><h2>Other routes from BigQuery</h2><div><a href="bigquery-to-athena.html">Amazon Athena</a><a href="bigquery-to-presto.html">Presto</a><a href="bigquery-to-trino.html">Trino</a><a href="bigquery-to-spark.html">Spark SQL</a><a href="bigquery-to-databricks.html">Databricks</a><a href="bigquery-to-hive.html">Hive</a><a href="bigquery-to-snowflake.html">Snowflake</a><a href="bigquery-to-redshift.html">Amazon Redshift</a><a href="bigquery-to-mysql.html">MySQL</a><a href="bigquery-to-tsql.html">SQL Server</a><a href="bigquery-to-oracle.html">Oracle</a><a href="bigquery-to-duckdb.html">DuckDB</a><a href="bigquery-to-clickhouse.html">ClickHouse</a><a href="bigquery-to-sqlite.html">SQLite</a><a href="bigquery-to-teradata.html">Teradata</a></div></nav>
 </main>
 <footer class="foot"><div class="wrap">Shiftproof is made by Telpe AI. Not affiliated with any of the database vendors named here.</div></footer>
 </body>

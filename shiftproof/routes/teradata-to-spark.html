@@ -4,14 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Teradata to Spark SQL migration: what changes in your SQL · Shiftproof</title>
-<meta name="description" content="5 differences the Shiftproof engine fixes or flags when SQL moves from Teradata to Spark SQL, each with the query before and after.">
+<meta name="description" content="6 differences the Shiftproof engine fixes or flags when SQL moves from Teradata to Spark SQL, each with the query before and after.">
 <meta name="robots" content="noindex">
 <link rel="canonical" href="https://telpe.ai/shiftproof/routes/teradata-to-spark.html">
 <link rel="alternate" hreflang="en" href="https://telpe.ai/shiftproof/routes/teradata-to-spark.html">
 <link rel="alternate" hreflang="pt-BR" href="https://telpe.ai/shiftproof/routes/pt/teradata-to-spark.html">
 <meta name="theme-color" content="#ffffff">
-<link rel="stylesheet" href="../assets/sp.css?b=20261222d">
-<link rel="stylesheet" href="../routes/routes.css?b=20261222d">
+<link rel="stylesheet" href="../assets/sp.css?b=20261222e">
+<link rel="stylesheet" href="../routes/routes.css?b=20261222e">
 </head>
 <body>
 <header class="top"><div class="wrap">
@@ -23,9 +23,12 @@
 <p class="kicker">Migration route</p>
 <h1>Teradata <span class="arrow">→</span> Spark SQL</h1>
 <p class="rlevel"><span class="level experimental">Experimental</span> Experimental route: it has no end-to-end test yet, so nothing here is called clean. Treat the output as a draft and run the parity check.</p>
-<p class="lead">When SQL moves from Teradata to Spark SQL, these are the 5 things the Shiftproof engine fixes or flags. Each one comes from converting a common query on this route; the SQL below is the engine&#x27;s real output.</p>
+<p class="lead">When SQL moves from Teradata to Spark SQL, these are the 6 things the Shiftproof engine fixes or flags. Each one comes from converting a common query on this route; the SQL below is the engine&#x27;s real output.</p>
 <p class="ctas"><a class="btn primary" href="../app.html?from=teradata&amp;to=spark">Open this route in the converter</a> <a class="btn ghost" href="../quiz.html">Take the 10-question quiz</a></p>
 <ol class="rfs">
+<li class="rf"><p class="rf-msg"><span class="tag chk">check</span> AVG(qty): if the column is DECIMAL, Teradata and Spark SQL keep a different number of decimals in the average (Trino and Athena keep the column&#x27;s own, Spark 4 more, PostgreSQL and DuckDB all of them). CAST the column to DOUBLE on both sides, or ROUND, if the digits must match.</p><div class="rf-code"><div><small>Teradata</small><pre>SELECT AVG(qty) AS avg_qty FROM sales.orders</pre></div><div><small>Spark SQL, by Shiftproof</small><pre>SELECT
+  AVG(qty) AS avg_qty
+FROM sales.orders</pre></div></div></li>
 <li class="rf"><p class="rf-msg"><span class="tag chk">check</span> Division qty / items: if both sides are integers, Teradata truncates (7/2 = 3) but Spark SQL returns 3.5. Use integer division on purpose, or CAST one side if you want decimals.</p><div class="rf-code"><div><small>Teradata</small><pre>SELECT order_id, qty / items AS per_item FROM sales.orders</pre></div><div><small>Spark SQL, by Shiftproof</small><pre>SELECT
   order_id,
   qty / items AS per_item

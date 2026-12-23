@@ -4,14 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Migração de BigQuery para SQLite: o que muda no seu SQL · Shiftproof</title>
-<meta name="description" content="6 diferenças que o motor do Shiftproof corrige ou aponta quando o SQL vai do BigQuery para o SQLite, cada uma com a query antes e depois.">
+<meta name="description" content="8 diferenças que o motor do Shiftproof corrige ou aponta quando o SQL vai do BigQuery para o SQLite, cada uma com a query antes e depois.">
 <meta name="robots" content="noindex">
 <link rel="canonical" href="https://telpe.ai/shiftproof/routes/pt/bigquery-to-sqlite.html">
 <link rel="alternate" hreflang="en" href="https://telpe.ai/shiftproof/routes/bigquery-to-sqlite.html">
 <link rel="alternate" hreflang="pt-BR" href="https://telpe.ai/shiftproof/routes/pt/bigquery-to-sqlite.html">
 <meta name="theme-color" content="#ffffff">
-<link rel="stylesheet" href="../../assets/sp.css?b=20261222d">
-<link rel="stylesheet" href="../../routes/routes.css?b=20261222d">
+<link rel="stylesheet" href="../../assets/sp.css?b=20261222e">
+<link rel="stylesheet" href="../../routes/routes.css?b=20261222e">
 </head>
 <body>
 <header class="top"><div class="wrap">
@@ -23,7 +23,7 @@
 <p class="kicker">Rota de migração</p>
 <h1>BigQuery <span class="arrow">→</span> SQLite</h1>
 <p class="rlevel"><span class="level experimental">Experimental</span> Rota experimental: ainda não tem teste de ponta a ponta, então nada aqui sai como limpo. Trate a saída como rascunho e rode a checagem de paridade.</p>
-<p class="lead">Quando o SQL vai do BigQuery para o SQLite, estas são as 6 coisas que o motor do Shiftproof corrige ou aponta. Cada uma vem da conversão de uma query comum nesta rota; o SQL abaixo é a saída real do motor.</p>
+<p class="lead">Quando o SQL vai do BigQuery para o SQLite, estas são as 8 coisas que o motor do Shiftproof corrige ou aponta. Cada uma vem da conversão de uma query comum nesta rota; o SQL abaixo é a saída real do motor.</p>
 <p class="ctas"><a class="btn primary" href="../../app.html?from=bigquery&amp;to=sqlite&amp;lang=pt">Abrir esta rota no conversor</a> <a class="btn ghost" href="../../quiz.html?lang=pt">Fazer o quiz de 10 perguntas</a></p>
 <ol class="rfs">
 <li class="rf"><p class="rf-msg"><span class="tag err">manual</span> SQLite recusaria este comando convertido; ele não pode ser relido como SQL de SQLite: Invalid expression / Unexpected token. Line 2, Col: 12.</p><div class="rf-code"><div><small>BigQuery</small><pre>SELECT tags[OFFSET(0)] AS first_tag FROM web.visits</pre></div><div><small>SQLite, pelo Shiftproof</small><pre>SELECT
@@ -39,6 +39,11 @@ GROUP BY
 FROM sales.orders
 GROUP BY
   customer_id</pre></div></div></li>
+<li class="rf"><p class="rf-msg"><span class="tag chk">conferir</span> AVG(qty): se a coluna for DECIMAL, BigQuery e SQLite guardam quantidades diferentes de casas na média (Trino e Athena guardam as da coluna, Spark 4 a mais, PostgreSQL e DuckDB todas). Faça CAST da coluna para DOUBLE nos dois lados, ou ROUND, se os dígitos precisam bater.</p><div class="rf-code"><div><small>BigQuery</small><pre>SELECT AVG(qty) AS avg_qty FROM sales.orders</pre></div><div><small>SQLite, pelo Shiftproof</small><pre>SELECT
+  AVG(qty) AS avg_qty
+FROM sales.orders</pre></div></div></li>
+<li class="rf"><p class="rf-msg"><span class="tag chk">conferir</span> Divisão 7 / 2: se os valores forem DECIMAL, BigQuery e SQLite guardam quantidades diferentes de casas no resultado. Faça CAST de um lado para DOUBLE nos dois bancos, ou ROUND, se os dígitos precisam bater.</p><div class="rf-code"><div><small>BigQuery</small><pre>SELECT 7 / 2 AS ratio</pre></div><div><small>SQLite, pelo Shiftproof</small><pre>SELECT
+  CAST(7 AS REAL) / 2 AS ratio</pre></div></div></li>
 <li class="rf"><p class="rf-msg"><span class="tag chk">conferir</span> LIKE name LIKE &#x27;Ana%&#x27;: BigQuery diferencia maiúsculas de minúsculas, SQLite em geral não (depende da collation). Confira textos que só mudam na caixa.</p><div class="rf-code"><div><small>BigQuery</small><pre>SELECT name FROM crm.customers WHERE name LIKE &#x27;Ana%&#x27;</pre></div><div><small>SQLite, pelo Shiftproof</small><pre>SELECT
   name
 FROM crm.customers
@@ -57,7 +62,7 @@ FROM sales.orders</pre></div></div></li>
   --source-url "..." --target-url "..."</pre>
 <p>O conversor roda no seu navegador e a linha de comando roda na sua máquina: seu SQL e seus dados nunca chegam até nós.</p>
 </section>
-<nav class="more"><h2>Outras rotas a partir do BigQuery</h2><div><a href="bigquery-to-athena.html">Amazon Athena</a><a href="bigquery-to-presto.html">Presto</a><a href="bigquery-to-trino.html">Trino</a><a href="bigquery-to-hive.html">Hive</a><a href="bigquery-to-snowflake.html">Snowflake</a><a href="bigquery-to-redshift.html">Amazon Redshift</a><a href="bigquery-to-postgres.html">PostgreSQL</a><a href="bigquery-to-mysql.html">MySQL</a><a href="bigquery-to-tsql.html">SQL Server</a><a href="bigquery-to-oracle.html">Oracle</a><a href="bigquery-to-duckdb.html">DuckDB</a><a href="bigquery-to-clickhouse.html">ClickHouse</a><a href="bigquery-to-teradata.html">Teradata</a></div></nav>
+<nav class="more"><h2>Outras rotas a partir do BigQuery</h2><div><a href="bigquery-to-athena.html">Amazon Athena</a><a href="bigquery-to-presto.html">Presto</a><a href="bigquery-to-trino.html">Trino</a><a href="bigquery-to-spark.html">Spark SQL</a><a href="bigquery-to-databricks.html">Databricks</a><a href="bigquery-to-hive.html">Hive</a><a href="bigquery-to-snowflake.html">Snowflake</a><a href="bigquery-to-redshift.html">Amazon Redshift</a><a href="bigquery-to-postgres.html">PostgreSQL</a><a href="bigquery-to-mysql.html">MySQL</a><a href="bigquery-to-tsql.html">SQL Server</a><a href="bigquery-to-oracle.html">Oracle</a><a href="bigquery-to-duckdb.html">DuckDB</a><a href="bigquery-to-clickhouse.html">ClickHouse</a><a href="bigquery-to-teradata.html">Teradata</a></div></nav>
 </main>
 <footer class="foot"><div class="wrap">O Shiftproof é feito pela Telpe AI. Sem vínculo com nenhum fornecedor de banco citado aqui.</div></footer>
 </body>

@@ -4,13 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Snowflake to Hive migration: what changes in your SQL · Shiftproof</title>
-<meta name="description" content="4 differences the Shiftproof engine fixes or flags when SQL moves from Snowflake to Hive, each with the query before and after.">
+<meta name="description" content="6 differences the Shiftproof engine fixes or flags when SQL moves from Snowflake to Hive, each with the query before and after.">
 <link rel="canonical" href="https://telpe.ai/shiftproof/routes/snowflake-to-hive.html">
 <link rel="alternate" hreflang="en" href="https://telpe.ai/shiftproof/routes/snowflake-to-hive.html">
 <link rel="alternate" hreflang="pt-BR" href="https://telpe.ai/shiftproof/routes/pt/snowflake-to-hive.html">
 <meta name="theme-color" content="#ffffff">
-<link rel="stylesheet" href="../assets/sp.css?b=20261222d">
-<link rel="stylesheet" href="../routes/routes.css?b=20261222d">
+<link rel="stylesheet" href="../assets/sp.css?b=20261222e">
+<link rel="stylesheet" href="../routes/routes.css?b=20261222e">
 </head>
 <body>
 <header class="top"><div class="wrap">
@@ -22,7 +22,7 @@
 <p class="kicker">Migration route</p>
 <h1>Snowflake <span class="arrow">→</span> Hive</h1>
 <p class="rlevel"><span class="level beta">Beta</span> Beta route: the rules for this family of engines are tested, but this exact route has no fixture, or one of its engines does not run in our CI. The parity check is the step that tells you the conversion is right.</p>
-<p class="lead">When SQL moves from Snowflake to Hive, these are the 4 things the Shiftproof engine fixes or flags. Each one comes from converting a common query on this route; the SQL below is the engine&#x27;s real output.</p>
+<p class="lead">When SQL moves from Snowflake to Hive, these are the 6 things the Shiftproof engine fixes or flags. Each one comes from converting a common query on this route; the SQL below is the engine&#x27;s real output.</p>
 <p class="ctas"><a class="btn primary" href="../app.html?from=snowflake&amp;to=hive">Open this route in the converter</a> <a class="btn ghost" href="../quiz.html">Take the 10-question quiz</a></p>
 <ol class="rfs">
 <li class="rf"><p class="rf-msg"><span class="tag err">manual</span> TRANSFORM() does not exist in Hive, so the converted statement fails there. Rewrite that expression.</p><div class="rf-code"><div><small>Snowflake</small><pre>SELECT ARRAY_AGG(sku) WITHIN GROUP (ORDER BY ordered_at) AS skus FROM sales.orders GROUP BY customer_id</pre></div><div><small>Hive, by Shiftproof</small><pre>SELECT
@@ -30,6 +30,11 @@
 FROM sales.orders
 GROUP BY
   customer_id</pre></div></div></li>
+<li class="rf"><p class="rf-msg"><span class="tag chk">check</span> AVG(qty): if the column is DECIMAL, Snowflake and Hive keep a different number of decimals in the average (Trino and Athena keep the column&#x27;s own, Spark 4 more, PostgreSQL and DuckDB all of them). CAST the column to DOUBLE on both sides, or ROUND, if the digits must match.</p><div class="rf-code"><div><small>Snowflake</small><pre>SELECT AVG(qty) AS avg_qty FROM sales.orders</pre></div><div><small>Hive, by Shiftproof</small><pre>SELECT
+  AVG(qty) AS avg_qty
+FROM sales.orders</pre></div></div></li>
+<li class="rf"><p class="rf-msg"><span class="tag chk">check</span> Division 7 / 2: if the values are DECIMAL, Snowflake and Hive keep a different number of decimals in the result. CAST one side to DOUBLE on both engines, or ROUND, if the digits must match.</p><div class="rf-code"><div><small>Snowflake</small><pre>SELECT 7 / 2 AS ratio</pre></div><div><small>Hive, by Shiftproof</small><pre>SELECT
+  7 / 2 AS ratio</pre></div></div></li>
 <li class="rf"><p class="rf-msg"><span class="tag chk">check</span> The converter could not fully translate this to Hive: Hive does not support named structs.. Check that part by hand.</p><div class="rf-code"><div><small>Snowflake</small><pre>SELECT ARRAY_AGG(sku) WITHIN GROUP (ORDER BY ordered_at) AS skus FROM sales.orders GROUP BY customer_id</pre></div><div><small>Hive, by Shiftproof</small><pre>SELECT
   TRANSFORM(ARRAY_SORT(COLLECT_LIST(STRUCT(ordered_at, sku))), s -&gt; s.v) AS skus
 FROM sales.orders
@@ -53,7 +58,7 @@ ORDER BY
   --source-url "..." --target-url "..."</pre>
 <p>The converter runs in your browser and the command line runs on your machine: your SQL and data never reach us.</p>
 </section>
-<nav class="more"><h2>Other routes from Snowflake</h2><div><a href="snowflake-to-athena.html">Amazon Athena</a><a href="snowflake-to-presto.html">Presto</a><a href="snowflake-to-trino.html">Trino</a><a href="snowflake-to-postgres.html">PostgreSQL</a><a href="snowflake-to-mysql.html">MySQL</a><a href="snowflake-to-tsql.html">SQL Server</a><a href="snowflake-to-sqlite.html">SQLite</a><a href="snowflake-to-teradata.html">Teradata</a></div></nav>
+<nav class="more"><h2>Other routes from Snowflake</h2><div><a href="snowflake-to-athena.html">Amazon Athena</a><a href="snowflake-to-presto.html">Presto</a><a href="snowflake-to-trino.html">Trino</a><a href="snowflake-to-spark.html">Spark SQL</a><a href="snowflake-to-databricks.html">Databricks</a><a href="snowflake-to-bigquery.html">BigQuery</a><a href="snowflake-to-redshift.html">Amazon Redshift</a><a href="snowflake-to-postgres.html">PostgreSQL</a><a href="snowflake-to-mysql.html">MySQL</a><a href="snowflake-to-tsql.html">SQL Server</a><a href="snowflake-to-oracle.html">Oracle</a><a href="snowflake-to-duckdb.html">DuckDB</a><a href="snowflake-to-clickhouse.html">ClickHouse</a><a href="snowflake-to-sqlite.html">SQLite</a><a href="snowflake-to-teradata.html">Teradata</a></div></nav>
 </main>
 <footer class="foot"><div class="wrap">Shiftproof is made by Telpe AI. Not affiliated with any of the database vendors named here.</div></footer>
 </body>

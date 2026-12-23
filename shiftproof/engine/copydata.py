@@ -115,7 +115,7 @@ def copy_table(src, dst, table, src_dialect, dst_dialect, replace=False, progres
             cur.close()
         except Exception:
             pass
-    # the proof that every row arrived
+    # did every row arrive?
     try:
         a = V._one(src, f"SELECT COUNT(*) AS n FROM {t_src}")["n"]
         b = V._one(dst, f"SELECT COUNT(*) AS n FROM {t_dst.sql(dst_dialect)}")["n"]

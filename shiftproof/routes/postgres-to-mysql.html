@@ -4,13 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PostgreSQL to MySQL migration: what changes in your SQL · Shiftproof</title>
-<meta name="description" content="9 differences the Shiftproof engine fixes or flags when SQL moves from PostgreSQL to MySQL, each with the query before and after.">
+<meta name="description" content="10 differences the Shiftproof engine fixes or flags when SQL moves from PostgreSQL to MySQL, each with the query before and after.">
 <link rel="canonical" href="https://telpe.ai/shiftproof/routes/postgres-to-mysql.html">
 <link rel="alternate" hreflang="en" href="https://telpe.ai/shiftproof/routes/postgres-to-mysql.html">
 <link rel="alternate" hreflang="pt-BR" href="https://telpe.ai/shiftproof/routes/pt/postgres-to-mysql.html">
 <meta name="theme-color" content="#ffffff">
-<link rel="stylesheet" href="../assets/sp.css?b=20261222d">
-<link rel="stylesheet" href="../routes/routes.css?b=20261222d">
+<link rel="stylesheet" href="../assets/sp.css?b=20261222e">
+<link rel="stylesheet" href="../routes/routes.css?b=20261222e">
 </head>
 <body>
 <header class="top"><div class="wrap">
@@ -22,13 +22,16 @@
 <p class="kicker">Migration route</p>
 <h1>PostgreSQL <span class="arrow">→</span> MySQL</h1>
 <p class="rlevel"><span class="level beta">Beta</span> Beta route: the rules for this family of engines are tested, but this exact route has no fixture, or one of its engines does not run in our CI. The parity check is the step that tells you the conversion is right.</p>
-<p class="lead">When SQL moves from PostgreSQL to MySQL, these are the 9 things the Shiftproof engine fixes or flags. Each one comes from converting a common query on this route; the SQL below is the engine&#x27;s real output.</p>
+<p class="lead">When SQL moves from PostgreSQL to MySQL, these are the 10 things the Shiftproof engine fixes or flags. Each one comes from converting a common query on this route; the SQL below is the engine&#x27;s real output.</p>
 <p class="ctas"><a class="btn primary" href="../app.html?from=postgres&amp;to=mysql">Open this route in the converter</a> <a class="btn ghost" href="../quiz.html">Take the 10-question quiz</a></p>
 <ol class="rfs">
 <li class="rf"><p class="rf-msg"><span class="tag err">manual</span> The result still uses arrays, which MySQL does not have. Rewrite this part by hand.</p><div class="rf-code"><div><small>PostgreSQL</small><pre>SELECT (ARRAY[10, 20, 30])[1] AS first_item</pre></div><div><small>MySQL, by Shiftproof</small><pre>SELECT
   (
     ARRAY(10, 20, 30)
   )[0] AS first_item</pre></div></div></li>
+<li class="rf"><p class="rf-msg"><span class="tag chk">check</span> AVG(qty): if the column is DECIMAL, PostgreSQL and MySQL keep a different number of decimals in the average (Trino and Athena keep the column&#x27;s own, Spark 4 more, PostgreSQL and DuckDB all of them). CAST the column to DOUBLE on both sides, or ROUND, if the digits must match.</p><div class="rf-code"><div><small>PostgreSQL</small><pre>SELECT AVG(qty) AS avg_qty FROM sales.orders</pre></div><div><small>MySQL, by Shiftproof</small><pre>SELECT
+  AVG(qty) AS avg_qty
+FROM sales.orders</pre></div></div></li>
 <li class="rf"><p class="rf-msg"><span class="tag chk">check</span> Text comparison: MySQL&#x27;s default collation ignores case (&#x27;Active&#x27; = &#x27;active&#x27;), PostgreSQL does not. Equality, IN, GROUP BY, DISTINCT and PARTITION BY on text can give different rows.</p><div class="rf-code"><div><small>PostgreSQL</small><pre>SELECT customer_id, SUM(qty) / COUNT(*) AS avg_qty FROM sales.orders GROUP BY customer_id</pre></div><div><small>MySQL, by Shiftproof</small><pre>SELECT
   customer_id,
   SUM(qty) / COUNT(*) AS avg_qty
@@ -69,7 +72,7 @@ FROM sales.orders</pre></div></div></li>
   --source-url "..." --target-url "..."</pre>
 <p>The converter runs in your browser and the command line runs on your machine: your SQL and data never reach us.</p>
 </section>
-<nav class="more"><h2>Other routes from PostgreSQL</h2><div><a href="postgres-to-athena.html">Amazon Athena</a><a href="postgres-to-trino.html">Trino</a><a href="postgres-to-spark.html">Spark SQL</a><a href="postgres-to-databricks.html">Databricks</a><a href="postgres-to-hive.html">Hive</a><a href="postgres-to-bigquery.html">BigQuery</a><a href="postgres-to-snowflake.html">Snowflake</a><a href="postgres-to-redshift.html">Amazon Redshift</a><a href="postgres-to-tsql.html">SQL Server</a><a href="postgres-to-oracle.html">Oracle</a><a href="postgres-to-duckdb.html">DuckDB</a><a href="postgres-to-clickhouse.html">ClickHouse</a><a href="postgres-to-sqlite.html">SQLite</a><a href="postgres-to-teradata.html">Teradata</a></div></nav>
+<nav class="more"><h2>Other routes from PostgreSQL</h2><div><a href="postgres-to-athena.html">Amazon Athena</a><a href="postgres-to-presto.html">Presto</a><a href="postgres-to-trino.html">Trino</a><a href="postgres-to-spark.html">Spark SQL</a><a href="postgres-to-databricks.html">Databricks</a><a href="postgres-to-hive.html">Hive</a><a href="postgres-to-bigquery.html">BigQuery</a><a href="postgres-to-snowflake.html">Snowflake</a><a href="postgres-to-redshift.html">Amazon Redshift</a><a href="postgres-to-tsql.html">SQL Server</a><a href="postgres-to-oracle.html">Oracle</a><a href="postgres-to-duckdb.html">DuckDB</a><a href="postgres-to-clickhouse.html">ClickHouse</a><a href="postgres-to-sqlite.html">SQLite</a><a href="postgres-to-teradata.html">Teradata</a></div></nav>
 </main>
 <footer class="foot"><div class="wrap">Shiftproof is made by Telpe AI. Not affiliated with any of the database vendors named here.</div></footer>
 </body>

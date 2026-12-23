@@ -4,13 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Migração de SQLite para Databricks: o que muda no seu SQL · Shiftproof</title>
-<meta name="description" content="4 diferenças que o motor do Shiftproof corrige ou aponta quando o SQL vai do SQLite para o Databricks, cada uma com a query antes e depois.">
+<meta name="description" content="6 diferenças que o motor do Shiftproof corrige ou aponta quando o SQL vai do SQLite para o Databricks, cada uma com a query antes e depois.">
 <link rel="canonical" href="https://telpe.ai/shiftproof/routes/pt/sqlite-to-databricks.html">
 <link rel="alternate" hreflang="en" href="https://telpe.ai/shiftproof/routes/sqlite-to-databricks.html">
 <link rel="alternate" hreflang="pt-BR" href="https://telpe.ai/shiftproof/routes/pt/sqlite-to-databricks.html">
 <meta name="theme-color" content="#ffffff">
-<link rel="stylesheet" href="../../assets/sp.css?b=20261222d">
-<link rel="stylesheet" href="../../routes/routes.css?b=20261222d">
+<link rel="stylesheet" href="../../assets/sp.css?b=20261222e">
+<link rel="stylesheet" href="../../routes/routes.css?b=20261222e">
 </head>
 <body>
 <header class="top"><div class="wrap">
@@ -22,15 +22,22 @@
 <p class="kicker">Rota de migração</p>
 <h1>SQLite <span class="arrow">→</span> Databricks</h1>
 <p class="rlevel"><span class="level beta">Beta</span> Rota beta: as regras desta família de bancos são testadas, mas esta rota exata não tem caso de teste, ou um dos bancos não roda no nosso CI. A checagem de paridade é o passo que diz se a conversão está certa.</p>
-<p class="lead">Quando o SQL vai do SQLite para o Databricks, estas são as 4 coisas que o motor do Shiftproof corrige ou aponta. Cada uma vem da conversão de uma query comum nesta rota; o SQL abaixo é a saída real do motor.</p>
+<p class="lead">Quando o SQL vai do SQLite para o Databricks, estas são as 6 coisas que o motor do Shiftproof corrige ou aponta. Cada uma vem da conversão de uma query comum nesta rota; o SQL abaixo é a saída real do motor.</p>
 <p class="ctas"><a class="btn primary" href="../../app.html?from=sqlite&amp;to=databricks&amp;lang=pt">Abrir esta rota no conversor</a> <a class="btn ghost" href="../../quiz.html?lang=pt">Fazer o quiz de 10 perguntas</a></p>
 <ol class="rfs">
 <li class="rf"><p class="rf-msg"><span class="tag err">manual</span> O resultado ainda usa SQLite&#x27;s date(value, &#x27;+7 days&#x27;) modifiers, que o Databricks não tem. Reescreva essa parte à mão.</p><div class="rf-code"><div><small>SQLite</small><pre>SELECT date(created_at, &#x27;+7 days&#x27;) AS d FROM crm.customers</pre></div><div><small>Databricks, pelo Shiftproof</small><pre>SELECT
   DATE(created_at, &#x27;+7 days&#x27;) AS d
 FROM crm.customers</pre></div></div></li>
+<li class="rf"><p class="rf-msg"><span class="tag chk">conferir</span> AVG(qty): se a coluna for DECIMAL, SQLite e Databricks guardam quantidades diferentes de casas na média (Trino e Athena guardam as da coluna, Spark 4 a mais, PostgreSQL e DuckDB todas). Faça CAST da coluna para DOUBLE nos dois lados, ou ROUND, se os dígitos precisam bater.</p><div class="rf-code"><div><small>SQLite</small><pre>SELECT AVG(qty) AS avg_qty FROM sales.orders</pre></div><div><small>Databricks, pelo Shiftproof</small><pre>SELECT
+  AVG(qty) AS avg_qty
+FROM sales.orders</pre></div></div></li>
 <li class="rf"><p class="rf-msg"><span class="tag chk">conferir</span> Divisão qty / items: se os dois lados forem inteiros, SQLite trunca (7/2 = 3) e Databricks devolve 3,5. Use divisão inteira de propósito, ou CAST num dos lados se quiser decimais.</p><div class="rf-code"><div><small>SQLite</small><pre>SELECT order_id, qty / items AS per_item FROM sales.orders</pre></div><div><small>Databricks, pelo Shiftproof</small><pre>SELECT
   order_id,
-  qty / NULLIF(items, 0) AS per_item
+  qty / NULLIF(NULLIF(items, 0), 0) AS per_item
+FROM sales.orders</pre></div></div></li>
+<li class="rf"><p class="rf-msg"><span class="tag fix">corrigido</span> Divisão qty / items: SQLite devolve NULL quando o divisor é 0; Databricks para com erro no modo ANSI. NULLIF(divisor, 0) mantém o NULL.</p><div class="rf-code"><div><small>SQLite</small><pre>SELECT order_id, qty / items AS per_item FROM sales.orders</pre></div><div><small>Databricks, pelo Shiftproof</small><pre>SELECT
+  order_id,
+  qty / NULLIF(NULLIF(items, 0), 0) AS per_item
 FROM sales.orders</pre></div></div></li>
 <li class="rf"><p class="rf-msg"><span class="tag fix">corrigido</span> Divisão inteira 7 / 2: SQLite trunca, Databricks não. Reescrita para manter o resultado inteiro.</p><div class="rf-code"><div><small>SQLite</small><pre>SELECT 7 / 2 AS ratio</pre></div><div><small>Databricks, pelo Shiftproof</small><pre>SELECT
   7 DIV 2 AS ratio</pre></div></div></li>

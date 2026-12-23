@@ -58,12 +58,21 @@ effort in working days (a range, called an estimate), the risk areas in business
 procedures) with how many objects each touches, and the plan with hours per phase. The details for the
 engineers follow. The same summary heads `shiftproof_assessment.md` (`executive()` in the engine).
 
-## The proof (demo)
+## Test results (demo)
 
 `/shiftproof/demo.html`: the Northbay sample warehouse (`demo/northbay`, PostgreSQL) converted to
 Databricks by plain sqlglot and by Shiftproof, both run on real PostgreSQL and Spark with the same data
 (`demo/prove.py`, job `demo` in `.github/workflows/shiftproof-live.yml`, result in `demo/proof.json`).
 `project.html?demo=northbay` opens the same project with the Pro deliverables unlocked.
+
+## Pass rate on SQL that is not ours (corpus)
+
+`corpus/run.py`, job `corpus` in the same workflow, result in `corpus/results.json`, shown on the same page. The
+queries are TPC-H and TPC-DS, in the editions published by Apache Spark and sqlglot, and two public dbt projects
+(`corpus/sources.json` has each address, sha256 and licence). They are downloaded at each run and never copied into this
+repository: the TPC text belongs to the TPC. Each query runs on the old engine as published, is converted, and runs
+on the new one with the same data; every failure is listed, with or without a warning from Shiftproof.
+Snowflake, BigQuery, Databricks, Redshift and Teradata are not there: they do not run in CI.
 
 ## Licenses
 
@@ -127,9 +136,12 @@ python cli.py verify --from athena --to databricks views/ \
   --target-url 'databricks://${DATABRICKS_TOKEN}@host/sql/1.0/warehouses/ID'
 ```
 
-Runs the parity fingerprints on both engines (row count, non-NULL and distinct counts per column) plus SUM,
-MIN and MAX of numeric columns, prints a Markdown table (also to the GitHub step summary), exits 1 when
-anything differs or could not run, and keeps `shiftproof_verified.json`: objects verified, when, and a hash
+Runs the parity fingerprints on both engines (row count, non-NULL and distinct counts per column) plus the SUM
+of numeric columns and the MIN and MAX of numbers, text and dates (byte order, so collations do not matter). Then
+it compares a sample of rows by key: the first and last 20 values of the first column that is unique on both sides
+(`--sample-rows N`, 0 for none; text is hidden in the report unless `--show-values`). A fingerprint covers up to 20
+columns per object: the report says so and lists the ones left out. It is strong evidence, not every row.
+Prints a Markdown table (also to the GitHub step summary), exits 1 when anything differs or could not run, and keeps `shiftproof_verified.json`: objects verified, when, and a hash
 of their numbers. Accepts SQL files (the checks are built) or a `shiftproof_checks.sql`. Connection URLs:
 sqlite, duckdb, postgres, redshift, mysql, mssql, oracle, snowflake, databricks, athena, trino, presto,
 bigquery, clickhouse, spark (see `engine/verify.py`); `${NAME}` is read from the environment. Read only;
@@ -170,7 +182,7 @@ jobs:
           paths: models/
           comment: true
           license: ${{ secrets.SHIFTPROOF_LICENSE }}
-          # optional: prove the changed objects on both databases in every pull request
+          # optional: compare the changed objects on both databases in every pull request
           drivers: snowflake-connector-python databricks-sql-connector
           source-url: ${{ secrets.SHIFTPROOF_SOURCE_URL }}
           target-url: ${{ secrets.SHIFTPROOF_TARGET_URL }}
@@ -179,7 +191,7 @@ jobs:
 One comment per pull request, updated on every push: each changed object with its conversion status and
 its parity status, read from `shiftproof_verified.json` (verified, verified but changed since, not yet
 verified) or from the verify run in this pull request. Commit `shiftproof_verified.json` after a verify
-run so the team keeps the list of what is already proven.
+run so the team keeps the list of what already matched.
 
 ## Python
 
@@ -220,7 +232,7 @@ must match.
   converted, what needs a check and what a person must rebuild, each with the reason.
 - A formula with no faithful translation is never half translated: it is written as `BLANK()` / `NULL` with the
   original kept beside it, and listed as "rebuild".
-- "Prove the numbers": export the same chart as CSV from both tools; the page pairs rows and columns and shows
+- "Compare the numbers": export the same chart as CSV from both tools; the page pairs rows and columns and shows
   every number that differs.
 
 Engine: `engine/biformula.py` (Tableau calculations <-> DAX), `biread.py`, `biwrite.py`, `bi.py`; standard

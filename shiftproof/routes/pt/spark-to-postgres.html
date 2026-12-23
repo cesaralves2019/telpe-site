@@ -4,13 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Migração de Spark SQL para PostgreSQL: o que muda no seu SQL · Shiftproof</title>
-<meta name="description" content="7 diferenças que o motor do Shiftproof corrige ou aponta quando o SQL vai do Spark SQL para o PostgreSQL, cada uma com a query antes e depois.">
+<meta name="description" content="9 diferenças que o motor do Shiftproof corrige ou aponta quando o SQL vai do Spark SQL para o PostgreSQL, cada uma com a query antes e depois.">
 <link rel="canonical" href="https://telpe.ai/shiftproof/routes/pt/spark-to-postgres.html">
 <link rel="alternate" hreflang="en" href="https://telpe.ai/shiftproof/routes/spark-to-postgres.html">
 <link rel="alternate" hreflang="pt-BR" href="https://telpe.ai/shiftproof/routes/pt/spark-to-postgres.html">
 <meta name="theme-color" content="#ffffff">
-<link rel="stylesheet" href="../../assets/sp.css?b=20261222d">
-<link rel="stylesheet" href="../../routes/routes.css?b=20261222d">
+<link rel="stylesheet" href="../../assets/sp.css?b=20261222e">
+<link rel="stylesheet" href="../../routes/routes.css?b=20261222e">
 </head>
 <body>
 <header class="top"><div class="wrap">
@@ -22,12 +22,17 @@
 <p class="kicker">Rota de migração</p>
 <h1>Spark SQL <span class="arrow">→</span> PostgreSQL</h1>
 <p class="rlevel"><span class="level beta">Beta</span> Rota beta: as regras desta família de bancos são testadas, mas esta rota exata não tem caso de teste, ou um dos bancos não roda no nosso CI. A checagem de paridade é o passo que diz se a conversão está certa.</p>
-<p class="lead">Quando o SQL vai do Spark SQL para o PostgreSQL, estas são as 7 coisas que o motor do Shiftproof corrige ou aponta. Cada uma vem da conversão de uma query comum nesta rota; o SQL abaixo é a saída real do motor.</p>
+<p class="lead">Quando o SQL vai do Spark SQL para o PostgreSQL, estas são as 9 coisas que o motor do Shiftproof corrige ou aponta. Cada uma vem da conversão de uma query comum nesta rota; o SQL abaixo é a saída real do motor.</p>
 <p class="ctas"><a class="btn primary" href="../../app.html?from=spark&amp;to=postgres&amp;lang=pt">Abrir esta rota no conversor</a> <a class="btn ghost" href="../../quiz.html?lang=pt">Fazer o quiz de 10 perguntas</a></p>
 <ol class="rfs">
 <li class="rf"><p class="rf-msg"><span class="tag err">manual</span> REGEXP_EXTRACT() não existe em PostgreSQL, então o comando convertido falha lá. Reescreva essa expressão.</p><div class="rf-code"><div><small>Spark SQL</small><pre>SELECT regexp_extract(path, &#x27;([a-z]+)/([0-9]+)&#x27;, 1) AS m FROM web.visits</pre></div><div><small>PostgreSQL, pelo Shiftproof</small><pre>SELECT
   REGEXP_EXTRACT(path, &#x27;([a-z]+)/([0-9]+)&#x27;, 1) AS m
 FROM web.visits</pre></div></div></li>
+<li class="rf"><p class="rf-msg"><span class="tag chk">conferir</span> AVG(qty): se a coluna for DECIMAL, Spark SQL e PostgreSQL guardam quantidades diferentes de casas na média (Trino e Athena guardam as da coluna, Spark 4 a mais, PostgreSQL e DuckDB todas). Faça CAST da coluna para DOUBLE nos dois lados, ou ROUND, se os dígitos precisam bater.</p><div class="rf-code"><div><small>Spark SQL</small><pre>SELECT AVG(qty) AS avg_qty FROM sales.orders</pre></div><div><small>PostgreSQL, pelo Shiftproof</small><pre>SELECT
+  AVG(qty) AS avg_qty
+FROM sales.orders</pre></div></div></li>
+<li class="rf"><p class="rf-msg"><span class="tag chk">conferir</span> Divisão 7 / 2: se os valores forem DECIMAL, Spark SQL e PostgreSQL guardam quantidades diferentes de casas no resultado. Faça CAST de um lado para DOUBLE nos dois bancos, ou ROUND, se os dígitos precisam bater.</p><div class="rf-code"><div><small>Spark SQL</small><pre>SELECT 7 / 2 AS ratio</pre></div><div><small>PostgreSQL, pelo Shiftproof</small><pre>SELECT
+  CAST(7 AS DOUBLE PRECISION) / NULLIF(2, 0) AS ratio</pre></div></div></li>
 <li class="rf"><p class="rf-msg"><span class="tag chk">conferir</span> O conversor não conseguiu traduzir tudo para PostgreSQL: TRY_CAST is unsupported. CAST may not return NULL on conversion failure.. Confira esse trecho à mão.</p><div class="rf-code"><div><small>Spark SQL</small><pre>SELECT CAST(amount AS INTEGER) AS amount_int FROM sales.orders</pre></div><div><small>PostgreSQL, pelo Shiftproof</small><pre>SELECT
   CAST(amount AS INT) AS amount_int
 FROM sales.orders</pre></div></div></li>
@@ -55,7 +60,7 @@ ORDER BY
   --source-url "..." --target-url "..."</pre>
 <p>O conversor roda no seu navegador e a linha de comando roda na sua máquina: seu SQL e seus dados nunca chegam até nós.</p>
 </section>
-<nav class="more"><h2>Outras rotas a partir do Spark SQL</h2><div><a href="spark-to-athena.html">Amazon Athena</a><a href="spark-to-presto.html">Presto</a><a href="spark-to-trino.html">Trino</a><a href="spark-to-snowflake.html">Snowflake</a><a href="spark-to-redshift.html">Amazon Redshift</a><a href="spark-to-mysql.html">MySQL</a><a href="spark-to-tsql.html">SQL Server</a><a href="spark-to-oracle.html">Oracle</a><a href="spark-to-duckdb.html">DuckDB</a><a href="spark-to-clickhouse.html">ClickHouse</a><a href="spark-to-sqlite.html">SQLite</a><a href="spark-to-teradata.html">Teradata</a></div></nav>
+<nav class="more"><h2>Outras rotas a partir do Spark SQL</h2><div><a href="spark-to-athena.html">Amazon Athena</a><a href="spark-to-presto.html">Presto</a><a href="spark-to-trino.html">Trino</a><a href="spark-to-bigquery.html">BigQuery</a><a href="spark-to-snowflake.html">Snowflake</a><a href="spark-to-redshift.html">Amazon Redshift</a><a href="spark-to-mysql.html">MySQL</a><a href="spark-to-tsql.html">SQL Server</a><a href="spark-to-oracle.html">Oracle</a><a href="spark-to-duckdb.html">DuckDB</a><a href="spark-to-clickhouse.html">ClickHouse</a><a href="spark-to-sqlite.html">SQLite</a><a href="spark-to-teradata.html">Teradata</a></div></nav>
 </main>
 <footer class="foot"><div class="wrap">O Shiftproof é feito pela Telpe AI. Sem vínculo com nenhum fornecedor de banco citado aqui.</div></footer>
 </body>
