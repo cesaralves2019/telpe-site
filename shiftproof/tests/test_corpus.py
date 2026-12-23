@@ -63,8 +63,8 @@ def test_ci_publishes_the_results_when_main_moved_meanwhile(tmp_path):
        f"echo 1 > shiftproof/demo/proof.json; echo 1 > shiftproof/corpus/results.json; git add .; {who} one; git push -q origin main; "
        "cd ..; git clone -q hub b; git clone -q hub c", tmp_path)
     for step, clone, file in zip(steps, "bc", ("demo/proof.json", "corpus/results.json")):
-        # someone else's push lands while the job runs
-        sh(f"git pull -q origin main; echo {clone} >> other; git add other; {who} other; git push -q origin main", tmp_path / "a")
+        # while the job runs, someone else pushes, and so does another run of the same job
+        sh(f"git pull -q origin main; echo {clone} >> other; echo 3 > shiftproof/{file}; git add .; {who} other; git push -q origin main", tmp_path / "a")
         sh(f"echo 2 > shiftproof/{file}", tmp_path / clone)
         sh(textwrap.dedent(step).replace("${{ github.run_id }}", "1"), tmp_path / clone)
-        sh(f"git pull -q origin main; grep -q 2 shiftproof/{file}", tmp_path / "a")
+        sh(f"git pull -q origin main; grep -q 2 shiftproof/{file}; grep -q {clone} other", tmp_path / "a")

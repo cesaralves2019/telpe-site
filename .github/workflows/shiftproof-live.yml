@@ -124,12 +124,14 @@ jobs:
       - name: Publish the proof
         if: github.ref == 'refs/heads/main'
         run: |
+          git fetch -q origin main
+          git reset -q FETCH_HEAD   # main may have moved, even in this file: keep it, and add only this run's file
           git add shiftproof/demo/proof.json   # new the first time: git diff alone would not see it
           git diff --cached --quiet && exit 0
-          git config user.name "github-actions[bot]"   # the rebase below needs it too
+          git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git commit -m "Shiftproof: demo proof from run ${{ github.run_id }} [skip ci]"
-          git pull --rebase && git push
+          git push -q origin HEAD:main
 
   # SQL that is not ours (TPC-H, TPC-DS, public dbt projects), on every pair of engines that runs here: the pass
   # rate per route on the demo page. The queries are downloaded at each run and never copied into the repository.
@@ -210,9 +212,11 @@ jobs:
       - name: Publish the results
         if: github.ref == 'refs/heads/main'
         run: |
+          git fetch -q origin main
+          git reset -q FETCH_HEAD   # main may have moved, even in this file: keep it, and add only this run's file
           git add shiftproof/corpus/results.json
           git diff --cached --quiet && exit 0
-          git config user.name "github-actions[bot]"   # the rebase below needs it too
+          git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git commit -m "Shiftproof: corpus results from run ${{ github.run_id }} [skip ci]"
-          git pull --rebase && git push
+          git push -q origin HEAD:main
