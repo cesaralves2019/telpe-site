@@ -1,0 +1,2 @@
+# What the Action installs: one version, and pip refuses a file with another sha256 (PyPI's own, 2026-12-22).
+sqlglot==30.40.0 --hash=sha256:508b8a662e360206b1c5559fba2576f081603a54248db888b623f4d8f89b5617 --hash=sha256:89be7ff89628da0e61a9ed14fa44df987ec79fab21111acf5b8890721dddc538

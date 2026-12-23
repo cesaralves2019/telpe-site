@@ -15,7 +15,7 @@ sys.path[:0] = [os.path.join(ROOT, "engine"), HERE]
 import shiftproof as sp  # noqa: E402
 import route_probes as rp  # noqa: E402
 
-BUILD = "20261222e"
+BUILD = "20261222f"
 SITE = "https://telpe.ai/shiftproof/"
 MIN_FINDINGS = 3
 NAMES = dict(sp.DIALECTS)
