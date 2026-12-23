@@ -1,8 +1,8 @@
 // Shiftproof project page: a whole folder or .zip converted at once, in this tab.
-import * as ws from "./workspace-ui.js?b=20261222c";
-import { writeZip, readZip, decodeText } from "./zip.js?b=20261222c";
-import { TARGETS as DIALECTS, SOURCES, outputsFor } from "./routes.js?b=20261222c";
-const BUILD = "20261221a";
+import * as ws from "./workspace-ui.js?b=20261222d";
+import { writeZip, readZip, decodeText } from "./zip.js?b=20261222d";
+import { TARGETS as DIALECTS, SOURCES, outputsFor, showLevel } from "./routes.js?b=20261222d";
+const BUILD = "20261222d";
 const $ = (s) => document.querySelector(s);
 const t = (k, v) => window.SP.t(k, v);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -62,6 +62,7 @@ function fillOutputs() {
   const outs = project && project.dbt ? ["dbt_project"] : outputsFor($("#to").value, $("#from").value).filter((o) => o !== "assessment" && o !== "parity");
   sel.innerHTML = outs.map((o) => `<option value="${o}">${esc(t("out." + o))}</option>`).join("");
   sel.value = outs.includes(prev) ? prev : outs[0];
+  showLevel($("#level"), $("#from").value, $("#to").value);
 }
 // The source follows the files: .py is PySpark, COBOL is COBOL, BTEQ is Teradata. Plain .sql keeps the choice.
 function guessSource(files) {

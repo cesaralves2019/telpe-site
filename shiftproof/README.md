@@ -1,6 +1,20 @@
 # Shiftproof
 
-Translate SQL between 17 engines and prove it returns the same answer. Live at https://telpe.ai/shiftproof/.
+Beta. Converts SQL from Athena, Presto and Trino to Spark, AWS Glue and Databricks, and between 17 engines in all,
+and writes the queries that compare both sides. Live at https://telpe.ai/shiftproof/.
+
+Every route has a level (`level()` in `engine/shiftproof.py`), shown in the converter, on the landing and on the
+route pages:
+
+| Level | What it means | Routes between the 17 engines |
+|---|---|---|
+| verified | rules, a fixture, and both engines running for real in CI | 5: Trino to Spark; Oracle, SQL Server and MySQL to PostgreSQL; PostgreSQL to DuckDB |
+| beta | tested rules for the family of engines, but no fixture for this exact route or an engine that CI cannot run | 96 |
+| experimental | no end-to-end test; never called clean | 171 |
+
+COBOL, SAP ABAP and the BI converter (Power BI and Tableau) are experimental. After changing levels, texts or rules:
+`python3 shiftproof/tools/make_routes.py` (route pages, sitemap, `assets/levels.js`) and
+`node shiftproof/tools/fill_html.mjs` (English texts into the HTML).
 
 Engines (source and target): Athena, Presto, Trino, Spark SQL, Databricks, Hive, BigQuery, Snowflake, Redshift,
 PostgreSQL, MySQL, SQL Server, Oracle, DuckDB, ClickHouse, SQLite. PySpark / AWS Glue `.py` scripts as a source.

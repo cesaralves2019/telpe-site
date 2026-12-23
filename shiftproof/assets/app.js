@@ -1,9 +1,9 @@
 // Shiftproof converter page.
-import * as ws from "./workspace-ui.js?b=20261222c";
-import { writeZip } from "./zip.js?b=20261222c";
-import { TARGETS as DIALECTS, SOURCES, outputsFor } from "./routes.js?b=20261222c";
+import * as ws from "./workspace-ui.js?b=20261222d";
+import { writeZip } from "./zip.js?b=20261222d";
+import { TARGETS as DIALECTS, SOURCES, outputsFor, showLevel } from "./routes.js?b=20261222d";
 const FREE_LIMIT = 3;
-const BUILD = "20261221a";
+const BUILD = "20261222d";
 const $ = (s) => document.querySelector(s);
 // "Wrong conversion?": a GitHub issue filled with the route, the statement, the output and the findings
 function wrongUrl(it) {
@@ -338,6 +338,7 @@ function fillOutputs() {
   sel.innerHTML = outs.map((o) => `<option value="${o}">${esc(t("out." + o))}</option>`).join("");
   sel.value = outs.includes(prev) ? prev : outs[0];
   syncJobOpts();
+  showLevel($("#level"), $("#from").value, $("#to").value);
 }
 function syncJobOpts() {
   const job = ["glue", "pyspark", "dataframe", "dataframe_glue"].includes($("#output").value);

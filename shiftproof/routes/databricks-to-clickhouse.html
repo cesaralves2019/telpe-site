@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Databricks to ClickHouse migration: what changes in your SQL · Shiftproof</title>
+<meta name="description" content="3 differences the Shiftproof engine fixes or flags when SQL moves from Databricks to ClickHouse, each with the query before and after.">
+<meta name="robots" content="noindex">
+<link rel="canonical" href="https://telpe.ai/shiftproof/routes/databricks-to-clickhouse.html">
+<link rel="alternate" hreflang="en" href="https://telpe.ai/shiftproof/routes/databricks-to-clickhouse.html">
+<link rel="alternate" hreflang="pt-BR" href="https://telpe.ai/shiftproof/routes/pt/databricks-to-clickhouse.html">
+<meta name="theme-color" content="#ffffff">
+<link rel="stylesheet" href="../assets/sp.css?b=20261222d">
+<link rel="stylesheet" href="../routes/routes.css?b=20261222d">
+</head>
+<body>
+<header class="top"><div class="wrap">
+<a class="brand" href="../"><span class="mark" aria-hidden="true"><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b></span>Shiftproof <small>by Telpe AI · beta</small></a>
+<nav><a class="hide-sm" href="./">All migration routes</a><a class="hide-sm" href="pt/databricks-to-clickhouse.html" hreflang="pt-BR">PT</a>
+<a class="btn primary small" href="../app.html?from=databricks&amp;to=clickhouse">Open the converter</a></nav>
+</div></header>
+<main class="wrap rp">
+<p class="kicker">Migration route</p>
+<h1>Databricks <span class="arrow">→</span> ClickHouse</h1>
+<p class="rlevel"><span class="level experimental">Experimental</span> Experimental route: it has no end-to-end test yet, so nothing here is called clean. Treat the output as a draft and run the parity check.</p>
+<p class="lead">When SQL moves from Databricks to ClickHouse, these are the 3 things the Shiftproof engine fixes or flags. Each one comes from converting a common query on this route; the SQL below is the engine&#x27;s real output.</p>
+<p class="ctas"><a class="btn primary" href="../app.html?from=databricks&amp;to=clickhouse">Open this route in the converter</a> <a class="btn ghost" href="../quiz.html">Take the 10-question quiz</a></p>
+<ol class="rfs">
+<li class="rf"><p class="rf-msg"><span class="tag err">manual</span> TS_OR_DS_ADD() does not exist in ClickHouse, so the converted statement fails there. Rewrite that expression.</p><div class="rf-code"><div><small>Databricks</small><pre>SELECT date_add(visited_at, 7) AS d FROM web.visits</pre></div><div><small>ClickHouse, by Shiftproof</small><pre>SELECT
+  TS_OR_DS_ADD(visited_at, 7, DAY) AS d
+FROM web.visits</pre></div></div></li>
+<li class="rf"><p class="rf-msg"><span class="tag fix">fixed</span> Array subscript: arrays start at 0 in Databricks and at 1 in ClickHouse. Indexes were shifted.</p><div class="rf-code"><div><small>Databricks</small><pre>SELECT tags[0] AS first_tag FROM web.visits</pre></div><div><small>ClickHouse, by Shiftproof</small><pre>SELECT
+  tags[1] AS first_tag
+FROM web.visits</pre></div></div></li>
+<li class="rf"><p class="rf-msg"><span class="tag fix">fixed</span> ORDER BY: Databricks and ClickHouse sort NULLs differently by default. Added NULLS FIRST / NULLS LAST to keep Databricks&#x27;s order.</p><div class="rf-code"><div><small>Databricks</small><pre>SELECT customer_id FROM sales.orders ORDER BY shipped_at</pre></div><div><small>ClickHouse, by Shiftproof</small><pre>SELECT
+  customer_id
+FROM sales.orders
+ORDER BY
+  shipped_at NULLS FIRST</pre></div></div></li>
+</ol>
+<section class="prove">
+<h2>Then check that the numbers did not move</h2>
+<p>Shiftproof writes one fingerprint query per object for both engines: row count, non-NULL and distinct counts per column, plus the sum, minimum and maximum of numeric columns. Run them yourself, or let the command line run both sides from your machine:</p>
+<pre>python cli.py verify --from databricks --to clickhouse views/ \
+  --source-url "..." --target-url "..."</pre>
+<p>The converter runs in your browser and the command line runs on your machine: your SQL and data never reach us.</p>
+</section>
+<nav class="more"><h2>Other routes from Databricks</h2><div><a href="databricks-to-athena.html">Amazon Athena</a><a href="databricks-to-presto.html">Presto</a><a href="databricks-to-trino.html">Trino</a><a href="databricks-to-redshift.html">Amazon Redshift</a><a href="databricks-to-postgres.html">PostgreSQL</a><a href="databricks-to-mysql.html">MySQL</a><a href="databricks-to-tsql.html">SQL Server</a><a href="databricks-to-oracle.html">Oracle</a><a href="databricks-to-duckdb.html">DuckDB</a><a href="databricks-to-sqlite.html">SQLite</a><a href="databricks-to-teradata.html">Teradata</a></div></nav>
+</main>
+<footer class="foot"><div class="wrap">Shiftproof is made by Telpe AI. Not affiliated with any of the database vendors named here.</div></footer>
+</body>
+</html>

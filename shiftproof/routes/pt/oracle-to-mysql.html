@@ -5,25 +5,30 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Migração de Oracle para MySQL: o que muda no seu SQL · Shiftproof</title>
 <meta name="description" content="7 diferenças que o motor do Shiftproof corrige ou aponta quando o SQL vai do Oracle para o MySQL, cada uma com a query antes e depois.">
+<meta name="robots" content="noindex">
 <link rel="canonical" href="https://telpe.ai/shiftproof/routes/pt/oracle-to-mysql.html">
 <link rel="alternate" hreflang="en" href="https://telpe.ai/shiftproof/routes/oracle-to-mysql.html">
 <link rel="alternate" hreflang="pt-BR" href="https://telpe.ai/shiftproof/routes/pt/oracle-to-mysql.html">
 <meta name="theme-color" content="#ffffff">
-<link rel="stylesheet" href="../../assets/sp.css?b=20261221a">
-<link rel="stylesheet" href="../../routes/routes.css?b=20261221a">
+<link rel="stylesheet" href="../../assets/sp.css?b=20261222d">
+<link rel="stylesheet" href="../../routes/routes.css?b=20261222d">
 </head>
 <body>
 <header class="top"><div class="wrap">
-<a class="brand" href="../../"><span class="mark" aria-hidden="true"><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b></span>Shiftproof <small>by Telpe AI</small></a>
+<a class="brand" href="../../"><span class="mark" aria-hidden="true"><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b></span>Shiftproof <small>by Telpe AI · beta</small></a>
 <nav><a class="hide-sm" href="./">Todas as rotas de migração</a><a class="hide-sm" href="../oracle-to-mysql.html" hreflang="en">EN</a>
 <a class="btn primary small" href="../../app.html?from=oracle&amp;to=mysql&amp;lang=pt">Abrir o conversor</a></nav>
 </div></header>
 <main class="wrap rp">
 <p class="kicker">Rota de migração</p>
 <h1>Oracle <span class="arrow">→</span> MySQL</h1>
-<p class="lead">Quando o SQL vai do Oracle para o MySQL, estas são as 7 coisas que o motor do Shiftproof 1.0 corrige ou aponta. Cada uma vem da conversão de uma query comum nesta rota; o SQL abaixo é a saída real do motor.</p>
+<p class="rlevel"><span class="level experimental">Experimental</span> Rota experimental: ainda não tem teste de ponta a ponta, então nada aqui sai como limpo. Trate a saída como rascunho e rode a checagem de paridade.</p>
+<p class="lead">Quando o SQL vai do Oracle para o MySQL, estas são as 7 coisas que o motor do Shiftproof corrige ou aponta. Cada uma vem da conversão de uma query comum nesta rota; o SQL abaixo é a saída real do motor.</p>
 <p class="ctas"><a class="btn primary" href="../../app.html?from=oracle&amp;to=mysql&amp;lang=pt">Abrir esta rota no conversor</a> <a class="btn ghost" href="../../quiz.html?lang=pt">Fazer o quiz de 10 perguntas</a></p>
 <ol class="rfs">
+<li class="rf"><p class="rf-msg"><span class="tag err">manual</span> ADD_MONTHS() não existe em MySQL, então o comando convertido falha lá. Reescreva essa expressão.</p><div class="rf-code"><div><small>Oracle</small><pre>SELECT ADD_MONTHS(created_at, 1) AS d FROM crm.customers</pre></div><div><small>MySQL, pelo Shiftproof</small><pre>SELECT
+  ADD_MONTHS(created_at, 1) AS d
+FROM crm.customers</pre></div></div></li>
 <li class="rf"><p class="rf-msg"><span class="tag chk">conferir</span> Comparação de texto: a collation padrão de MySQL ignora maiúsculas (&#x27;Active&#x27; = &#x27;active&#x27;), Oracle não. Igualdade, IN, GROUP BY, DISTINCT e PARTITION BY em texto podem dar linhas diferentes.</p><div class="rf-code"><div><small>Oracle</small><pre>SELECT customer_id, SUM(qty) / COUNT(*) AS avg_qty FROM sales.orders GROUP BY customer_id</pre></div><div><small>MySQL, pelo Shiftproof</small><pre>SELECT
   customer_id,
   SUM(qty) / COUNT(*) AS avg_qty
@@ -40,9 +45,6 @@ WHERE
   name LIKE &#x27;Ana%&#x27;</pre></div></div></li>
 <li class="rf"><p class="rf-msg"><span class="tag chk">conferir</span> Divisão 7 / 2: o MySQL guarda só 4 casas a mais numa divisão (div_precision_increment), o outro banco guarda todas. O resultado muda depois da 4ª casa; use ROUND se isso importar.</p><div class="rf-code"><div><small>Oracle</small><pre>SELECT 7 / 2 AS ratio</pre></div><div><small>MySQL, pelo Shiftproof</small><pre>SELECT
   7 / 2 AS ratio</pre></div></div></li>
-<li class="rf"><p class="rf-msg"><span class="tag chk">conferir</span> O conversor não conseguiu traduzir tudo para MySQL: Argument &#x27;format&#x27; is not supported for expression &#x27;ToChar&#x27; when targeting MySQL.. Confira esse trecho à mão.</p><div class="rf-code"><div><small>Oracle</small><pre>SELECT TO_CHAR(created_at, &#x27;YYYY-MM-DD&#x27;) AS d FROM crm.customers</pre></div><div><small>MySQL, pelo Shiftproof</small><pre>SELECT
-  CAST(created_at AS CHAR) AS d
-FROM crm.customers</pre></div></div></li>
 <li class="rf"><p class="rf-msg"><span class="tag fix">corrigido</span> first_name || &#x27; &#x27; || last_name: o || do Oracle ignora NULL (&#x27;a&#x27; || NULL = &#x27;a&#x27;); em MySQL o resultado inteiro viraria NULL. Cada lado ganhou COALESCE(..., &#x27;&#x27;).</p><div class="rf-code"><div><small>Oracle</small><pre>SELECT first_name || &#x27; &#x27; || last_name AS full_name FROM crm.customers</pre></div><div><small>MySQL, pelo Shiftproof</small><pre>SELECT
   CONCAT(COALESCE(first_name, &#x27;&#x27;), &#x27; &#x27;, COALESCE(last_name, &#x27;&#x27;)) AS full_name
 FROM crm.customers</pre></div></div></li>
@@ -56,7 +58,6 @@ LIMIT 10</pre></div></div></li>
 <p>O Shiftproof escreve uma query de impressão digital por objeto para os dois bancos: linhas, não nulos e distintos por coluna, mais soma, mínimo e máximo das colunas numéricas. Rode você mesmo, ou deixe a linha de comando rodar os dois lados da sua máquina:</p>
 <pre>python cli.py verify --from oracle --to mysql views/ \
   --source-url "..." --target-url "..."</pre>
-<p>Toda mudança no motor é testada no CI contra PostgreSQL, MySQL, Trino, Spark, DuckDB e SQLite de verdade. O Oracle ainda não rodou ao vivo nos nossos testes, então a checagem de paridade é o passo que diz se a conversão está certa.</p>
 <p>O conversor roda no seu navegador e a linha de comando roda na sua máquina: seu SQL e seus dados nunca chegam até nós.</p>
 </section>
 <nav class="more"><h2>Outras rotas a partir do Oracle</h2><div><a href="oracle-to-athena.html">Amazon Athena</a><a href="oracle-to-presto.html">Presto</a><a href="oracle-to-trino.html">Trino</a><a href="oracle-to-spark.html">Spark SQL</a><a href="oracle-to-databricks.html">Databricks</a><a href="oracle-to-hive.html">Hive</a><a href="oracle-to-bigquery.html">BigQuery</a><a href="oracle-to-snowflake.html">Snowflake</a><a href="oracle-to-redshift.html">Amazon Redshift</a><a href="oracle-to-postgres.html">PostgreSQL</a><a href="oracle-to-tsql.html">SQL Server</a><a href="oracle-to-duckdb.html">DuckDB</a><a href="oracle-to-clickhouse.html">ClickHouse</a><a href="oracle-to-sqlite.html">SQLite</a><a href="oracle-to-teradata.html">Teradata</a></div></nav>

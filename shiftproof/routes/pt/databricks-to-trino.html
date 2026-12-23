@@ -9,19 +9,20 @@
 <link rel="alternate" hreflang="en" href="https://telpe.ai/shiftproof/routes/databricks-to-trino.html">
 <link rel="alternate" hreflang="pt-BR" href="https://telpe.ai/shiftproof/routes/pt/databricks-to-trino.html">
 <meta name="theme-color" content="#ffffff">
-<link rel="stylesheet" href="../../assets/sp.css?b=20261221a">
-<link rel="stylesheet" href="../../routes/routes.css?b=20261221a">
+<link rel="stylesheet" href="../../assets/sp.css?b=20261222d">
+<link rel="stylesheet" href="../../routes/routes.css?b=20261222d">
 </head>
 <body>
 <header class="top"><div class="wrap">
-<a class="brand" href="../../"><span class="mark" aria-hidden="true"><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b></span>Shiftproof <small>by Telpe AI</small></a>
+<a class="brand" href="../../"><span class="mark" aria-hidden="true"><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b></span>Shiftproof <small>by Telpe AI · beta</small></a>
 <nav><a class="hide-sm" href="./">Todas as rotas de migração</a><a class="hide-sm" href="../databricks-to-trino.html" hreflang="en">EN</a>
 <a class="btn primary small" href="../../app.html?from=databricks&amp;to=trino&amp;lang=pt">Abrir o conversor</a></nav>
 </div></header>
 <main class="wrap rp">
 <p class="kicker">Rota de migração</p>
 <h1>Databricks <span class="arrow">→</span> Trino</h1>
-<p class="lead">Quando o SQL vai do Databricks para o Trino, estas são as 5 coisas que o motor do Shiftproof 1.0 corrige ou aponta. Cada uma vem da conversão de uma query comum nesta rota; o SQL abaixo é a saída real do motor.</p>
+<p class="rlevel"><span class="level beta">Beta</span> Rota beta: as regras desta família de bancos são testadas, mas esta rota exata não tem caso de teste, ou um dos bancos não roda no nosso CI. A checagem de paridade é o passo que diz se a conversão está certa.</p>
+<p class="lead">Quando o SQL vai do Databricks para o Trino, estas são as 5 coisas que o motor do Shiftproof corrige ou aponta. Cada uma vem da conversão de uma query comum nesta rota; o SQL abaixo é a saída real do motor.</p>
 <p class="ctas"><a class="btn primary" href="../../app.html?from=databricks&amp;to=trino&amp;lang=pt">Abrir esta rota no conversor</a> <a class="btn ghost" href="../../quiz.html?lang=pt">Fazer o quiz de 10 perguntas</a></p>
 <ol class="rfs">
 <li class="rf"><p class="rf-msg"><span class="tag chk">conferir</span> get_json_object virou JSON_EXTRACT_SCALAR: para objetos e arrays Databricks devolve o texto JSON, mas Trino devolve NULL. Use JSON_EXTRACT nesses casos.</p><div class="rf-code"><div><small>Databricks</small><pre>SELECT get_json_object(payload, &#x27;$.channel&#x27;) AS c FROM web.visits</pre></div><div><small>Trino, pelo Shiftproof</small><pre>SELECT
@@ -46,10 +47,9 @@ ORDER BY
 <p>O Shiftproof escreve uma query de impressão digital por objeto para os dois bancos: linhas, não nulos e distintos por coluna, mais soma, mínimo e máximo das colunas numéricas. Rode você mesmo, ou deixe a linha de comando rodar os dois lados da sua máquina:</p>
 <pre>python cli.py verify --from databricks --to trino views/ \
   --source-url "..." --target-url "..."</pre>
-<p>Toda mudança no motor é testada no CI contra PostgreSQL, MySQL, Trino, Spark, DuckDB e SQLite de verdade. O Databricks ainda não rodou ao vivo nos nossos testes, então a checagem de paridade é o passo que diz se a conversão está certa.</p>
 <p>O conversor roda no seu navegador e a linha de comando roda na sua máquina: seu SQL e seus dados nunca chegam até nós.</p>
 </section>
-<nav class="more"><h2>Outras rotas a partir do Databricks</h2><div><a href="databricks-to-athena.html">Amazon Athena</a><a href="databricks-to-presto.html">Presto</a><a href="databricks-to-redshift.html">Amazon Redshift</a><a href="databricks-to-postgres.html">PostgreSQL</a><a href="databricks-to-mysql.html">MySQL</a><a href="databricks-to-tsql.html">SQL Server</a><a href="databricks-to-duckdb.html">DuckDB</a></div></nav>
+<nav class="more"><h2>Outras rotas a partir do Databricks</h2><div><a href="databricks-to-athena.html">Amazon Athena</a><a href="databricks-to-presto.html">Presto</a><a href="databricks-to-redshift.html">Amazon Redshift</a><a href="databricks-to-postgres.html">PostgreSQL</a><a href="databricks-to-mysql.html">MySQL</a><a href="databricks-to-tsql.html">SQL Server</a><a href="databricks-to-oracle.html">Oracle</a><a href="databricks-to-duckdb.html">DuckDB</a><a href="databricks-to-clickhouse.html">ClickHouse</a><a href="databricks-to-sqlite.html">SQLite</a><a href="databricks-to-teradata.html">Teradata</a></div></nav>
 </main>
 <footer class="foot"><div class="wrap">O Shiftproof é feito pela Telpe AI. Sem vínculo com nenhum fornecedor de banco citado aqui.</div></footer>
 </body>

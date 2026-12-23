@@ -29,7 +29,7 @@ from sqlglot.tokens import Tokenizer, TokenType
 import check
 import prepare
 
-ENGINE_VERSION = "1.0.0"
+ENGINE_VERSION = "0.0.1-beta"
 logging.getLogger("sqlglot").setLevel(logging.ERROR)  # unsupported syntax is reported as findings instead
 
 DIALECTS = {
@@ -81,6 +81,7 @@ FIXTURES = {("bigquery", "snowflake"), ("db2", "postgres"), ("hive", "trino"), (
             ("postgres", "duckdb"), ("pyspark", "databricks"), ("redshift", "bigquery"), ("snowflake", "databricks"),
             ("teradata", "snowflake"), ("trino", "spark"), ("tsql", "databricks"), ("tsql", "postgres"), ("cobol", "oracle")}
 LIVE = {"postgres", "mysql", "trino", "spark", "duckdb", "sqlite"}
+IN_CI = LIVE | {"tsql", "oracle"}  # these two run only the review's cases (tests/test_review_live.py)
 EXPERIMENTAL = {"cobol", "abap"}
 
 
@@ -91,6 +92,13 @@ def covered(src, dst):
     a, b = ("spark" if x == PYSPARK else fam(x) for x in (src, dst))
     live = {fam(x) for x in LIVE}
     return a == b or (a in live and b in live) or any((fam(x), fam(y)) == (a, b) for x, y in FIXTURES)
+
+
+def level(src, dst):
+    """What we can promise on this route: verified (rules, a fixture and both real engines in CI), beta or experimental."""
+    if not covered(src, dst):
+        return "experimental"
+    return "verified" if (src, dst) in FIXTURES and {src, dst} <= IN_CI else "beta"
 
 
 def outputs_for(target, source=None):
@@ -2887,7 +2895,7 @@ def convert(text, options_json="{}"):
         counts[f["level"]] += 1
     result = {
         "engine": ENGINE_VERSION, "sqlglot": sqlglot.__version__,
-        "source": src, "target": dst, "output": fmt, "outputs": allowed,
+        "source": src, "target": dst, "level": level(src, dst), "output": fmt, "outputs": allowed,
         "items": items, "order": order, "deps": deps, "batch_findings": batch_findings,
         "files": files, "counts": counts, "total_statements": total, "truncated": truncated,
         "route_note": None if tested or not items else c.f("route_unverified"),
@@ -3137,7 +3145,7 @@ def convert_project(files_json, options_json="{}"):
     order = {"error": 0, "procedure": 1, "warning": 2, "unverified": 3, "fixed": 4, "clean": 5}
     per_file.sort(key=lambda x: (order.get(x["status"], 5), -x["hours"], x["path"]))
     ex = executive(chosen["items"], summary, per_file, inputs, _name(chosen["source"]), _name(chosen["target"]), lang)
-    return json.dumps({"engine": ENGINE_VERSION, "source": chosen["source"], "target": chosen["target"], "executive": ex,
+    return json.dumps({"engine": ENGINE_VERSION, "source": chosen["source"], "target": chosen["target"], "level": chosen["level"], "executive": ex,
                        "output": chosen["output"], "outputs": chosen["outputs"], "summary": summary, "route_note": chosen["route_note"],
                        "per_file": per_file, "files": out, "items": chosen["items"], "inputs": inputs,
                        "batch_findings": chosen["batch_findings"], "counts": chosen["counts"]})
@@ -3506,7 +3514,7 @@ def convert_dbt(files_json, options_json="{}"):
     summary = dict(nums, files=len(per_file), counts=counts, models=sum(1 for p in per_file if p["kind"] == "model"),
                    macros=sum(p["statements"] for p in per_file if p["kind"] == "macro"))
     ex = executive(all_items, summary, per_file, inputs, DIALECTS.get(src, src), DIALECTS.get(dst, dst), lang)
-    return json.dumps({"engine": ENGINE_VERSION, "source": src, "target": dst, "output": "dbt_project", "outputs": ["dbt_project"], "executive": ex,
+    return json.dumps({"engine": ENGINE_VERSION, "source": src, "target": dst, "level": level(src, dst), "output": "dbt_project", "outputs": ["dbt_project"], "executive": ex,
                        "dbt": {"project": pname, "adapter": adapter}, "summary": summary, "per_file": per_file, "files": out, "inputs": inputs,
                        "items": all_items, "batch_findings": batch, "counts": counts})
 

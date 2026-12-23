@@ -107,7 +107,7 @@ def tables(tree):
     return out
 
 
-def _refused(engine, e, sql):
+def _refused(engine, e, sql, dst):
     """The engine's words when the refusal is real; None when a guessed type or name can explain it."""
     msg = str(e).strip()
     first = msg.split("\n")[0][:200]
@@ -126,6 +126,8 @@ def _refused(engine, e, sql):
     elif engine == "spark":
         code = e.getCondition() if hasattr(e, "getCondition") else ""
         real = re.match(r"PARSE_|UNRESOLVED_ROUTINE|MISSING_AGGREGATION|MISSING_GROUP_BY|UNSUPPORTED_|WRONG_NUM_ARGS|INVALID_SQL_SYNTAX", code or "")
+        if dst == "databricks" and (code == "UNRESOLVED_ROUTINE" or re.search(r"\bQUALIFY\b", sql, re.I)):
+            real = False  # Databricks has these and open-source Spark does not
     elif engine == "mysql":
         real = e.args and e.args[0] in (1064, 1305, 1140)
     elif engine == "trino":
@@ -185,7 +187,7 @@ def prepare(sql, dst):
         try:
             run(sql if engine == "spark" else "EXPLAIN " + sql)
         except Exception as e:
-            why = _refused(engine, e, sql)
+            why = _refused(engine, e, sql, dst)
             return engine, ("refused" if why else "unsure"), why or str(e).split("\n")[0][:200]
         return engine, "passed", ""
     finally:
