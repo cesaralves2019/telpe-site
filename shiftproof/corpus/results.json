@@ -1,7 +1,7 @@
 {
- "generated": "2026-12-22T23:33:43+00:00",
+ "generated": "2026-12-23T22:17:40+00:00",
  "engine": "0.0.1-beta",
- "run": null,
+ "run": "https://github.com/cesaralves2019/telpe-site/actions/runs/51449488177",
  "corpus": 141,
  "routes": [
   {
@@ -261,10 +261,10 @@
    "queries": 120,
    "with_rows": 101,
    "skipped": 0,
-   "same": 101,
+   "same": 100,
    "refused": 0,
    "warned": 19,
-   "silent": 0,
+   "silent": 1,
    "failures": [
     {
      "id": "tpcds/q12",
@@ -404,6 +404,13 @@
      "codes": [
       "avg_scale"
      ]
+    },
+    {
+     "id": "tpcds/q72",
+     "rows": 18,
+     "outcome": "silent",
+     "why": "An error occurred while calling o2592.collectToPython. : org.apache.spark.SparkException: Not enough memory to build and broadcast the table to all worker nodes. As a workaround, you can either disable broadcast by setting spark.sql.autoBroadcastJoinThreshold to -1 or increase the spark driver memor",
+     "codes": []
     },
     {
      "id": "tpcds/q89",
@@ -1047,7 +1054,7 @@
      "id": "sushi/customer_revenue_by_day",
      "rows": 146,
      "outcome": "refused",
-     "why": "TrinoUserError(type=USER_ERROR, name=SYNTAX_ERROR, message=\"line 16:22: mismatched input 'AS'. Expecting: '('\", query_id=20261222_233339_00801_ze4zz)",
+     "why": "TrinoUserError(type=USER_ERROR, name=SYNTAX_ERROR, message=\"line 16:22: mismatched input 'AS'. Expecting: '('\", query_id=20261223_221738_00801_e4ezd)",
      "codes": [
       "jinja"
      ]
@@ -1056,7 +1063,7 @@
      "id": "sushi/waiter_revenue_by_day",
      "rows": 62,
      "outcome": "refused",
-     "why": "TrinoUserError(type=USER_ERROR, name=SYNTAX_ERROR, message=\"line 2:20: mismatched input 'AS'. Expecting: '('\", query_id=20261222_233339_00804_ze4zz)",
+     "why": "TrinoUserError(type=USER_ERROR, name=SYNTAX_ERROR, message=\"line 2:20: mismatched input 'AS'. Expecting: '('\", query_id=20261223_221738_00804_e4ezd)",
      "codes": [
       "jinja"
      ]
@@ -1065,7 +1072,7 @@
      "id": "sushi/waiter_revenue_by_day_v1",
      "rows": 62,
      "outcome": "refused",
-     "why": "TrinoUserError(type=USER_ERROR, name=SYNTAX_ERROR, message=\"line 2:20: mismatched input 'AS'. Expecting: '('\", query_id=20261222_233339_00805_ze4zz)",
+     "why": "TrinoUserError(type=USER_ERROR, name=SYNTAX_ERROR, message=\"line 2:20: mismatched input 'AS'. Expecting: '('\", query_id=20261223_221738_00805_e4ezd)",
      "codes": [
       "jinja"
      ]
@@ -1161,7 +1168,7 @@
      "id": "tpcds/q58",
      "rows": 0,
      "outcome": "warned",
-     "why": "TrinoUserError(type=USER_ERROR, name=TYPE_MISMATCH, message=\"line 18:20: Cannot apply operator: date = varchar(10)\", query_id=20261222_233022_00382_ze4zz)",
+     "why": "TrinoUserError(type=USER_ERROR, name=TYPE_MISMATCH, message=\"line 18:20: Cannot apply operator: date = varchar(10)\", query_id=20261223_221443_00382_e4ezd)",
      "codes": [
       "date_text_unsure",
       "div_scale",
@@ -1201,7 +1208,7 @@
      "id": "tpcds/q83",
      "rows": 0,
      "outcome": "warned",
-     "why": "TrinoUserError(type=USER_ERROR, name=TYPE_MISMATCH, message=\"line 18:24: IN value and list items must be the same type or coercible to a common type. Cannot find common type between date and varchar(10), all types (without duplicates): [date, varchar(10)]\", query_id=20261222_233040_00409_ze4zz)",
+     "why": "TrinoUserError(type=USER_ERROR, name=TYPE_MISMATCH, message=\"line 18:24: IN value and list items must be the same type or coercible to a common type. Cannot find common type between date and varchar(10), all types (without duplicates): [date, varchar(10)]\", query_id=20261223_221501_00409_e4ezd)",
      "codes": [
       "date_text_unsure",
       "div_scale",
@@ -1232,7 +1239,7 @@
      "id": "tpcds/q90",
      "rows": 1,
      "outcome": "warned",
-     "why": "TrinoUserError(type=USER_ERROR, name=DIVISION_BY_ZERO, message=\"Division by zero\", query_id=20261222_233046_00417_ze4zz)",
+     "why": "TrinoUserError(type=USER_ERROR, name=DIVISION_BY_ZERO, message=\"Division by zero\", query_id=20261223_221507_00417_e4ezd)",
      "codes": [
       "div_scale",
       "div_zero"
@@ -1764,7 +1771,7 @@
      "id": "tpcds/q58",
      "rows": 0,
      "outcome": "warned",
-     "why": "TrinoUserError(type=USER_ERROR, name=TYPE_MISMATCH, message=\"line 20:20: Cannot apply operator: date = varchar(10)\", query_id=20261222_233231_00625_ze4zz)",
+     "why": "TrinoUserError(type=USER_ERROR, name=TYPE_MISMATCH, message=\"line 20:20: Cannot apply operator: date = varchar(10)\", query_id=20261223_221634_00625_e4ezd)",
      "codes": [
       "date_text_unsure",
       "div_scale"
@@ -1793,7 +1800,7 @@
      "id": "tpcds/q83",
      "rows": 0,
      "outcome": "warned",
-     "why": "TrinoUserError(type=USER_ERROR, name=TYPE_MISMATCH, message=\"line 20:24: IN value and list items must be the same type or coercible to a common type. Cannot find common type between date and varchar(10), all types (without duplicates): [date, varchar(10)]\", query_id=20261222_233241_00652_ze4zz)",
+     "why": "TrinoUserError(type=USER_ERROR, name=TYPE_MISMATCH, message=\"line 20:24: IN value and list items must be the same type or coercible to a common type. Cannot find common type between date and varchar(10), all types (without duplicates): [date, varchar(10)]\", query_id=20261223_221645_00652_e4ezd)",
      "codes": [
       "date_text_unsure",
       "div_scale"
@@ -2328,7 +2335,7 @@
      "id": "tpcds/q58",
      "rows": 0,
      "outcome": "warned",
-     "why": "TrinoUserError(type=USER_ERROR, name=TYPE_MISMATCH, message=\"line 18:20: Cannot apply operator: date = varchar(10)\", query_id=20261222_233152_00543_ze4zz)",
+     "why": "TrinoUserError(type=USER_ERROR, name=TYPE_MISMATCH, message=\"line 18:20: Cannot apply operator: date = varchar(10)\", query_id=20261223_221603_00543_e4ezd)",
      "codes": [
       "date_text_unsure",
       "div_scale"
@@ -2375,7 +2382,7 @@
      "id": "tpcds/q83",
      "rows": 0,
      "outcome": "warned",
-     "why": "TrinoUserError(type=USER_ERROR, name=TYPE_MISMATCH, message=\"line 18:24: IN value and list items must be the same type or coercible to a common type. Cannot find common type between date and varchar(10), all types (without duplicates): [date, varchar(10)]\", query_id=20261222_233200_00557_ze4zz)",
+     "why": "TrinoUserError(type=USER_ERROR, name=TYPE_MISMATCH, message=\"line 18:24: IN value and list items must be the same type or coercible to a common type. Cannot find common type between date and varchar(10), all types (without duplicates): [date, varchar(10)]\", query_id=20261223_221608_00557_e4ezd)",
      "codes": [
       "date_text_unsure",
       "div_scale"
@@ -2548,7 +2555,7 @@
      "id": "tpcds/q5",
      "rows": 7,
      "outcome": "refused",
-     "why": "Conversion Error: Could not convert string 'catalog_page' to BOOL LINE 127: 'catalog_page' OR cp_catalog_page_id AS id, ^",
+     "why": "Conversion Error: Could not convert string 'store' to BOOL LINE 117: 'store' OR s_store_id AS id, ^",
      "codes": [
       "collation_eq",
       "missing_construct"
@@ -2951,7 +2958,7 @@
      "id": "tpcds/q5",
      "rows": 7,
      "outcome": "refused",
-     "why": "TrinoUserError(type=USER_ERROR, name=TYPE_MISMATCH, message=\"line 117:5: Logical expression term must evaluate to a boolean (actual: varchar(5))\", query_id=20261222_233112_00463_ze4zz)",
+     "why": "TrinoUserError(type=USER_ERROR, name=TYPE_MISMATCH, message=\"line 117:5: Logical expression term must evaluate to a boolean (actual: varchar(5))\", query_id=20261223_221534_00463_e4ezd)",
      "codes": [
       "collation_eq",
       "missing_construct"
@@ -2983,7 +2990,7 @@
      "id": "tpcds/q58",
      "rows": 0,
      "outcome": "warned",
-     "why": "TrinoUserError(type=USER_ERROR, name=TYPE_MISMATCH, message=\"line 18:20: Cannot apply operator: date = varchar(10)\", query_id=20261222_233114_00470_ze4zz)",
+     "why": "TrinoUserError(type=USER_ERROR, name=TYPE_MISMATCH, message=\"line 18:20: Cannot apply operator: date = varchar(10)\", query_id=20261223_221537_00470_e4ezd)",
      "codes": [
       "collation_eq",
       "date_text_unsure",
@@ -3035,7 +3042,7 @@
      "id": "tpcds/q80",
      "rows": 7,
      "outcome": "refused",
-     "why": "TrinoUserError(type=USER_ERROR, name=TYPE_MISMATCH, message=\"line 80:5: Logical expression term must evaluate to a boolean (actual: varchar(5))\", query_id=20261222_233128_00495_ze4zz)",
+     "why": "TrinoUserError(type=USER_ERROR, name=TYPE_MISMATCH, message=\"line 80:5: Logical expression term must evaluate to a boolean (actual: varchar(5))\", query_id=20261223_221548_00495_e4ezd)",
      "codes": [
       "collation_eq",
       "missing_construct"
@@ -3045,7 +3052,7 @@
      "id": "tpcds/q83",
      "rows": 0,
      "outcome": "warned",
-     "why": "TrinoUserError(type=USER_ERROR, name=TYPE_MISMATCH, message=\"line 18:24: IN value and list items must be the same type or coercible to a common type. Cannot find common type between date and varchar(10), all types (without duplicates): [date, varchar(10)]\", query_id=20261222_233128_00498_ze4zz)",
+     "why": "TrinoUserError(type=USER_ERROR, name=TYPE_MISMATCH, message=\"line 18:24: IN value and list items must be the same type or coercible to a common type. Cannot find common type between date and varchar(10), all types (without duplicates): [date, varchar(10)]\", query_id=20261223_221549_00498_e4ezd)",
      "codes": [
       "collation_eq",
       "date_text_unsure",
