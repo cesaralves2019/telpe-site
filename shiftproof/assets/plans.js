@@ -1,5 +1,5 @@
 // The paid plans of the landing page: loaded only when something is for sale (see the end of index.html).
-import { CHECKOUT } from "./account.js?b=20261222f";
+import { CHECKOUT } from "./account.js?b=20261223a";
 const PLANS = `
       <h2 data-i18n="price.title"></h2>
       <p class="sub" data-i18n="price.sub"></p>

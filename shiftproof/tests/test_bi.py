@@ -9,7 +9,9 @@ import pytest
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "engine"))
 import bi  # noqa: E402
+import bicli  # noqa: E402
 import biformula  # noqa: E402
+import biread  # noqa: E402
 import biwrite  # noqa: E402
 
 FIX = os.path.join(HERE, "bi")
@@ -235,6 +237,10 @@ def test_exports_of_the_same_visual_are_compared_by_value():
     assert same["same"]
 
 
+def convert_sample(name):
+    return json.loads(bi.convert_bi(json.dumps(bicli._read(os.path.join(HERE, "..", "samples", name), data=True)), json.dumps({"name": "superstore"})))
+
+
 def r_full_files(r):
     return r.get("full_files") or []
 
@@ -322,9 +328,40 @@ def test_custom_sql_is_converted_when_the_database_moves_too():
 
 
 def test_parameter_control_on_a_dashboard_becomes_a_slicer():
-    text = open(os.path.join(HERE, "..", "samples", "superstore.twb"), encoding="utf-8").read()
-    r = json.loads(bi.convert_bi(json.dumps([{"path": "superstore.twb", "text": text}])))
+    r = convert_sample("superstore.twbx")
     slicers = [json.loads(f["content"]) for f in r["full_files"] if f["path"].endswith("visual.json") and '"slicer"' in f["content"]]
     fields = [p["field"]["Column"] for v in slicers for p in v["visual"]["query"]["queryState"]["Values"]["projections"]]
     assert {"Expression": {"SourceRef": {"Entity": "Target margin"}}, "Property": "Target margin"} in fields
     assert not any("parameter control" in f["en"] for f in r["findings"])
+
+
+def test_the_tableau_sample_opens_in_power_bi_with_its_numbers():
+    r = convert_sample("superstore.twbx")
+    files = {f["path"]: f["content"] for f in r["full_files"]}
+    orders = files["superstore.SemanticModel/definition/tables/Orders.tmdl"]
+    # no database and no path on somebody's machine: the rows travel in the query, and beside it as a .csv
+    assert "Binary.Decompress" in orders and "Sql.Database" not in orders and '"en-US"' in orders
+    assert files["data/orders.csv"].startswith("Order ID,Order Date,Customer ID,Region,Category,Sales,Profit,Quantity\n")
+    assert biread._m_carried(orders)["data"] == files["data/orders.csv"]
+
+
+def test_the_power_bi_sample_opens_in_tableau_with_its_numbers():
+    r = convert_sample("superstore-powerbi.zip")
+    files = {f["path"]: f["content"] for f in r["full_files"]}
+    root = ET.fromstring(files["superstore.twb"])
+    conns = [c.attrib for c in root.iter("connection") if c.attrib.get("class") == "textscan"]
+    assert {c["directory"] + "/" + c["filename"] for c in conns} == {"Data/superstore/orders.csv", "Data/superstore/customers.csv", "Data/superstore/targets.csv"}
+    assert all(c["directory"] + "/" + c["filename"] in files for c in conns)
+
+
+def test_carried_data_keeps_the_names_the_query_gives():
+    m = biwrite._m_let([biwrite._m_embedded("cust id;name\n1;x\n", "c.csv"), ("Data", "Table.PromoteHeaders(Source)"),
+                        ("Renamed", 'Table.RenameColumns(Data, {{"cust id", "Customer ID"}}, MissingField.Ignore)')])
+    src = biread.read_m(m, {})
+    assert src["cls"] == "textscan" and src["file"].endswith("c.csv")
+    assert src["data"] == '"Customer ID";name\n1;x\n'
+
+
+def test_the_data_is_read_only_when_asked():
+    p = os.path.join(HERE, "..", "samples", "superstore.twbx")
+    assert not any(f["path"].endswith(".csv") for f in bicli._read(p))

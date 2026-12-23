@@ -1,7 +1,7 @@
 // Shiftproof BI page: a Tableau workbook or a Power BI project converted to the other tool, in this tab.
-import * as ws from "./workspace-ui.js?b=20261222f";
-import { writeZip, readZip, decodeText } from "./zip.js?b=20261222f";
-const BUILD = "20261222f";
+import * as ws from "./workspace-ui.js?b=20261223a";
+import { writeZip, readZip, decodeText } from "./zip.js?b=20261223a";
+const BUILD = "20261223a";
 const $ = (s) => document.querySelector(s);
 const t = (k, v) => window.SP.t(k, v);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -40,8 +40,8 @@ const slug = (s) => (s || "report").replace(/[^\w.-]+/g, "_").slice(0, 40) || "r
 const fmt = (x) => (window.SP.lang === "pt" ? String(x).replace(".", ",") : String(x));
 
 // ------------------------------------------------------------------ reading what was dropped
-async function fromZip(file) {
-  const entries = await readZip(file, { keep, maxFiles: MAX_FILES, maxBytes: MAX_BYTES });
+async function fromZip(file, keepWhat = keep) {
+  const entries = await readZip(file, { keep: keepWhat, maxFiles: MAX_FILES, maxBytes: MAX_BYTES });
   return entries.map((e) => ({ path: e.path, text: decodeText(e.bytes) }));
 }
 async function fromEntries(entries) {
@@ -226,16 +226,21 @@ function needPro() {
   const n = $("#pro-note"); n.hidden = false; n.scrollIntoView({ block: "nearest", behavior: "smooth" });
   return true;
 }
-// one file (a workbook) is handed over as it is; a project folder goes in a .zip
+// one file (a workbook) is handed over as it is, a workbook with its data as a .twbx, a project folder as a .zip
+const packTwbx = (files) => writeZip(files.map((f) => ({ path: f.path, content: f.content })));
+const isTwbx = (files) => files.length > 1 && files[0].path.endsWith(".twb");
 function deliver(files, base) {
+  if (isTwbx(files)) return saveBlob(files[0].path + "x", packTwbx(files));
   if (files.length === 1) return saveBlob(files[0].path, new Blob([files[0].content], { type: "application/xml" }));
   saveBlob(base + ".zip", writeZip(files.map((f) => ({ path: base + "/" + f.path, content: f.content }))));
 }
 const reportMd = () => last.report[window.SP.lang] || last.report.en;
 function downloadModel() { deliver(last.model_files, slug(last.name) + "_" + last.target + "_model"); }
-function downloadFull() {
+async function downloadFull() {
   if (needPro()) return;
-  const files = last.full_files.concat([{ path: "shiftproof_assessment.md", content: reportMd() }]);
+  let files = last.full_files;
+  if (isTwbx(files)) files = [{ path: files[0].path + "x", content: new Uint8Array(await packTwbx(files).arrayBuffer()) }];
+  files = files.concat([{ path: "shiftproof_assessment.md", content: reportMd() }]);
   saveBlob(slug(last.name) + "_" + last.target + ".zip", writeZip(files.map((f) => ({ path: slug(last.name) + "_" + last.target + "/" + f.path, content: f.content }))));
 }
 function downloadMd() {
@@ -316,8 +321,12 @@ document.addEventListener("DOMContentLoaded", () => {
     const l = [...e.target.files]; e.target.value = "";
     if (l.length) take(fromFileList(l), l.length === 1 ? l[0].name.replace(/\.[^.]+$/, "") : "report");
   });
-  $("#sample").addEventListener("click", () => take(
-    fetch(new URL("../samples/superstore.twb?b=" + BUILD, import.meta.url)).then((r) => { if (!r.ok) throw new Error("sample " + r.status); return r.text(); }).then((text) => [{ path: "superstore.twb", text }]), "superstore"));
+  // the samples carry their own made-up data; the data of a report someone drops is never read
+  const sample = (file) => take(fetch(new URL("../samples/" + file + "?b=" + BUILD, import.meta.url))
+    .then((r) => { if (!r.ok) throw new Error("sample " + r.status); return r.blob(); })
+    .then((b) => fromZip(b, (p) => keep(p) || p.endsWith(".csv"))), "superstore");
+  $("#sample").addEventListener("click", () => sample("superstore.twbx"));
+  $("#sample-pbi").addEventListener("click", () => sample("superstore-powerbi.zip"));
   // the database moves too: the same files again, with the SQL engine on the custom SQL
   $("#db").addEventListener("change", () => { if (input) run(); });
   $("#clear").addEventListener("click", () => {

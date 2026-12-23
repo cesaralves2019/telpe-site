@@ -1,6 +1,6 @@
 // The demo page: reads demo/proof.json (written by demo/prove.py on real PostgreSQL and Spark) and
 // shows, view by view, what a plain conversion and Shiftproof each gave.
-import { DIALECTS } from "./routes.js?b=20261222f";
+import { DIALECTS } from "./routes.js?b=20261223a";
 const $ = (s) => document.querySelector(s);
 const t = (k, v) => window.SP.t(k, v);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));

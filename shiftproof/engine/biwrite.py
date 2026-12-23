@@ -6,11 +6,13 @@ translated (bi.py builds it). Nothing is decided here; this file only spells the
 """
 from __future__ import annotations
 
+import base64
 import hashlib
 import json
 import posixpath
 import re
 import textwrap
+import zlib
 from xml.sax.saxutils import escape as _xesc
 
 
@@ -38,6 +40,27 @@ def _mstr(s):
 
 M_TYPE = {"string": "type text", "integer": "Int64.Type", "real": "type number", "date": "type date", "datetime": "type datetime", "boolean": "type logical"}
 TMDL_TYPE = {"string": "string", "integer": "int64", "real": "double", "date": "dateTime", "datetime": "dateTime", "boolean": "boolean"}
+
+
+def csv_sep(text):
+    """The separator of a text file, from its header line."""
+    head = (text or "").split("\n", 1)[0]
+    return max(",;\t|", key=head.count)
+
+
+def csv_name(src, table):
+    return re.split(r"[\\/]", src.get("file") or "")[-1] or re.sub(r'[\\/:*?"<>|]+', "_", table) + ".csv"
+
+
+def _m_embedded(text, fname):
+    """A text file carried inside the query (compressed, the way Power BI stores Enter Data), so the report has
+    its numbers on any machine. Power Query takes no relative path, so the file itself cannot be pointed at."""
+    z = zlib.compressobj(9, zlib.DEFLATED, -15)
+    b64 = base64.b64encode(z.compress(text.encode("utf-8")) + z.flush()).decode("ascii")
+    opts = f"[Delimiter = {_mstr(csv_sep(text))}, Encoding = 65001, QuoteStyle = QuoteStyle.Csv]"
+    return (f"// The data of {fname} is inside this query. To read the file instead, use this as Source, with your folder:\n"
+            f"    // Csv.Document(File.Contents(\"C:\\folder\\data\\{fname}\"), {opts})\n"
+            f"    Source", f"Csv.Document(Binary.Decompress(Binary.FromText(\"{b64}\", BinaryEncoding.Base64), Compression.Deflate), {opts})")
 
 
 def m_source(table, notes):
@@ -111,6 +134,12 @@ def m_source(table, notes):
         steps.append(("Data", "Table.PromoteHeaders(Sheet, [PromoteAllScalars = true])"))
         notes.append(("review", f"'{table['name']}' reads the Excel file {path}: check the path on the machine that refreshes the model.",
                       f"'{table['name']}' lê o arquivo Excel {path}: confira o caminho na máquina que atualiza o modelo."))
+    elif cls in ("textscan", "csv") and s.get("data") is not None:
+        fname = csv_name(s, table["name"])
+        steps.append(_m_embedded(s["data"], fname))
+        steps.append(("Data", "Table.PromoteHeaders(Source, [PromoteAllScalars = true])"))
+        notes.append(("auto", f"'{table['name']}' carries the data of {fname} inside the project, with a copy of the file in the data folder.",
+                      f"'{table['name']}' leva os dados de {fname} dentro do projeto, com uma cópia do arquivo na pasta data."))
     elif cls in ("textscan", "csv"):
         path = "/".join(x for x in (s.get("dir"), s.get("file") or name) if x) or "C:\\path\\file.csv"
         steps.append(("Source", f"Csv.Document(File.Contents({_mstr(path)}), [Delimiter = \",\", Encoding = 65001, QuoteStyle = QuoteStyle.Csv])"))
@@ -131,7 +160,7 @@ def m_source(table, notes):
         return _m_let(steps)
     last = steps[-1][0]
     if cls in ("excel-direct", "excel", "textscan", "csv") and typed:
-        steps.append(("Typed", f"Table.TransformColumnTypes({last}, {{{typed}}})"))
+        steps.append(("Typed", f"Table.TransformColumnTypes({last}, {{{typed}}}{', "en-US"' if s.get("data") is not None else ""})"))
         last = "Typed"
     if renames:
         steps.append(("Renamed", f"Table.RenameColumns({last}, {{{renames}}}, MissingField.Ignore)"))
@@ -290,6 +319,8 @@ def write_pbip(plan, with_report=True):
             add(f"{rp}/definition/pages/{pid}/visuals/{vid}/visual.json", js(_pbir_visual(v, vid, vi)))
     add(f"{rp}/definition/pages/pages.json", js({"$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/pagesMetadata/1.0.0/schema.json",
                                                  "pageOrder": order, "activePageName": order[0]}))
+    for path, text in {f"data/{csv_name(t['src'], t['name'])}": t["src"]["data"] for t in plan["tables"] if t["src"].get("data") is not None}.items():
+        add(path, text)
     add(README_NAME, README_TEXT.format(pbip=f"{name}.pbip", report=rp, model=sm))
     problems = check_pbip(files)
     if problems:
@@ -580,6 +611,9 @@ def write_twb(plan, with_sheets=True):
             notes.append({"level": "manual", "area": "source", "where": t["name"],
                           "en": f"'{t['name']}' comes from a source Tableau cannot be pointed at from here ({label}). It was written as a text file placeholder: replace the connection (Data > Replace Data Source) or export the table.",
                           "pt": f"'{t['name']}' vem de uma fonte que não dá para apontar no Tableau daqui ({label}). Foi escrita como um arquivo de texto provisório: troque a conexão (Dados > Substituir fonte de dados) ou exporte a tabela."})
+        if s.get("data") is not None:
+            # the file travels in the packaged workbook: Tableau resolves the path from the workbook itself
+            s["file"] = f"Data/{re.sub(r'[^A-Za-z0-9_-]+', '_', plan['name'])[:40]}/{csv_name(s, t['name'])}"
         key = (cls, s.get("server", ""), s.get("db", ""), s.get("file", "") if cls in ("excel-direct", "textscan") else "", s.get("warehouse", ""))
         if key not in conns:
             conns[key] = (f"{cls}.{_id20(*key)[:28]}", cls, s)
@@ -596,7 +630,8 @@ def write_twb(plan, with_sheets=True):
     def relation(t, pad):
         s = t["src"]
         cols = "".join(f"\n{pad}    <column datatype={xa(c['type'])} name={xa(c['name'])} ordinal='{i}' />" for i, c in enumerate(t["columns"]))
-        colblock = f"\n{pad}  <columns header='yes' outcome='6'>{cols}\n{pad}  </columns>\n{pad}" if t["_cls"] in ("excel-direct", "textscan") and cols else ""
+        fmt = f" character-set='UTF-8' locale='en_US' separator={xa(csv_sep(s['data']))}" if s.get("data") is not None else ""
+        colblock = f"\n{pad}  <columns{fmt} header='yes' outcome='6'>{cols}\n{pad}  </columns>\n{pad}" if t["_cls"] in ("excel-direct", "textscan") and cols else ""
         if s.get("kind") == "sql" and not t.get("_placeholder"):
             sql = _xesc((s.get("sql") or "").replace("<", "<<").replace(">", ">>"))
             return f"{pad}<relation connection={xa(t['_conn'])} name={xa(t['name'])} type='text'>{sql}</relation>"
@@ -872,4 +907,5 @@ def write_twb(plan, with_sheets=True):
     w("  </windows>")
     w("</workbook>")
     fname = re.sub(r'[\\/:*?"<>|]+', "_", plan["name"]).strip() or "workbook"
-    return [{"path": f"{fname}.twb", "content": "\n".join(L) + "\n"}], notes
+    data = {t["src"]["file"]: t["src"]["data"] for t in plan["tables"] if t["src"].get("data") is not None}
+    return [{"path": f"{fname}.twb", "content": "\n".join(L) + "\n"}] + [{"path": p, "content": c} for p, c in data.items()], notes
