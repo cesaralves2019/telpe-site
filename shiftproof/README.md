@@ -40,7 +40,7 @@ the converted project as a `.zip` and prints a PDF report (the browser's own Sav
 `convert_project(files_json, options_json)`; zip reader/writer: `assets/zip.js`.
 
 The PDF opens with a page for whoever decides: the verdict in one sentence, risk (low, medium, high), the
-effort in working days, the risk areas in business terms (numbers, text, dates and types, functions,
+effort in working days (a range, called an estimate), the risk areas in business terms (numbers, text, dates and types, functions,
 procedures) with how many objects each touches, and the plan with hours per phase. The details for the
 engineers follow. The same summary heads `shiftproof_assessment.md` (`executive()` in the engine).
 

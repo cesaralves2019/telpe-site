@@ -1,6 +1,6 @@
 // Shiftproof BI page: a Tableau workbook or a Power BI project converted to the other tool, in this tab.
-import * as ws from "./workspace-ui.js?b=20261222b";
-import { writeZip, readZip, decodeText } from "./zip.js?b=20261222b";
+import * as ws from "./workspace-ui.js?b=20261222c";
+import { writeZip, readZip, decodeText } from "./zip.js?b=20261222c";
 const BUILD = "20261221b";
 const $ = (s) => document.querySelector(s);
 const t = (k, v) => window.SP.t(k, v);
@@ -138,7 +138,7 @@ function figures(s, ex, days) {
     <div><b>${s.review + s.manual}</b><span>${esc(t("bi.fTodo"))}</span></div>
     <div><b>${fmt(days ? ex.days : s.hours)}</b><span>${esc(t(days ? "bi.fDays" : "bi.fHours"))}</span></div>
   </div>
-  <div class="pj-bar" role="img" aria-label="${esc(t("pj.barLabel", { a: s.auto, r: s.review, m: s.manual }))}">
+  <div class="pj-bar" role="img" aria-label="${esc(t("pj.barLabel", { a: s.auto, r: s.review, u: 0, m: s.manual }))}">
     <i class="a" style="flex:${s.auto}"></i><i class="r" style="flex:${s.review}"></i><i class="m" style="flex:${s.manual}"></i>
   </div>
   <p class="pj-legend"><span class="a">${esc(t("bi.lAuto", { n: s.auto }))}</span><span class="r">${esc(t("bi.lReview", { n: s.review }))}</span><span class="m">${esc(t("bi.lManual", { n: s.manual }))}</span></p>`;
