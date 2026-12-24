@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#fffaf6">
+<title>Family film · Telpe</title>
+<style>
+html, body { height: 100%; margin: 0; background: #fffaf6; color: #2b2320; font: 18px/1.5 "Instrument Sans", system-ui, sans-serif; }
+iframe { display: block; width: 100%; height: 100vh; height: 100dvh; border: 0; }
+main { max-width: 30rem; margin: 0 auto; padding: 20vh 1.5rem 2rem; }
+h1 { font-size: 1.8rem; line-height: 1.2; margin: 0 0 .75rem; }
+button { font: inherit; font-weight: 600; padding: .8rem 1.4rem; border: 0; border-radius: .6rem; background: #7a2e22; color: #fff; cursor: pointer; }
+[hidden] { display: none; }
+</style>
+</head>
+<body>
+<main id="message" role="status">
+  <h1 id="title">Opening…</h1>
+  <p id="text"></p>
+  <button id="retry" type="button" hidden>Try again</button>
+</main>
+<noscript><p>This page needs JavaScript to receive your photos.</p></noscript>
+<script>
+// The film is made on a home computer. config.json holds its current address; empty means it is off.
+const $ = (id) => document.getElementById(id);
+
+function showClosed() {
+  $("title").textContent = "The studio is closed right now";
+  $("text").textContent = "Films are made on a home computer, and it is not connected at the moment. Please try again later.";
+  $("retry").hidden = false;
+}
+
+async function open() {
+  const config = await (await fetch("config.json", { cache: "no-store" })).json();
+  const server = new URL(config.server);
+  if (server.protocol !== "https:") throw new Error("server must use https");
+  await fetch(server.origin + "/ping", { mode: "no-cors", cache: "no-store", signal: AbortSignal.timeout(15000) });
+  const frame = document.createElement("iframe");
+  frame.title = "Make a family film";
+  frame.allow = "fullscreen; autoplay";
+  frame.referrerPolicy = "no-referrer";
+  frame.src = server.origin + "/" + location.hash; // the access code stays after the #, out of server logs
+  $("message").hidden = true;
+  document.body.append(frame);
+}
+
+$("retry").onclick = () => location.reload();
+open().catch(showClosed);
+</script>
+</body>
+</html>
